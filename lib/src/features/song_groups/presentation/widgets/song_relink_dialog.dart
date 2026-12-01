@@ -3,6 +3,7 @@ import 'package:bandmole/l10n/generated/app_localizations.dart';
 import 'package:bandmole/src/features/song_groups/domain/gig_song.dart';
 import 'package:bandmole/src/features/song_groups/domain/song_group_utils.dart';
 import 'package:bandmole/src/features/song_loader/domain/song_file.dart';
+import 'package:bandmole/src/features/song_loader/domain/song_path_utils.dart';
 import 'package:flutter/material.dart';
 
 class SongRelinkDialog extends StatefulWidget {
@@ -41,22 +42,8 @@ class _SongRelinkDialogState extends State<SongRelinkDialog> {
     super.dispose();
   }
 
-  String _relativeSongPath(SongFile song) {
-    final path = song.namePath.replaceAll('\\', '/');
-    final root = widget.rootDirectory
-        ?.replaceAll('\\', '/')
-        .replaceFirst(RegExp(r'/+$'), '');
-    if (root == null || root.isEmpty) {
-      return path;
-    }
-
-    final rootPrefix = '$root/';
-    final pathToCheck = path.toLowerCase();
-    final prefixToCheck = rootPrefix.toLowerCase();
-    return pathToCheck.startsWith(prefixToCheck)
-        ? path.substring(rootPrefix.length)
-        : path;
-  }
+  String _relativeSongPath(SongFile song) =>
+      SongPathUtils.relativePath(song, widget.rootDirectory);
 
   @override
   Widget build(BuildContext context) {
@@ -72,7 +59,7 @@ class _SongRelinkDialogState extends State<SongRelinkDialog> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Current broken link:\n${widget.song.relativePath}',
+              l10n.relinkBrokenLinkLabel(widget.song.relativePath),
               style: TextStyle(
                 color: Theme.of(context).colorScheme.error,
                 fontWeight: FontWeight.w500,
@@ -81,17 +68,17 @@ class _SongRelinkDialogState extends State<SongRelinkDialog> {
             const SizedBox(height: 16),
             TextFormField(
               controller: _pathController,
-              decoration: const InputDecoration(
-                labelText: 'Target Song Relative Path',
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                labelText: l10n.relinkTargetPathLabel,
+                border: const OutlineInputBorder(),
               ),
               onChanged: (val) => setState(() => _selectedRelativePath = val),
             ),
             if (available.isNotEmpty) ...[
               const SizedBox(height: 12),
-              const Text(
-                'Or select from current library:',
-                style: TextStyle(fontWeight: FontWeight.w600),
+              Text(
+                l10n.relinkSelectFromLibrary,
+                style: const TextStyle(fontWeight: FontWeight.w600),
               ),
               const SizedBox(height: 6),
               Flexible(

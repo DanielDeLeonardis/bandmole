@@ -304,4 +304,38 @@ Tab
     expect(section.lines[2].chordColourArgb, 0xFFD32F2F);
     expect(section.lines[3].chordColourArgb, isNull);
   });
+
+  test('SongFormatter filters instrument-profile conditional directives', () {
+    const rawText = '''
+{define-guitar: C base-fret 1 frets x 3 2 0 1 0}
+{define-ukulele: C base-fret 1 frets 0 0 0 3}
+{define-uke: G base-fret 1 frets 0 2 3 2}
+{define-bass: E base-fret 1 frets 0 2 2 1}
+{define-guitar!: Am base-fret 1 frets 2 0 0 0}
+{define-!ukulele: D base-fret 1 frets x x 0 2 3 2}
+[C]Hello
+''';
+
+    final guitar = SongFormatter.parse(rawText, activeInstrument: 'guitar');
+    expect(guitar.chordDefinitions.map((d) => d.name), containsAll(['C', 'D']));
+    expect(guitar.chordDefinitions.map((d) => d.name), isNot(contains('Am')));
+    expect(
+      guitar.chordDefinitions.firstWhere((d) => d.name == 'C').frets.length,
+      6,
+    );
+
+    final ukulele = SongFormatter.parse(rawText, activeInstrument: 'ukulele');
+    expect(
+      ukulele.chordDefinitions.map((d) => d.name),
+      containsAll(['C', 'G', 'Am']),
+    );
+    expect(ukulele.chordDefinitions.map((d) => d.name), isNot(contains('D')));
+    expect(
+      ukulele.chordDefinitions.firstWhere((d) => d.name == 'C').frets.length,
+      4,
+    );
+
+    final bass = SongFormatter.parse(rawText, activeInstrument: 'bass');
+    expect(bass.chordDefinitions.map((d) => d.name), containsAll(['E', 'Am', 'D']));
+  });
 }

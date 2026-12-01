@@ -1,0 +1,698 @@
+import 'dart:async';
+
+import 'package:bandmole/l10n/app_localizations_fallback.dart';
+import 'package:bandmole/l10n/generated/app_localizations.dart';
+import 'package:bandmole/src/features/song_charts/domain/chord_chart.dart';
+import 'package:bandmole/src/features/song_charts/domain/chord_chart_favorites_repository.dart';
+import 'package:bandmole/src/features/song_charts/domain/chord_instrument.dart';
+import 'package:bandmole/src/features/song_charts/presentation/providers/song_charts_controller.dart';
+import 'package:bandmole/src/features/song_charts/presentation/widgets/chord_diagram_widget.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+class ChartsPanelView extends ConsumerStatefulWidget {
+  const ChartsPanelView({
+    super.key,
+    this.favoritesRepository,
+    this.onInsertChordProDefine,
+    this.searchDebounce = const Duration(milliseconds: 120),
+  });
+
+  final ChordChartFavoritesRepository? favoritesRepository;
+  final ValueChanged<String>? onInsertChordProDefine;
+  final Duration searchDebounce;
+
+  @override
+  ConsumerState<ChartsPanelView> createState() => _ChartsPanelViewState();
+}
+
+class _ChartsPanelViewState extends ConsumerState<ChartsPanelView> {
+  late final TextEditingController _searchController;
+  final FocusNode _searchFocusNode = FocusNode();
+  Timer? _debounceTimer;
+
+  AppLocalizations get _l10n =>
+      Localizations.of<AppLocalizations>(context, AppLocalizations) ??
+      EnglishAppLocalizations();
+
+  @override
+  void initState() {
+    super.initState();
+    _searchController = TextEditingController(
+      text: ref.read(songChartsControllerProvider).query,
+    );
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      ref
+          .read(songChartsControllerProvider.notifier)
+          .initialize(repository: widget.favoritesRepository);
+    });
+  }
+
+  @override
+  void dispose() {
+    _debounceTimer?.cancel();
+    _searchController.dispose();
+    _searchFocusNode.dispose();
+    super.dispose();
+  }
+
+  void _onSearchChanged(String value) {
+    _debounceTimer?.cancel();
+    if (widget.searchDebounce <= Duration.zero || value.trim().isEmpty) {
+      ref.read(songChartsControllerProvider.notifier).setQuery(value);
+      return;
+    }
+    _debounceTimer = Timer(widget.searchDebounce, () {
+      if (!mounted) return;
+      ref.read(songChartsControllerProvider.notifier).setQuery(value);
+    });
+  }
+
+  void _onSearchSubmitted(String value) {
+    _debounceTimer?.cancel();
+    ref.read(songChartsControllerProvider.notifier).setQuery(value);
+  }
+
+  void _clearSearch() {
+    _debounceTimer?.cancel();
+    _searchController.clear();
+    ref.read(songChartsControllerProvider.notifier).setQuery('');
+  }
+
+  String _instrumentLabel(AppLocalizations l10n, ChordInstrument instrument) {
+    switch (instrument) {
+      case ChordInstrument.guitar:
+        return l10n.chartsInstrumentGuitar;
+      case ChordInstrument.bass:
+        return l10n.chartsInstrumentBass;
+      case ChordInstrument.ukulele:
+        return l10n.chartsInstrumentUkulele;
+    }
+  }
+
+  String _difficultyLabel(AppLocalizations l10n, ChordDifficulty difficulty) {
+    switch (difficulty) {
+      case ChordDifficulty.easy:
+        return l10n.chartsDifficultyEasy;
+      case ChordDifficulty.intermediate:
+        return l10n.chartsDifficultyIntermediate;
+      case ChordDifficulty.advanced:
+        return l10n.chartsDifficultyAdvanced;
+    }
+  }
+
+  String _aspectLabel(AppLocalizations l10n, ChordSearchAspect aspect) {
+    switch (aspect) {
+      case ChordSearchAspect.all:
+        return l10n.chartsAspectAll;
+      case ChordSearchAspect.diagrams:
+        return l10n.chartsAspectDiagrams;
+      case ChordSearchAspect.voicings:
+        return l10n.chartsAspectVoicings;
+      case ChordSearchAspect.fingerings:
+        return l10n.chartsAspectFingerings;
+    }
+  }
+
+  String _voicingLabel(AppLocalizations l10n, ChordChart chart) {
+    final fret = chart.voicingFret;
+    switch (chart.voicingType) {
+      case ChordVoicingType.open:
+        return l10n.chartsVoicingOpen;
+      case ChordVoicingType.openRock:
+        return l10n.chartsVoicingOpenRock;
+      case ChordVoicingType.openSlash:
+        return l10n.chartsVoicingOpenSlash;
+      case ChordVoicingType.compactOpen:
+        return l10n.chartsVoicingCompactOpen;
+      case ChordVoicingType.barre:
+        return fret != null
+            ? l10n.chartsVoicingBarreAtFret(fret)
+            : l10n.chartsVoicingBarre;
+      case ChordVoicingType.slashVoicing:
+        return fret != null
+            ? l10n.chartsVoicingSlashAtFret(fret)
+            : l10n.chartsVoicingOpenSlash;
+      case ChordVoicingType.inversion:
+        return fret != null
+            ? l10n.chartsVoicingInversionAtFret(fret)
+            : chart.voicingName;
+      case ChordVoicingType.openVoicing:
+        return l10n.chartsVoicingOpenVoicing;
+      case ChordVoicingType.position:
+        return fret != null
+            ? l10n.chartsVoicingPosition(fret)
+            : chart.voicingName;
+      default:
+        return chart.voicingName;
+    }
+  }
+
+  String _errorMessage(AppLocalizations l10n, SongChartsError error) {
+    switch (error) {
+      case SongChartsError.loadFavoritesFailed:
+        return l10n.chartsLoadFavoritesError;
+      case SongChartsError.saveFavoriteFailed:
+        return l10n.chartsSaveFavoriteError;
+    }
+  }
+
+  Future<void> _copyDefine(ChordChart chart) async {
+    await Clipboard.setData(ClipboardData(text: chart.toChordProDefine()));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(SnackBar(content: Text(_l10n.chartsCopiedChordPro)));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = _l10n;
+    final state = ref.watch(songChartsControllerProvider);
+    final notifier = ref.read(songChartsControllerProvider.notifier);
+    final theme = Theme.of(context);
+    final instrumentName = _instrumentLabel(l10n, state.instrument);
+    final tuning = state.instrument.openStringNames.join(' ');
+    final visibleCharts = state.visibleCharts;
+
+    return CallbackShortcuts(
+      bindings: <ShortcutActivator, VoidCallback>{
+        const SingleActivator(LogicalKeyboardKey.keyF, control: true): () {
+          _searchFocusNode.requestFocus();
+        },
+        const SingleActivator(LogicalKeyboardKey.escape): () {
+          if (_searchController.text.isNotEmpty) {
+            _clearSearch();
+          }
+        },
+        const SingleActivator(LogicalKeyboardKey.digit1, alt: true): () {
+          notifier.setInstrument(
+            ChordInstrument.guitar,
+            repository: widget.favoritesRepository,
+          );
+        },
+        const SingleActivator(LogicalKeyboardKey.digit2, alt: true): () {
+          notifier.setInstrument(
+            ChordInstrument.bass,
+            repository: widget.favoritesRepository,
+          );
+        },
+        const SingleActivator(LogicalKeyboardKey.digit3, alt: true): () {
+          notifier.setInstrument(
+            ChordInstrument.ukulele,
+            repository: widget.favoritesRepository,
+          );
+        },
+      },
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Wrap(
+              spacing: 12,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              alignment: WrapAlignment.spaceBetween,
+              children: [
+                SegmentedButton<ChordInstrument>(
+                  key: const ValueKey<String>('charts_instrument_selector'),
+                  segments: ChordInstrument.values
+                      .map(
+                        (instrument) => ButtonSegment<ChordInstrument>(
+                          value: instrument,
+                          label: Text(_instrumentLabel(l10n, instrument)),
+                        ),
+                      )
+                      .toList(growable: false),
+                  selected: <ChordInstrument>{state.instrument},
+                  onSelectionChanged: (selection) {
+                    notifier.setInstrument(
+                      selection.first,
+                      repository: widget.favoritesRepository,
+                    );
+                  },
+                ),
+                Text(
+                  l10n.chartsStringTuning(tuning),
+                  key: const ValueKey<String>('charts_tuning_label'),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              key: const ValueKey<String>('charts_search_input'),
+              controller: _searchController,
+              focusNode: _searchFocusNode,
+              onChanged: _onSearchChanged,
+              onSubmitted: _onSearchSubmitted,
+              decoration: InputDecoration(
+                hintText: l10n.chartsSearchHint,
+                prefixIcon: const Icon(Icons.search),
+                suffixIcon: state.query.isEmpty
+                    ? null
+                    : IconButton(
+                        key: const ValueKey<String>('charts_clear_search'),
+                        tooltip: l10n.chartsClearSearch,
+                        icon: const Icon(Icons.clear),
+                        onPressed: _clearSearch,
+                      ),
+                border: const OutlineInputBorder(),
+                isDense: true,
+              ),
+            ),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                for (final aspect in ChordSearchAspect.values)
+                  ChoiceChip(
+                    key: ValueKey<String>('charts_aspect_${aspect.name}'),
+                    label: Text(_aspectLabel(l10n, aspect)),
+                    selected: state.aspect == aspect,
+                    onSelected: (_) => notifier.setAspect(aspect),
+                  ),
+                FilterChip(
+                  key: const ValueKey<String>('charts_favorites_toggle'),
+                  avatar: Icon(
+                    state.showFavoritesOnly ? Icons.star : Icons.star_border,
+                    size: 18,
+                  ),
+                  label: Text(l10n.chartsFavoritesCount(state.favorites.length)),
+                  selected: state.showFavoritesOnly,
+                  onSelected: (selected) => notifier.setShowFavoritesOnly(
+                    selected,
+                    repository: widget.favoritesRepository,
+                  ),
+                ),
+                if (state.showFavoritesOnly)
+                  FilterChip(
+                    key: const ValueKey<String>('charts_all_instruments_toggle'),
+                    label: Text(l10n.chartsAllInstruments),
+                    selected: state.showAllInstrumentsFavorites,
+                    onSelected: (selected) =>
+                        notifier.setShowAllInstrumentsFavorites(
+                          selected,
+                          repository: widget.favoritesRepository,
+                        ),
+                  ),
+                FilterChip(
+                  key: const ValueKey<String>('charts_left_handed_toggle'),
+                  label: Text(l10n.chartsLeftHanded),
+                  selected: state.leftHanded,
+                  onSelected: notifier.setLeftHanded,
+                ),
+              ],
+            ),
+            if (state.error != null) ...[
+              const SizedBox(height: 8),
+              MaterialBanner(
+                key: const ValueKey<String>('charts_error_banner'),
+                content: Text(_errorMessage(l10n, state.error!)),
+                actions: [
+                  TextButton(
+                    onPressed: notifier.clearError,
+                    child: Text(l10n.editorDismiss),
+                  ),
+                ],
+              ),
+            ],
+            const SizedBox(height: 8),
+            _buildSummaryBanner(l10n, state, instrumentName, theme),
+            const SizedBox(height: 8),
+            Expanded(
+              child: _buildResultsBody(
+                l10n: l10n,
+                state: state,
+                visibleCharts: visibleCharts,
+                instrumentName: instrumentName,
+                notifier: notifier,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSummaryBanner(
+    AppLocalizations l10n,
+    SongChartsState state,
+    String instrumentName,
+    ThemeData theme,
+  ) {
+    final String text;
+    if (state.showFavoritesOnly) {
+      final scope = state.showAllInstrumentsFavorites
+          ? l10n.chartsAllInstruments
+          : instrumentName;
+      text = '${l10n.chartsFavorites} • $scope';
+    } else if (state.searchResult.isInvalidQuery) {
+      text = l10n.chartsInvalidQuery;
+    } else if (state.searchResult.isStarterSet) {
+      text = '${l10n.chartsStarterHeading} • $instrumentName';
+    } else {
+      text = l10n.chartsResultsSummary(
+        state.searchResult.charts.length,
+        state.searchResult.parsedChord?.canonicalName ?? state.query,
+      );
+    }
+
+    return Text(
+      text,
+      key: const ValueKey<String>('charts_summary_text'),
+      style: theme.textTheme.labelLarge?.copyWith(
+        color: state.searchResult.isInvalidQuery && !state.showFavoritesOnly
+            ? theme.colorScheme.error
+            : theme.colorScheme.onSurfaceVariant,
+      ),
+    );
+  }
+
+  Widget _buildResultsBody({
+    required AppLocalizations l10n,
+    required SongChartsState state,
+    required List<ChordChart> visibleCharts,
+    required String instrumentName,
+    required SongChartsController notifier,
+  }) {
+    if (state.showFavoritesOnly && visibleCharts.isEmpty) {
+      return Center(
+        child: Text(
+          l10n.chartsNoFavorites(
+            state.showAllInstrumentsFavorites
+                ? l10n.chartsAllInstruments
+                : instrumentName,
+          ),
+          key: const ValueKey<String>('charts_empty_favorites'),
+        ),
+      );
+    }
+
+    if (!state.showFavoritesOnly && state.searchResult.isInvalidQuery) {
+      return Center(
+        child: Text(
+          l10n.chartsInvalidQuery,
+          key: const ValueKey<String>('charts_invalid_query'),
+          textAlign: TextAlign.center,
+        ),
+      );
+    }
+
+    if (visibleCharts.isEmpty) {
+      return Center(
+        child: Text(
+          l10n.chartsNoResults(state.query, instrumentName),
+          key: const ValueKey<String>('charts_no_results'),
+          textAlign: TextAlign.center,
+        ),
+      );
+    }
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final maxWidth = constraints.maxWidth;
+        final columnCount = maxWidth >= 1000
+            ? 3
+            : maxWidth >= 620
+            ? 2
+            : 1;
+        final cardWidth = (maxWidth - ((columnCount - 1) * 12)) / columnCount;
+
+        return SingleChildScrollView(
+          key: const ValueKey<String>('charts_results_scroll'),
+          child: Wrap(
+            spacing: 12,
+            runSpacing: 12,
+            children: visibleCharts
+                .map(
+                  (chart) => SizedBox(
+                    width: cardWidth.clamp(240.0, maxWidth),
+                    child: _ChordChartCard(
+                      chart: chart,
+                      aspect: state.aspect,
+                      isFavorite: state.isFavorite(chart),
+                      leftHanded: state.leftHanded,
+                      showAllVoicingsAction: state.showFavoritesOnly,
+                      instrumentBadge: state.showAllInstrumentsFavorites
+                          ? _instrumentLabel(l10n, chart.instrument)
+                          : null,
+                      l10n: l10n,
+                      voicingLabel: _voicingLabel(l10n, chart),
+                      difficultyLabel: _difficultyLabel(
+                        l10n,
+                        chart.ranking.difficulty,
+                      ),
+                      onToggleFavorite: () => notifier.toggleFavorite(
+                        chart,
+                        repository: widget.favoritesRepository,
+                      ),
+                      onCopyDefine: () => _copyDefine(chart),
+                      onInsertDefine: widget.onInsertChordProDefine == null
+                          ? null
+                          : () => widget.onInsertChordProDefine!(
+                              chart.toChordProDefine(),
+                            ),
+                      onShowAllVoicings: () {
+                        _searchController.text = chart.chordName;
+                        notifier.inspectFavoriteVoicings(
+                          chart,
+                          repository: widget.favoritesRepository,
+                        );
+                      },
+                    ),
+                  ),
+                )
+                .toList(growable: false),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _ChordChartCard extends StatelessWidget {
+  const _ChordChartCard({
+    required this.chart,
+    required this.aspect,
+    required this.isFavorite,
+    required this.leftHanded,
+    required this.showAllVoicingsAction,
+    required this.l10n,
+    required this.voicingLabel,
+    required this.difficultyLabel,
+    required this.onToggleFavorite,
+    required this.onCopyDefine,
+    required this.onShowAllVoicings,
+    this.instrumentBadge,
+    this.onInsertDefine,
+  });
+
+  final ChordChart chart;
+  final ChordSearchAspect aspect;
+  final bool isFavorite;
+  final bool leftHanded;
+  final bool showAllVoicingsAction;
+  final String? instrumentBadge;
+  final AppLocalizations l10n;
+  final String voicingLabel;
+  final String difficultyLabel;
+  final VoidCallback onToggleFavorite;
+  final VoidCallback onCopyDefine;
+  final VoidCallback? onInsertDefine;
+  final VoidCallback onShowAllVoicings;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final showDiagram =
+        aspect == ChordSearchAspect.all || aspect == ChordSearchAspect.diagrams;
+    final showVoicing =
+        aspect == ChordSearchAspect.all || aspect == ChordSearchAspect.voicings;
+    final showFingering =
+        aspect == ChordSearchAspect.all ||
+        aspect == ChordSearchAspect.fingerings;
+
+    return Card(
+      key: ValueKey<String>('chart_card_${chart.id}'),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        chart.chordName,
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      Text(
+                        voicingLabel,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (onInsertDefine != null)
+                  IconButton(
+                    key: ValueKey<String>('chart_insert_${chart.id}'),
+                    tooltip: l10n.chartsInsertDefine,
+                    icon: const Icon(Icons.add_circle_outline, size: 18),
+                    onPressed: onInsertDefine,
+                  ),
+                IconButton(
+                  key: ValueKey<String>('chart_copy_${chart.id}'),
+                  tooltip: l10n.chartsCopyChordPro,
+                  icon: const Icon(Icons.copy, size: 18),
+                  onPressed: onCopyDefine,
+                ),
+                IconButton(
+                  key: ValueKey<String>('chart_favorite_${chart.id}'),
+                  tooltip: isFavorite
+                      ? l10n.chartsRemoveFavorite
+                      : l10n.chartsSaveFavorite,
+                  icon: Icon(
+                    isFavorite ? Icons.star : Icons.star_border,
+                    color: isFavorite ? theme.colorScheme.primary : null,
+                  ),
+                  onPressed: onToggleFavorite,
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                if (instrumentBadge != null)
+                  _InfoBadge(label: instrumentBadge!),
+                _InfoBadge(
+                  label: chart.source == ChordChartSource.builtIn
+                      ? l10n.chartsSourceBuiltIn
+                      : l10n.chartsSourceGenerated,
+                  highlighted: chart.source == ChordChartSource.builtIn,
+                ),
+                _InfoBadge(label: difficultyLabel),
+                _InfoBadge(
+                  label: l10n.chartsConfidence(chart.ranking.confidencePercent),
+                ),
+              ],
+            ),
+            if (showDiagram) ...[
+              const SizedBox(height: 10),
+              Center(
+                child: ChordDiagramWidget(
+                  key: ValueKey<String>('chart_diagram_${chart.id}'),
+                  chart: chart,
+                  leftHanded: leftHanded,
+                  showFingers:
+                      aspect == ChordSearchAspect.all ||
+                      aspect == ChordSearchAspect.fingerings,
+                ),
+              ),
+            ],
+            if (showVoicing) ...[
+              const SizedBox(height: 8),
+              Text(
+                '${l10n.chartsVoicingNotes}: ${chart.notes.join(' ')}',
+                key: ValueKey<String>('chart_voicing_${chart.id}'),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  fontFamily: 'Consolas',
+                ),
+              ),
+              Text(
+                '${l10n.chartsVoicingIntervals}: ${chart.intervals.join(' ')}',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  fontFamily: 'Consolas',
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+            if (showFingering) ...[
+              const SizedBox(height: 8),
+              Text(
+                '${l10n.chartsFretsLabel}: ${chart.fretDisplayString}',
+                key: ValueKey<String>('chart_fingering_${chart.id}'),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  fontFamily: 'Consolas',
+                ),
+              ),
+              Text(
+                '${l10n.chartsFingersLabel}: ${chart.fingerDisplayString} (${l10n.chartsFretSpanLabel(chart.fretSpan)})',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  fontFamily: 'Consolas',
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+              if (chart.barres.isNotEmpty)
+                Text(
+                  l10n.chartsBarreLabel(chart.barres.first.fret),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.primary,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+            ],
+            if (showAllVoicingsAction) ...[
+              const SizedBox(height: 8),
+              Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: TextButton(
+                  key: ValueKey<String>('chart_all_voicings_${chart.id}'),
+                  onPressed: onShowAllVoicings,
+                  child: Text(l10n.chartsShowAllVoicings),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _InfoBadge extends StatelessWidget {
+  const _InfoBadge({required this.label, this.highlighted = false});
+
+  final String label;
+  final bool highlighted;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: highlighted
+            ? theme.colorScheme.primaryContainer
+            : theme.colorScheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: theme.colorScheme.outlineVariant),
+      ),
+      child: Text(
+        label,
+        style: theme.textTheme.labelSmall?.copyWith(
+          color: highlighted
+              ? theme.colorScheme.onPrimaryContainer
+              : theme.colorScheme.onSurfaceVariant,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    );
+  }
+}

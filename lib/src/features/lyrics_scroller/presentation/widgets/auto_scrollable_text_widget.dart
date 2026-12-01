@@ -1,10 +1,14 @@
 import 'dart:math';
 
+import 'package:bandmole/l10n/app_localizations_fallback.dart';
+import 'package:bandmole/l10n/generated/app_localizations.dart';
 import 'package:bandmole/src/features/lyrics_scroller/domain/auto_scrollable_text.dart';
 import 'package:bandmole/src/features/lyrics_scroller/domain/song_formatting.dart';
 import 'package:bandmole/src/features/lyrics_scroller/presentation/providers/auto_scrollable_text_provider.dart';
 import 'package:bandmole/src/features/lyrics_scroller/presentation/providers/song_transpose_provider.dart';
 import 'package:bandmole/src/features/lyrics_scroller/presentation/widgets/song_text_renderer.dart';
+import 'package:bandmole/src/features/song_charts/presentation/providers/song_charts_controller.dart';
+import 'package:bandmole/src/features/song_charts/presentation/widgets/chord_diagram_widget.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -193,13 +197,91 @@ class _AutoScrollableTextWidgetState
     }
   }
 
+  void _showChordPopover(String chordName) {
+    final chartsState = ref.read(songChartsControllerProvider);
+    final favorite = chartsState.favoriteForChord(
+      chordName,
+      chartsState.instrument,
+    );
+    final result = ref
+        .read(chordChartSearchServiceProvider)
+        .search(
+          query: chordName,
+          instrument: chartsState.instrument,
+          maxResults: 1,
+        );
+    final chart =
+        favorite ?? (result.charts.isNotEmpty ? result.charts.first : null);
+    if (chart == null) return;
+
+    final l10n =
+        Localizations.of<AppLocalizations>(context, AppLocalizations) ??
+        EnglishAppLocalizations();
+
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => Consumer(
+        builder: (context, dialogRef, _) {
+          final liveState = dialogRef.watch(songChartsControllerProvider);
+          final isFav = liveState.isFavorite(chart);
+          return AlertDialog(
+            key: const ValueKey<String>('song_chord_popover'),
+            title: Row(
+              children: [
+                Expanded(child: Text(chart.chordName)),
+                IconButton(
+                  key: const ValueKey<String>('song_chord_popover_favorite'),
+                  tooltip: isFav
+                      ? l10n.chartsRemoveFavorite
+                      : l10n.chartsSaveFavorite,
+                  icon: Icon(isFav ? Icons.star : Icons.star_border),
+                  onPressed: () {
+                    dialogRef
+                        .read(songChartsControllerProvider.notifier)
+                        .toggleFavorite(chart);
+                  },
+                ),
+              ],
+            ),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ChordDiagramWidget(
+                  chart: chart,
+                  leftHanded: liveState.leftHanded,
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  '${l10n.chartsVoicingNotes}: ${chart.notes.join(' ')}',
+                  style: const TextStyle(fontFamily: 'Consolas'),
+                ),
+                Text(
+                  '${l10n.chartsFretsLabel}: ${chart.fretDisplayString}',
+                  style: const TextStyle(fontFamily: 'Consolas'),
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(),
+                child: Text(l10n.chartsClose),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final model = ref.watch(autoScrollableTextProvider);
     final transposeSemitones = ref.watch(songTransposeProvider);
+    final chartsState = ref.watch(songChartsControllerProvider);
     final song = SongFormatter.parse(
       widget.text,
       transposeSemitones: transposeSemitones,
+      activeInstrument: chartsState.instrument.id,
     );
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -252,6 +334,8 @@ class _AutoScrollableTextWidgetState
             song: song,
             fontSize: model.textFontSize,
             allowMultiColumnLayout: false,
+            leftHanded: chartsState.leftHanded,
+            onChordTap: model.isScrolling ? null : _showChordPopover,
           ),
         ),
       ),

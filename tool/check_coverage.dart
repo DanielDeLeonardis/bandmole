@@ -6,6 +6,7 @@ const featureRoots = <String, String>{
   'preferences': 'lib/src/features/preferences/',
   'song_groups': 'lib/src/features/song_groups/',
   'chordpro_editor': 'lib/src/features/chordpro_editor/',
+  'song_charts': 'lib/src/features/song_charts/',
   'navigation': 'lib/src/navigation/',
 };
 

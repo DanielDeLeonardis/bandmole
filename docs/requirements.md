@@ -4,7 +4,7 @@
 
 BandMole is an offline-first song management and performance app for solo musicians and bands, with the primary focus on an individual musician. Core features must remain available when network access is not available. Network-enabled features should degrade gracefully to offline-only behavior.
 
-> Current implementation status: Releases 1 and 2 are implemented for the song library, lyric playback, and gig/set workflows; Release 3 (ChordPro Editor) is implemented on desktop with Android SAF device write verification remaining open. Releases 4–6 describe planned product work. See [Release 2 Technical Debt](release_2_tech_debt.md) and [Release 3 Technical Debt](release_3_tech_debt.md) for cross-cutting verification limits.
+> Current implementation status: Releases 1, 2, and 4 are implemented for the song library, lyric playback, gig/set workflows, and Song Charts (guitar, bass guitar, ukulele); Release 3 (ChordPro Editor) is implemented on desktop with Android SAF device write verification remaining open. Releases 5–6 describe planned product work. See [Release 2 Technical Debt](release_2_tech_debt.md), [Release 3 Technical Debt](release_3_tech_debt.md), and [Release 4 Technical Debt](release_4_tech_debt.md) for cross-cutting verification limits.
 
 ## Release Plan
 
@@ -186,6 +186,8 @@ Failure cases and edge cases:
 - Unsaved changes must never be discarded without explicit user consent.
 
 ## Release 4: Song Charts
+
+Status: implemented with unified chord search across diagrams, voicings, and fingerings for guitar, bass guitar, and ukulele, curated built-in shapes, dynamic fretboard generation with multi-factor ranking and confidence/difficulty badges, SQLite-persisted favorites, persisted instrument/left-handed diagram mode, ChordPro 6.101 instrument-profile filtering, an integrated ChordPro Editor `{define}` picker, and performance tap-to-inspect chord popovers. See [Release 4 Technical Debt](release_4_tech_debt.md).
 
 ### Goal
 

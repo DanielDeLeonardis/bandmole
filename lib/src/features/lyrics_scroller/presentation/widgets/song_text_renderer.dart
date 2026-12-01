@@ -1,5 +1,6 @@
 import 'package:bandmole/l10n/app_localizations_fallback.dart';
 import 'package:bandmole/l10n/generated/app_localizations.dart';
+import 'package:bandmole/src/core/widgets/fretboard_diagram_painter.dart';
 import 'package:bandmole/src/features/lyrics_scroller/domain/song_formatting.dart';
 import 'package:flutter/material.dart';
 
@@ -13,11 +14,15 @@ class SongTextRenderer extends StatelessWidget {
     required this.song,
     required this.fontSize,
     this.allowMultiColumnLayout = true,
+    this.leftHanded = false,
+    this.onChordTap,
   });
 
   final SongFormattingResult song;
   final double fontSize;
   final bool allowMultiColumnLayout;
+  final bool leftHanded;
+  final ValueChanged<String>? onChordTap;
 
   @override
   Widget build(BuildContext context) {
@@ -84,6 +89,7 @@ class SongTextRenderer extends StatelessWidget {
                     song: song,
                     titleStyle: titleStyle,
                     bodyStyle: bodyStyle,
+                    leftHanded: leftHanded,
                     topDiagrams:
                         song.diagramsPlacement == SongDiagramsPlacement.top
                         ? summaryDiagrams
@@ -100,6 +106,8 @@ class SongTextRenderer extends StatelessWidget {
                       chordStyle: chordStyle,
                       sectionStyle: sectionStyle,
                       columnCount: columnCount,
+                      leftHanded: leftHanded,
+                      onChordTap: onChordTap,
                     )
                   else
                     _NarrowSongLayout(
@@ -110,6 +118,8 @@ class SongTextRenderer extends StatelessWidget {
                       bodyStyle: bodyStyle,
                       chordStyle: chordStyle,
                       sectionStyle: sectionStyle,
+                      leftHanded: leftHanded,
+                      onChordTap: onChordTap,
                     ),
                   if (song.diagramsPlacement == SongDiagramsPlacement.bottom &&
                       summaryDiagrams.isNotEmpty) ...[
@@ -119,6 +129,7 @@ class SongTextRenderer extends StatelessWidget {
                         'song_text_renderer_bottom_diagrams',
                       ),
                       definitions: summaryDiagrams,
+                      leftHanded: leftHanded,
                     ),
                   ],
                 ],
@@ -137,12 +148,14 @@ class _SongHeader extends StatelessWidget {
     required this.titleStyle,
     required this.bodyStyle,
     required this.topDiagrams,
+    this.leftHanded = false,
   });
 
   final SongFormattingResult song;
   final TextStyle titleStyle;
   final TextStyle bodyStyle;
   final List<SongChordDefinition> topDiagrams;
+  final bool leftHanded;
 
   @override
   Widget build(BuildContext context) {
@@ -205,7 +218,7 @@ class _SongHeader extends StatelessWidget {
         ],
         if (topDiagrams.isNotEmpty) ...[
           const SizedBox(height: 16),
-          _ChordDiagramWrap(definitions: topDiagrams),
+          _ChordDiagramWrap(definitions: topDiagrams, leftHanded: leftHanded),
         ],
       ],
     );
@@ -213,9 +226,14 @@ class _SongHeader extends StatelessWidget {
 }
 
 class _ChordDiagramWrap extends StatelessWidget {
-  const _ChordDiagramWrap({super.key, required this.definitions});
+  const _ChordDiagramWrap({
+    super.key,
+    required this.definitions,
+    this.leftHanded = false,
+  });
 
   final List<SongChordDefinition> definitions;
+  final bool leftHanded;
 
   @override
   Widget build(BuildContext context) {
@@ -223,7 +241,12 @@ class _ChordDiagramWrap extends StatelessWidget {
       spacing: 12,
       runSpacing: 12,
       children: definitions
-          .map((definition) => _ChordDiagramCard(definition: definition))
+          .map(
+            (definition) => _ChordDiagramCard(
+              definition: definition,
+              leftHanded: leftHanded,
+            ),
+          )
           .toList(growable: false),
     );
   }
@@ -250,9 +273,23 @@ class _MetadataChip extends StatelessWidget {
 }
 
 class _ChordDiagramCard extends StatelessWidget {
-  const _ChordDiagramCard({required this.definition});
+  const _ChordDiagramCard({required this.definition, this.leftHanded = false});
 
   final SongChordDefinition definition;
+  final bool leftHanded;
+
+  List<int> _parseRelativeFrets(List<String> rawFrets) {
+    return rawFrets
+        .map((raw) {
+          final value = raw.trim().toLowerCase();
+          if (value.isEmpty || value == 'x' || value == 'n' || value == '-1') {
+            return -1;
+          }
+          if (value == '0') return 0;
+          return int.tryParse(value) ?? -1;
+        })
+        .toList(growable: false);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -287,10 +324,17 @@ class _ChordDiagramCard extends StatelessWidget {
                       lineColor: theme.colorScheme.outline,
                       activeColor: theme.colorScheme.primary,
                     )
-                  : _ChordDiagramPainter(
-                      definition: definition,
+                  : FretboardDiagramPainter(
+                      spec: FretboardDiagramSpec(
+                        relativeFrets: _parseRelativeFrets(definition.frets),
+                        baseFret: definition.baseFret,
+                        fingers: definition.fingers,
+                        leftHanded: leftHanded,
+                      ),
+                      showFingers: true,
                       lineColor: theme.colorScheme.outline,
                       noteColor: theme.colorScheme.primary,
+                      onNoteColor: Colors.white,
                       mutedTextColor: theme.colorScheme.onSurfaceVariant,
                     ),
             ),
@@ -379,189 +423,6 @@ class _KeyboardDiagramPainter extends CustomPainter {
   }
 }
 
-class _ChordDiagramPainter extends CustomPainter {
-  _ChordDiagramPainter({
-    required this.definition,
-    required this.lineColor,
-    required this.noteColor,
-    required this.mutedTextColor,
-  });
-
-  final SongChordDefinition definition;
-  final Color lineColor;
-  final Color noteColor;
-  final Color mutedTextColor;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final stringValues = definition.frets;
-    final stringCount = stringValues.isNotEmpty ? stringValues.length : 6;
-    final fretCount = _visibleFretCount(stringValues);
-    const left = 16.0;
-    final right = size.width - 16.0;
-    const top = 18.0;
-    final bottom = size.height - 22.0;
-    final stringSpacing = stringCount == 1
-        ? 0.0
-        : (right - left) / (stringCount - 1);
-    final fretSpacing = (bottom - top) / fretCount;
-
-    final linePaint = Paint()
-      ..color = lineColor
-      ..strokeWidth = 1.2
-      ..style = PaintingStyle.stroke;
-    final nutPaint = Paint()
-      ..color = lineColor
-      ..strokeWidth = 4.0
-      ..style = PaintingStyle.stroke;
-    final noteFillPaint = Paint()
-      ..color = noteColor
-      ..style = PaintingStyle.fill;
-    final noteOutlinePaint = Paint()
-      ..color = noteColor.withValues(alpha: 0.2)
-      ..strokeWidth = 1.0
-      ..style = PaintingStyle.stroke;
-
-    for (var stringIndex = 0; stringIndex < stringCount; stringIndex++) {
-      final x = left + stringIndex * stringSpacing;
-      canvas.drawLine(Offset(x, top), Offset(x, bottom), linePaint);
-    }
-
-    if (definition.baseFret <= 1) {
-      canvas.drawLine(Offset(left, top), Offset(right, top), nutPaint);
-      for (var fretIndex = 1; fretIndex <= fretCount; fretIndex++) {
-        final y = top + fretIndex * fretSpacing;
-        canvas.drawLine(Offset(left, y), Offset(right, y), linePaint);
-      }
-    } else {
-      for (var fretIndex = 0; fretIndex <= fretCount; fretIndex++) {
-        final y = top + fretIndex * fretSpacing;
-        canvas.drawLine(Offset(left, y), Offset(right, y), linePaint);
-      }
-      _drawText(
-        canvas,
-        '${definition.baseFret}',
-        Offset(left - 10, top + fretSpacing * 0.45),
-        TextStyle(
-          color: mutedTextColor,
-          fontSize: 10,
-          fontWeight: FontWeight.w600,
-        ),
-        align: TextAlign.right,
-      );
-    }
-
-    for (var stringIndex = 0; stringIndex < stringCount; stringIndex++) {
-      final rawValue = stringIndex < stringValues.length
-          ? stringValues[stringIndex].trim()
-          : '';
-      if (rawValue.isEmpty) {
-        continue;
-      }
-
-      final x = left + stringIndex * stringSpacing;
-      if (_isMutedFret(rawValue)) {
-        _drawText(
-          canvas,
-          'x',
-          Offset(x, top - 10),
-          TextStyle(
-            color: mutedTextColor,
-            fontSize: 11,
-            fontWeight: FontWeight.w600,
-          ),
-        );
-        continue;
-      }
-
-      if (_isOpenFret(rawValue)) {
-        _drawText(
-          canvas,
-          'o',
-          Offset(x, top - 10),
-          TextStyle(
-            color: mutedTextColor,
-            fontSize: 11,
-            fontWeight: FontWeight.w600,
-          ),
-        );
-        continue;
-      }
-
-      final relativeFret = int.tryParse(rawValue);
-      if (relativeFret == null ||
-          relativeFret <= 0 ||
-          relativeFret > fretCount) {
-        continue;
-      }
-
-      final y = top + (relativeFret - 0.5) * fretSpacing;
-      canvas.drawCircle(Offset(x, y), 9, noteFillPaint);
-      canvas.drawCircle(Offset(x, y), 9, noteOutlinePaint);
-
-      final finger = stringIndex < definition.fingers.length
-          ? definition.fingers[stringIndex].trim()
-          : '';
-      if (finger.isNotEmpty && !_isMutedFret(finger) && !_isOpenFret(finger)) {
-        _drawText(
-          canvas,
-          finger,
-          Offset(x, y + 0.5),
-          const TextStyle(
-            color: Colors.white,
-            fontSize: 9,
-            fontWeight: FontWeight.w700,
-          ),
-        );
-      }
-    }
-  }
-
-  int _visibleFretCount(List<String> stringValues) {
-    var highestFret = 0;
-    for (final value in stringValues) {
-      final parsed = int.tryParse(value.trim());
-      if (parsed != null && parsed > highestFret) {
-        highestFret = parsed;
-      }
-    }
-    return highestFret > 5 ? highestFret : 5;
-  }
-
-  bool _isMutedFret(String value) {
-    final lowered = value.toLowerCase();
-    return lowered == 'x' || lowered == 'n' || lowered == '-1';
-  }
-
-  bool _isOpenFret(String value) => value == '0';
-
-  void _drawText(
-    Canvas canvas,
-    String text,
-    Offset center,
-    TextStyle style, {
-    TextAlign align = TextAlign.center,
-  }) {
-    final painter = TextPainter(
-      text: TextSpan(text: text, style: style),
-      textAlign: align,
-      textDirection: TextDirection.ltr,
-    )..layout();
-    painter.paint(
-      canvas,
-      Offset(center.dx - painter.width / 2, center.dy - painter.height / 2),
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant _ChordDiagramPainter oldDelegate) {
-    return oldDelegate.definition != definition ||
-        oldDelegate.lineColor != lineColor ||
-        oldDelegate.noteColor != noteColor ||
-        oldDelegate.mutedTextColor != mutedTextColor;
-  }
-}
-
 class _NarrowSongLayout extends StatelessWidget {
   const _NarrowSongLayout({
     super.key,
@@ -569,12 +430,16 @@ class _NarrowSongLayout extends StatelessWidget {
     required this.bodyStyle,
     required this.chordStyle,
     required this.sectionStyle,
+    this.leftHanded = false,
+    this.onChordTap,
   });
 
   final SongFormattingResult song;
   final TextStyle bodyStyle;
   final TextStyle chordStyle;
   final TextStyle sectionStyle;
+  final bool leftHanded;
+  final ValueChanged<String>? onChordTap;
 
   @override
   Widget build(BuildContext context) {
@@ -589,6 +454,8 @@ class _NarrowSongLayout extends StatelessWidget {
                 bodyStyle: bodyStyle,
                 chordStyle: chordStyle,
                 sectionStyle: sectionStyle,
+                leftHanded: leftHanded,
+                onChordTap: onChordTap,
               ),
             ),
           )
@@ -605,6 +472,8 @@ class _WideSongLayout extends StatelessWidget {
     required this.chordStyle,
     required this.sectionStyle,
     required this.columnCount,
+    this.leftHanded = false,
+    this.onChordTap,
   });
 
   final SongFormattingResult song;
@@ -612,6 +481,8 @@ class _WideSongLayout extends StatelessWidget {
   final TextStyle chordStyle;
   final TextStyle sectionStyle;
   final int columnCount;
+  final bool leftHanded;
+  final ValueChanged<String>? onChordTap;
 
   @override
   Widget build(BuildContext context) {
@@ -621,6 +492,8 @@ class _WideSongLayout extends StatelessWidget {
         bodyStyle: bodyStyle,
         chordStyle: chordStyle,
         sectionStyle: sectionStyle,
+        leftHanded: leftHanded,
+        onChordTap: onChordTap,
       );
     }
 
@@ -633,6 +506,8 @@ class _WideSongLayout extends StatelessWidget {
         bodyStyle: bodyStyle,
         chordStyle: chordStyle,
         sectionStyle: sectionStyle,
+        leftHanded: leftHanded,
+        onChordTap: onChordTap,
       );
     }
 
@@ -648,6 +523,8 @@ class _WideSongLayout extends StatelessWidget {
               bodyStyle: bodyStyle,
               chordStyle: chordStyle,
               sectionStyle: sectionStyle,
+              leftHanded: leftHanded,
+              onChordTap: onChordTap,
             ),
           ),
           if (index != columns.length - 1) const SizedBox(width: 24),
@@ -682,12 +559,16 @@ class _SectionColumn extends StatelessWidget {
     required this.bodyStyle,
     required this.chordStyle,
     required this.sectionStyle,
+    this.leftHanded = false,
+    this.onChordTap,
   });
 
   final List<SongSection> sections;
   final TextStyle bodyStyle;
   final TextStyle chordStyle;
   final TextStyle sectionStyle;
+  final bool leftHanded;
+  final ValueChanged<String>? onChordTap;
 
   @override
   Widget build(BuildContext context) {
@@ -702,6 +583,8 @@ class _SectionColumn extends StatelessWidget {
                 bodyStyle: bodyStyle,
                 chordStyle: chordStyle,
                 sectionStyle: sectionStyle,
+                leftHanded: leftHanded,
+                onChordTap: onChordTap,
               ),
             ),
           )
@@ -716,12 +599,16 @@ class _SongSectionView extends StatelessWidget {
     required this.bodyStyle,
     required this.chordStyle,
     required this.sectionStyle,
+    this.leftHanded = false,
+    this.onChordTap,
   });
 
   final SongSection section;
   final TextStyle bodyStyle;
   final TextStyle chordStyle;
   final TextStyle sectionStyle;
+  final bool leftHanded;
+  final ValueChanged<String>? onChordTap;
 
   String? _resolvedSectionLabel(AppLocalizations l10n) {
     final raw = section.label;
@@ -770,6 +657,8 @@ class _SongSectionView extends StatelessWidget {
             line: line,
             bodyStyle: bodyStyle,
             chordStyle: chordStyle,
+            leftHanded: leftHanded,
+            onChordTap: onChordTap,
           ),
         ),
       ),
@@ -804,16 +693,23 @@ class _SongLineView extends StatelessWidget {
     required this.line,
     required this.bodyStyle,
     required this.chordStyle,
+    this.leftHanded = false,
+    this.onChordTap,
   });
 
   final SongLine line;
   final TextStyle bodyStyle;
   final TextStyle chordStyle;
+  final bool leftHanded;
+  final ValueChanged<String>? onChordTap;
 
   @override
   Widget build(BuildContext context) {
     if (line.inlineChord != null) {
-      return _ChordDiagramCard(definition: line.inlineChord!);
+      return _ChordDiagramCard(
+        definition: line.inlineChord!,
+        leftHanded: leftHanded,
+      );
     }
 
     if (line.isBlank) {
@@ -875,6 +771,7 @@ class _SongLineView extends StatelessWidget {
               bodyStyle: bodyStyle,
               chordStyle: effectiveChordStyle,
               chordOnlyLine: !hasLyrics,
+              onChordTap: onChordTap,
             ),
           )
           .toList(growable: false),
@@ -888,12 +785,25 @@ class _ChordLyricSegment extends StatelessWidget {
     required this.bodyStyle,
     required this.chordStyle,
     required this.chordOnlyLine,
+    this.onChordTap,
   });
 
   final SongLineSegment segment;
   final TextStyle bodyStyle;
   final TextStyle chordStyle;
   final bool chordOnlyLine;
+  final ValueChanged<String>? onChordTap;
+
+  Widget _buildChordLabel(String chord) {
+    final text = Text(chord, style: chordStyle);
+    final callback = onChordTap;
+    if (callback == null) return text;
+    return InkWell(
+      borderRadius: BorderRadius.circular(4),
+      onTap: () => callback(chord),
+      child: text,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -904,7 +814,7 @@ class _ChordLyricSegment extends StatelessWidget {
     if (chordOnlyLine && segment.lyric.trim().isEmpty) {
       return Padding(
         padding: const EdgeInsets.only(right: 8),
-        child: Text(segment.chord!, style: chordStyle),
+        child: _buildChordLabel(segment.chord!),
       );
     }
 
@@ -914,7 +824,7 @@ class _ChordLyricSegment extends StatelessWidget {
       children: [
         Padding(
           padding: const EdgeInsets.only(right: 6),
-          child: Text(segment.chord!, style: chordStyle),
+          child: _buildChordLabel(segment.chord!),
         ),
         Text(segment.lyric, style: bodyStyle),
       ],

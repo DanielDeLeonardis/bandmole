@@ -1,0 +1,153 @@
+import 'dart:collection';
+
+import 'package:bandmole/src/features/song_charts/domain/built_in_chord_library.dart';
+import 'package:bandmole/src/features/song_charts/domain/chord_chart.dart';
+import 'package:bandmole/src/features/song_charts/domain/chord_chart_generator.dart';
+import 'package:bandmole/src/features/song_charts/domain/chord_instrument.dart';
+import 'package:bandmole/src/features/song_charts/domain/parsed_chord.dart';
+
+class ChordChartSearchResult {
+  const ChordChartSearchResult({
+    required this.query,
+    required this.instrument,
+    required this.parsedChord,
+    required this.charts,
+    this.isStarterSet = false,
+    this.isInvalidQuery = false,
+  });
+
+  final String query;
+  final ChordInstrument instrument;
+  final ParsedChord? parsedChord;
+  final List<ChordChart> charts;
+  final bool isStarterSet;
+  final bool isInvalidQuery;
+}
+
+class ChordChartSearchService {
+  ChordChartSearchService({
+    this.builtInLibrary = const BuiltInChordLibrary(),
+    this.generator = const ChordChartGenerator(),
+    this.maxCacheEntries = 64,
+  });
+
+  final BuiltInChordLibrary builtInLibrary;
+  final ChordChartGenerator generator;
+  final int maxCacheEntries;
+
+  final LinkedHashMap<String, ChordChartSearchResult> _cache =
+      LinkedHashMap<String, ChordChartSearchResult>();
+
+  void clearCache() => _cache.clear();
+
+  ChordChartSearchResult search({
+    required String query,
+    required ChordInstrument instrument,
+    int maxResults = 10,
+  }) {
+    final trimmed = query.trim();
+    if (trimmed.isEmpty) {
+      final cacheKey = 'starter:${instrument.id}';
+      final cached = _cache[cacheKey];
+      if (cached != null) return cached;
+
+      final starters = <ChordChart>[];
+      for (final name in BuiltInChordLibrary.starterChordNames) {
+        final parsed = ParsedChord.tryParse(name);
+        if (parsed == null) continue;
+        final builtIn = builtInLibrary.lookup(parsed, instrument);
+        if (builtIn.isNotEmpty) {
+          starters.add(builtIn.first);
+        } else {
+          final generated = generator.generate(
+            parsed,
+            instrument,
+            maxResults: 1,
+          );
+          if (generated.isNotEmpty) {
+            starters.add(generated.first);
+          }
+        }
+      }
+      final result = ChordChartSearchResult(
+        query: '',
+        instrument: instrument,
+        parsedChord: null,
+        charts: List<ChordChart>.unmodifiable(starters),
+        isStarterSet: true,
+      );
+      _putCache(cacheKey, result);
+      return result;
+    }
+
+    final parsed = ParsedChord.tryParse(trimmed);
+    if (parsed == null) {
+      return ChordChartSearchResult(
+        query: trimmed,
+        instrument: instrument,
+        parsedChord: null,
+        charts: const <ChordChart>[],
+        isInvalidQuery: true,
+      );
+    }
+
+    final cacheKey = '${instrument.id}:${parsed.canonicalName}:$maxResults';
+    final cached = _cache.remove(cacheKey);
+    if (cached != null) {
+      _cache[cacheKey] = cached;
+      return ChordChartSearchResult(
+        query: trimmed,
+        instrument: cached.instrument,
+        parsedChord: cached.parsedChord,
+        charts: cached.charts,
+      );
+    }
+
+    final builtInCharts = builtInLibrary.lookup(parsed, instrument);
+    final excludeIds = builtInCharts.map((chart) => chart.id).toSet();
+    final remainingSlots = maxResults > builtInCharts.length
+        ? maxResults - builtInCharts.length
+        : 0;
+    final generatedCharts = remainingSlots > 0
+        ? generator.generate(
+            parsed,
+            instrument,
+            maxResults: remainingSlots,
+            excludeIds: excludeIds,
+          )
+        : const <ChordChart>[];
+
+    final merged = <ChordChart>[...builtInCharts, ...generatedCharts]
+      ..sort((a, b) {
+        final scoreCmp = b.ranking.overallScore.compareTo(
+          a.ranking.overallScore,
+        );
+        if (scoreCmp != 0) return scoreCmp;
+        if (a.source != b.source) {
+          return a.source == ChordChartSource.builtIn ? -1 : 1;
+        }
+        return a.baseFret.compareTo(b.baseFret);
+      });
+
+    final capped = merged.length > maxResults
+        ? merged.sublist(0, maxResults)
+        : merged;
+
+    final result = ChordChartSearchResult(
+      query: trimmed,
+      instrument: instrument,
+      parsedChord: parsed,
+      charts: List<ChordChart>.unmodifiable(capped),
+    );
+    _putCache(cacheKey, result);
+    return result;
+  }
+
+  void _putCache(String key, ChordChartSearchResult value) {
+    if (maxCacheEntries <= 0) return;
+    _cache[key] = value;
+    while (_cache.length > maxCacheEntries) {
+      _cache.remove(_cache.keys.first);
+    }
+  }
+}

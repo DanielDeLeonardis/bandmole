@@ -9,10 +9,11 @@ Start here if you want the quickest path into the plan:
 5. [Architecture Recommendations](./architecture_recommendations.md) for architectural guidelines and refactoring status.
 6. [Release 2 Technical Debt](./release_2_tech_debt.md) for Release 2 resolved findings and verification limits.
 7. [Release 3 Technical Debt](./release_3_tech_debt.md) for the Release 3 final review, resolved fixes, and remaining technical debt.
+8. [Release 4 Technical Debt](./release_4_tech_debt.md) for the Release 4 review, resolved fixes, implemented improvements, verification baseline, and remaining items.
 
 ## Current Project Status
 
-This repository implements Release 1 (Songs Panel and lyrics performance), Release 2 (Song Groups), and Release 3 (ChordPro Editor on desktop, with Android SAF device write verification still open). Releases 4–6 remain planned product work. The roadmap and PRD distinguish implemented work from future requirements.
+This repository implements Release 1 (Songs Panel and lyrics performance), Release 2 (Song Groups), Release 3 (ChordPro Editor on desktop, with Android SAF device write verification still open), and Release 4 (Song Charts for guitar, bass guitar, and ukulele). Releases 5–6 remain planned product work. The roadmap and PRD distinguish implemented work from future requirements.
 
 ## What Each Document Is For
 
@@ -26,5 +27,6 @@ This repository implements Release 1 (Songs Panel and lyrics performance), Relea
 | [Release 1 Technical Debt](./release_1_tech_debt.md) | Historical Release 1 cross-cutting review. |
 | [Release 2 Technical Debt](./release_2_tech_debt.md) | Release 2 cross-cutting implementation and verification status. |
 | [Release 3 Technical Debt](./release_3_tech_debt.md) | Release 3 final review, verification baseline, and open technical debt. |
+| [Release 4 Technical Debt](./release_4_tech_debt.md) | Release 4 review, resolved fixes, implemented improvements, verification baseline, and remaining items. |
 
-Last updated: 2026-11-27
+Last updated: 2026-12-01

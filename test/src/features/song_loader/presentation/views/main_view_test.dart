@@ -6,6 +6,9 @@ import 'package:bandmole/src/features/chordpro_editor/presentation/providers/cho
 import 'package:bandmole/src/features/lyrics_scroller/presentation/views/song_view.dart';
 import 'package:bandmole/src/features/lyrics_scroller/presentation/widgets/auto_scrollable_text_widget.dart';
 import 'package:bandmole/src/features/preferences/presentation/views/preferences_view.dart';
+import 'package:bandmole/src/features/song_charts/data/sqlite_chord_chart_favorites_repository.dart';
+import 'package:bandmole/src/features/song_charts/presentation/providers/chord_chart_favorites_provider.dart';
+import 'package:bandmole/src/features/song_charts/presentation/views/charts_panel_view.dart';
 import 'package:bandmole/src/features/song_loader/domain/song.dart';
 import 'package:bandmole/src/features/song_loader/domain/song_file.dart';
 import 'package:bandmole/src/features/song_loader/domain/song_repository.dart';
@@ -918,6 +921,29 @@ void main() {
 
     expect(find.text('Fresh Song.chopro'), findsOneWidget);
     expect(find.text('9', skipOffstage: false), findsOneWidget);
+  });
+
+  testWidgets('MainView exposes the Charts panel tab in wide and narrow layouts', (
+    WidgetTester tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(1280, 800));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          chordChartFavoritesRepositoryProvider.overrideWithValue(
+            SharedPreferencesChordChartFavoritesRepository(),
+          ),
+        ],
+        child: const MaterialApp(home: MainView()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey<String>('charts_tab')));
+    await tester.pumpAndSettle();
+    expect(find.byType(ChartsPanelView), findsOneWidget);
   });
 }
 

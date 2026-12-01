@@ -927,6 +927,360 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Grid'**
   String get sectionGrid;
+
+  /// No description provided for @chartsTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Charts'**
+  String get chartsTab;
+
+  /// No description provided for @chartsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Chord Charts'**
+  String get chartsTitle;
+
+  /// No description provided for @chartsSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search chord (e.g. C, F#m7, D/F#, G7#9)'**
+  String get chartsSearchHint;
+
+  /// No description provided for @chartsClearSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear chord search'**
+  String get chartsClearSearch;
+
+  /// No description provided for @chartsInstrumentGuitar.
+  ///
+  /// In en, this message translates to:
+  /// **'Guitar'**
+  String get chartsInstrumentGuitar;
+
+  /// No description provided for @chartsInstrumentBass.
+  ///
+  /// In en, this message translates to:
+  /// **'Bass Guitar'**
+  String get chartsInstrumentBass;
+
+  /// No description provided for @chartsInstrumentUkulele.
+  ///
+  /// In en, this message translates to:
+  /// **'Ukulele'**
+  String get chartsInstrumentUkulele;
+
+  /// No description provided for @chartsAspectAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get chartsAspectAll;
+
+  /// No description provided for @chartsAspectDiagrams.
+  ///
+  /// In en, this message translates to:
+  /// **'Diagrams'**
+  String get chartsAspectDiagrams;
+
+  /// No description provided for @chartsAspectVoicings.
+  ///
+  /// In en, this message translates to:
+  /// **'Voicings'**
+  String get chartsAspectVoicings;
+
+  /// No description provided for @chartsAspectFingerings.
+  ///
+  /// In en, this message translates to:
+  /// **'Fingerings'**
+  String get chartsAspectFingerings;
+
+  /// No description provided for @chartsFavorites.
+  ///
+  /// In en, this message translates to:
+  /// **'Favorites'**
+  String get chartsFavorites;
+
+  /// No description provided for @chartsFavoritesCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Favorites ({count})'**
+  String chartsFavoritesCount(int count);
+
+  /// No description provided for @chartsSaveFavorite.
+  ///
+  /// In en, this message translates to:
+  /// **'Save to favorites'**
+  String get chartsSaveFavorite;
+
+  /// No description provided for @chartsRemoveFavorite.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from favorites'**
+  String get chartsRemoveFavorite;
+
+  /// No description provided for @chartsSourceBuiltIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Built-in'**
+  String get chartsSourceBuiltIn;
+
+  /// No description provided for @chartsSourceGenerated.
+  ///
+  /// In en, this message translates to:
+  /// **'Generated'**
+  String get chartsSourceGenerated;
+
+  /// No description provided for @chartsDifficultyEasy.
+  ///
+  /// In en, this message translates to:
+  /// **'Easy'**
+  String get chartsDifficultyEasy;
+
+  /// No description provided for @chartsDifficultyIntermediate.
+  ///
+  /// In en, this message translates to:
+  /// **'Intermediate'**
+  String get chartsDifficultyIntermediate;
+
+  /// No description provided for @chartsDifficultyAdvanced.
+  ///
+  /// In en, this message translates to:
+  /// **'Advanced'**
+  String get chartsDifficultyAdvanced;
+
+  /// No description provided for @chartsConfidence.
+  ///
+  /// In en, this message translates to:
+  /// **'{percent}% match'**
+  String chartsConfidence(int percent);
+
+  /// No description provided for @chartsVoicingNotes.
+  ///
+  /// In en, this message translates to:
+  /// **'Notes'**
+  String get chartsVoicingNotes;
+
+  /// No description provided for @chartsVoicingIntervals.
+  ///
+  /// In en, this message translates to:
+  /// **'Intervals'**
+  String get chartsVoicingIntervals;
+
+  /// No description provided for @chartsFretsLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Frets'**
+  String get chartsFretsLabel;
+
+  /// No description provided for @chartsFingersLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Fingers'**
+  String get chartsFingersLabel;
+
+  /// No description provided for @chartsBaseFretLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Fret {fret}'**
+  String chartsBaseFretLabel(int fret);
+
+  /// No description provided for @chartsCopyChordPro.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy ChordPro define'**
+  String get chartsCopyChordPro;
+
+  /// No description provided for @chartsCopiedChordPro.
+  ///
+  /// In en, this message translates to:
+  /// **'Copied ChordPro definition.'**
+  String get chartsCopiedChordPro;
+
+  /// No description provided for @chartsStarterHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'Popular chords'**
+  String get chartsStarterHeading;
+
+  /// No description provided for @chartsResultsSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} chart(s) for {chord}'**
+  String chartsResultsSummary(int count, String chord);
+
+  /// No description provided for @chartsInvalidQuery.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid chord name such as C, F#m7, D/F#, or G7#9.'**
+  String get chartsInvalidQuery;
+
+  /// No description provided for @chartsNoResults.
+  ///
+  /// In en, this message translates to:
+  /// **'No playable charts found for \"{chord}\" on {instrument}.'**
+  String chartsNoResults(String chord, String instrument);
+
+  /// No description provided for @chartsNoFavorites.
+  ///
+  /// In en, this message translates to:
+  /// **'No favorite charts saved for {instrument} yet.'**
+  String chartsNoFavorites(String instrument);
+
+  /// No description provided for @chartsStringTuning.
+  ///
+  /// In en, this message translates to:
+  /// **'Tuning: {tuning}'**
+  String chartsStringTuning(String tuning);
+
+  /// No description provided for @chartsBarreLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Barre fret {fret}'**
+  String chartsBarreLabel(int fret);
+
+  /// No description provided for @chartsFretSpanLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Span: {span} fret(s)'**
+  String chartsFretSpanLabel(int span);
+
+  /// No description provided for @chartsLeftHanded.
+  ///
+  /// In en, this message translates to:
+  /// **'Left-handed'**
+  String get chartsLeftHanded;
+
+  /// No description provided for @chartsAllInstruments.
+  ///
+  /// In en, this message translates to:
+  /// **'All instruments'**
+  String get chartsAllInstruments;
+
+  /// No description provided for @chartsShowAllVoicings.
+  ///
+  /// In en, this message translates to:
+  /// **'All voicings'**
+  String get chartsShowAllVoicings;
+
+  /// No description provided for @chartsInsertDefine.
+  ///
+  /// In en, this message translates to:
+  /// **'Insert ChordPro define'**
+  String get chartsInsertDefine;
+
+  /// No description provided for @chartsLoadFavoritesError.
+  ///
+  /// In en, this message translates to:
+  /// **'Unable to load saved favorite charts.'**
+  String get chartsLoadFavoritesError;
+
+  /// No description provided for @chartsSaveFavoriteError.
+  ///
+  /// In en, this message translates to:
+  /// **'Unable to update favorite chart.'**
+  String get chartsSaveFavoriteError;
+
+  /// No description provided for @chartsOpenPicker.
+  ///
+  /// In en, this message translates to:
+  /// **'Chord charts'**
+  String get chartsOpenPicker;
+
+  /// No description provided for @chartsClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get chartsClose;
+
+  /// No description provided for @chartsVoicingOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open'**
+  String get chartsVoicingOpen;
+
+  /// No description provided for @chartsVoicingOpenRock.
+  ///
+  /// In en, this message translates to:
+  /// **'Open rock'**
+  String get chartsVoicingOpenRock;
+
+  /// No description provided for @chartsVoicingOpenSlash.
+  ///
+  /// In en, this message translates to:
+  /// **'Open slash'**
+  String get chartsVoicingOpenSlash;
+
+  /// No description provided for @chartsVoicingCompactOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Compact open'**
+  String get chartsVoicingCompactOpen;
+
+  /// No description provided for @chartsVoicingBarre.
+  ///
+  /// In en, this message translates to:
+  /// **'Barre'**
+  String get chartsVoicingBarre;
+
+  /// No description provided for @chartsVoicingBarreAtFret.
+  ///
+  /// In en, this message translates to:
+  /// **'Barre (fret {fret})'**
+  String chartsVoicingBarreAtFret(int fret);
+
+  /// No description provided for @chartsVoicingSlashAtFret.
+  ///
+  /// In en, this message translates to:
+  /// **'Slash voicing (fret {fret})'**
+  String chartsVoicingSlashAtFret(int fret);
+
+  /// No description provided for @chartsVoicingInversionAtFret.
+  ///
+  /// In en, this message translates to:
+  /// **'Inversion (fret {fret})'**
+  String chartsVoicingInversionAtFret(int fret);
+
+  /// No description provided for @chartsVoicingOpenVoicing.
+  ///
+  /// In en, this message translates to:
+  /// **'Open voicing'**
+  String get chartsVoicingOpenVoicing;
+
+  /// No description provided for @chartsVoicingPosition.
+  ///
+  /// In en, this message translates to:
+  /// **'Position {fret}'**
+  String chartsVoicingPosition(int fret);
+
+  /// No description provided for @chartsVoicingWithFret.
+  ///
+  /// In en, this message translates to:
+  /// **'{label} (fret {fret})'**
+  String chartsVoicingWithFret(String label, int fret);
+
+  /// No description provided for @relinkBrokenLinkLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Current broken link:\n{path}'**
+  String relinkBrokenLinkLabel(String path);
+
+  /// No description provided for @relinkTargetPathLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Target Song Relative Path'**
+  String get relinkTargetPathLabel;
+
+  /// No description provided for @relinkSelectFromLibrary.
+  ///
+  /// In en, this message translates to:
+  /// **'Or select from current library:'**
+  String get relinkSelectFromLibrary;
+
+  /// No description provided for @libraryScanWarnings.
+  ///
+  /// In en, this message translates to:
+  /// **'Some library paths could not be read ({count}).'**
+  String libraryScanWarnings(int count);
 }
 
 class _AppLocalizationsDelegate

@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Release 4: Song Charts**:
+  - Added unified chord chart search (`ChartsPanelView` in `MainView`'s **Charts** tab and declarative `/charts` route) covering chord diagrams (`ChordDiagramWidget`), voicings (notes and intervals), and fingerings (frets, fingers, barres, span) together or filtered individually.
+  - Added `ChordInstrument` support for launch instruments (**Guitar**, **Bass Guitar**, **Ukulele**) and `ParsedChord` supporting sharps, flats, slash chords, altered chords, and extensions.
+  - Added curated `BuiltInChordLibrary` plus dynamic `ChordChartGenerator` ranked by musical preference, common voicing, difficulty, and fret movement, displaying source, difficulty, and confidence percentage badges plus ChordPro `{define}` copy support.
+  - Added native SQLite favorites persistence (`SqliteChordChartFavoritesRepository` keyed by instrument and chord name, with `SharedPreferences` fallback), `song_charts` branch-coverage gate enforcement in `tool/check_coverage.dart`, unit/widget tests, and desktop integration coverage in `integration_test/release_4_workflow_test.dart`.
+  - Implemented Release 4 technical-debt and UX upgrades: unified `FretboardDiagramPainter` with persisted **Left-handed** mode, persisted instrument selection and repository error handling in `SongChartsController`, per-window neck scanning with bass inversion fallback, re-entrant ukulele slash bass, upper-finger barre detection, LRU search memoization, 120 ms debounced search, `All instruments` favorites browsing, keyboard shortcuts (`Ctrl+F`, `Esc`, `Alt+1/2/3`), ChordPro 6.101 instrument-profile directive filtering (`-guitar`, `-bass`, `-ukulele`), integrated ChordPro Editor **Insert ChordPro define** picker, tap-to-inspect chord popovers in `SongView`, localized `SongRelinkDialog`, shared `SongPathUtils`, and decoupled `SongLibraryScanner` with scan warnings.
 - **Release 3: ChordPro Editor**:
   - Added source editing, live preview, directive/section outline with keyboard-accessible reordering, draggable chord and directive palettes, keyboard shortcuts (`Ctrl+S`, `Esc`), and unsaved-change protection.
   - Implemented all 26 Release 3 ChordPro 6.101 directives in `SongFormatter` and `SongTextRenderer` (metadata, repeated values, `{meta:}`, short aliases, `{transpose}`, `{chorus}` recall, `{chord}` inline diagrams, `{diagrams}` placement, title/chord font/size/colour directives, keyboard diagrams, muted `-1` frets, and chord-only lines).
@@ -73,7 +79,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Specified cross-device relative path referencing for song assignments in gigs and sets.
   - Added broken-link specifications for gigs containing missing song files, enabling performers to re-link or remove missing items while keeping the gig editable.
   - Added user confirmation prompts (Save / Discard / Cancel) when navigating away from the editor or switching songs with unsaved changes.
-  - Added `docs/release_3_tech_debt.md` and synchronized `AGENTS.md`, `README.md`, `docs/index.md`, `docs/roadmap.md`, `docs/prd.md`, `docs/requirements.md`, `docs/architecture.md`, and `docs/architecture_recommendations.md` with the implemented Release 3 desktop state.
+  - Added `docs/release_3_tech_debt.md`, `docs/release_4_tech_debt.md`, and synchronized `AGENTS.md`, `README.md`, `docs/index.md`, `docs/roadmap.md`, `docs/prd.md`, `docs/requirements.md`, `docs/architecture.md`, `docs/architecture_recommendations.md`, `docs/release_2_tech_debt.md`, and `docs/release_3_tech_debt.md` with the implemented Release 4 codebase.
 
 ## [1.0.3] - 2026-09-11
 

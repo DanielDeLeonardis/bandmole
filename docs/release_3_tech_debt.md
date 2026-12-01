@@ -33,7 +33,7 @@ Resolved. Extracted `chordpro_editor_dialogs.dart` (`CustomChordDialog`, `Custom
 
 ### R3-TD-05: Renderer labels localized and additional ChordPro 6.101 semantics implemented
 
-Resolved for Release 3 scope. Routed app-generated metadata chip labels (`Key`, `Capo`, `Artist`, `Album`, `Year`, `Composer`, `Lyricist`, `Arranger`, `Tempo`, `Time`, `Duration`) and default section labels (`Verse`, `Chorus`, `Bridge`, `Intro`, `Outro`, `Tab`, `Grid`) in `SongTextRenderer` through `AppLocalizations` while keeping user-authored labels and song content completely untouched. Added `%{meta}` variable interpolation, transposed inline `{chord}` labels, mid-song scoped chord style overrides (`chordfont`/`chordsize`/`chordcolour`), and conversion ambiguity notifications (`ChordProDocument.convertDetailed`). Instrument-profile conditional directive filtering (e.g., `{define-ukulele: ...}`) remains deferred to Release 4 when instrument selection is introduced.
+Resolved for Release 3 scope. Routed app-generated metadata chip labels (`Key`, `Capo`, `Artist`, `Album`, `Year`, `Composer`, `Lyricist`, `Arranger`, `Tempo`, `Time`, `Duration`) and default section labels (`Verse`, `Chorus`, `Bridge`, `Intro`, `Outro`, `Tab`, `Grid`) in `SongTextRenderer` through `AppLocalizations` while keeping user-authored labels and song content completely untouched. Added `%{meta}` variable interpolation, transposed inline `{chord}` labels, mid-song scoped chord style overrides (`chordfont`/`chordsize`/`chordcolour`), and conversion ambiguity notifications (`ChordProDocument.convertDetailed`). Instrument-profile conditional directive filtering (e.g., `{define-ukulele: ...}`) was subsequently implemented in Release 4 (`R4-TD-04`; see [Release 4 Technical Debt](release_4_tech_debt.md)).
 
 ### R3-TD-07: Desktop integration tests cover keyboard actions, SQLite directive persistence, and gig broken-link sync
 
@@ -70,4 +70,4 @@ To prevent Flutter `3.47.1`'s Windows Chromium accessibility bridge from logging
 - **Offline-first operation:** All Release 3 editing, previewing, outlining, conversion, and saving workflows operate fully offline.
 - **Single-column performance scrolling:** `AutoScrollableTextWidget` intentionally uses `allowMultiColumnLayout: false` because multi-column layout only works well when a song fits on one screen.
 - **Linux, Web, iOS, and macOS:** Next/aspirational platforms per [requirements.md](requirements.md).
-- **Releases 4–6 (Song Charts, Metadata, Data Import/Export):** Planned product work.
+- **Releases 5–6 (Metadata, Data Import/Export):** Planned product work (Release 4 Song Charts is now implemented; see [Release 4 Technical Debt](release_4_tech_debt.md)).

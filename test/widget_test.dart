@@ -2,6 +2,9 @@ import 'package:bandmole/main.dart';
 import 'package:bandmole/src/features/chordpro_editor/data/sqlite_chordpro_preferences_repository.dart';
 import 'package:bandmole/src/features/chordpro_editor/presentation/providers/chordpro_preferences_provider.dart';
 import 'package:bandmole/src/features/chordpro_editor/presentation/views/chordpro_editor_view.dart';
+import 'package:bandmole/src/features/song_charts/data/sqlite_chord_chart_favorites_repository.dart';
+import 'package:bandmole/src/features/song_charts/presentation/providers/chord_chart_favorites_provider.dart';
+import 'package:bandmole/src/features/song_charts/presentation/views/charts_panel_view.dart';
 import 'package:bandmole/src/features/song_loader/domain/song.dart';
 import 'package:bandmole/src/features/song_loader/domain/song_file.dart';
 import 'package:bandmole/src/navigation/app_router.dart';
@@ -60,6 +63,9 @@ void main() {
       overrides: [
         chordProPreferencesRepositoryProvider.overrideWithValue(
           SharedPreferencesChordProPreferencesRepository(),
+        ),
+        chordChartFavoritesRepositoryProvider.overrideWithValue(
+          SharedPreferencesChordChartFavoritesRepository(),
         ),
       ],
     );
@@ -120,6 +126,14 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.byType(ChordProEditorView), findsOneWidget);
+
+    router.pop();
+    await tester.pumpAndSettle();
+
+    // /charts opens ChartsPanelView
+    router.push('/charts');
+    await tester.pumpAndSettle();
+    expect(find.byType(ChartsPanelView), findsOneWidget);
   });
 
   testWidgets('SongView renders lyrics and control buttons', (

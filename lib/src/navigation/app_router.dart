@@ -1,12 +1,15 @@
+import 'package:bandmole/l10n/app_localizations_fallback.dart';
+import 'package:bandmole/l10n/generated/app_localizations.dart';
 import 'package:bandmole/src/features/chordpro_editor/domain/chordpro_document.dart';
 import 'package:bandmole/src/features/chordpro_editor/presentation/views/chordpro_editor_view.dart';
 import 'package:bandmole/src/features/lyrics_scroller/presentation/providers/auto_scrollable_text_provider.dart';
 import 'package:bandmole/src/features/lyrics_scroller/presentation/views/song_view.dart';
 import 'package:bandmole/src/features/preferences/presentation/views/preferences_view.dart';
+import 'package:bandmole/src/features/song_charts/presentation/views/charts_panel_view.dart';
 import 'package:bandmole/src/features/song_loader/domain/song.dart';
 import 'package:bandmole/src/features/song_loader/presentation/views/main_view.dart';
 import 'package:bandmole/src/navigation/app_routes.dart';
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -60,6 +63,22 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             builder: (context, state) => ChordProEditorView(
               request: state.extra! as ChordProEditorRequest,
             ),
+          ),
+          GoRoute(
+            name: AppRoutes.charts,
+            path: 'charts',
+            builder: (context, state) {
+              final l10n =
+                  Localizations.of<AppLocalizations>(
+                    context,
+                    AppLocalizations,
+                  ) ??
+                  EnglishAppLocalizations();
+              return Scaffold(
+                appBar: AppBar(title: Text(l10n.chartsTitle)),
+                body: const ChartsPanelView(),
+              );
+            },
           ),
         ],
       ),
