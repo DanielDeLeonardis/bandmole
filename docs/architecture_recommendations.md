@@ -6,7 +6,7 @@
 
 ## 1. Overview & Objectives
 
-BandMole implements the Release 1 Songs Panel, Release 2 Song Groups, and Release 3 ChordPro Editor (desktop; Android SAF device write verification open) workflows. These recommendations record completed structural changes and guidance for the remaining releases, especially the layered Presentation / Domain / Data approach.
+BandMole implements the Release 1 Songs Panel, Release 2 Song Groups, Release 3 ChordPro Editor (desktop; Android SAF device write verification open), and Release 4 Song Charts workflows. These recommendations record completed structural changes and guidance for the remaining releases, especially the layered Presentation / Domain / Data approach.
 
 Key goals of these recommendations:
 1. Eliminate redundant state channels between UI components.
@@ -56,7 +56,7 @@ When `jumpToStart()` is called, the notifier sets `pendingCommand = ScrollComman
 Implemented in the current codebase.
 
 ### Result
-The implemented app lives under a feature-first tree in `lib/src/`, including the layered Release 3 `chordpro_editor` feature; future releases extend the same structure for Song Charts, Metadata, and Data Import and Export:
+The implemented app lives under a feature-first tree in `lib/src/`, including the layered Release 3 `chordpro_editor` and Release 4 `song_charts` features plus shared UI primitives (`core/widgets/fretboard_diagram_painter.dart`); future releases extend the same structure for Metadata and Data Import and Export:
 
 ```text
 lib/
@@ -72,15 +72,19 @@ lib/
 |   |   |-- lyrics_scroller/
 |   |   |   |-- domain/
 |   |   |   `-- presentation/
-|   |   |-- song_loader/
-|   |   |   |-- data/
-|   |   |   |-- domain/
-|   |   |   `-- presentation/
 |   |   |-- preferences/
 |   |   |   |-- data/
 |   |   |   |-- domain/
 |   |   |   `-- presentation/
-|   |   `-- song_groups/
+|   |   |-- song_charts/
+|   |   |   |-- data/
+|   |   |   |-- domain/
+|   |   |   `-- presentation/
+|   |   |-- song_groups/
+|   |   |   |-- data/
+|   |   |   |-- domain/
+|   |   |   `-- presentation/
+|   |   `-- song_loader/
 |   |       |-- data/
 |   |       |-- domain/
 |   |       `-- presentation/
@@ -113,7 +117,7 @@ MainView
 The domain layer now owns a platform-neutral file model:
 - `SongFile` stores a platform-neutral path and optional display path without exposing `dart:io File`.
 - `SongFile` also exposes extension-based ChordPro detection so the UI can gate transposition behavior on the loaded source type.
-- `SongRepository` exposes `pickSongFile()` and `loadSong(SongFile)`. `MainView` currently coordinates root selection and recursive scanning, while gig load validation and manual relinking live in the Song Groups feature; consolidating these boundaries remains an architectural option.
+- `SongRepository` exposes `pickSongFile()` and `loadSong(SongFile)`. Recursive directory scanning and root-relative path normalization now live behind `SongLibraryScanner` (`IoSongLibraryScanner` / `UnsupportedSongLibraryScanner`) and `SongPathUtils`, while `MainView` still coordinates root directory picking and library preferences; extracting root picking into a dedicated library controller/repository remains a future option ahead of Linux/Web targets.
 
 The data layer provides platform-specific file access behind the repository. Directory access and persisted platform capabilities are currently handled separately:
 - `WindowsSongFilePicker` wraps `filepicker_windows`.
@@ -181,12 +185,13 @@ MyApp
           -> GoRoute(name: lyrics, path: lyrics)
           -> GoRoute(name: preferences, path: preferences)
           -> GoRoute(name: editor, path: editor)
+          -> GoRoute(name: charts, path: charts)
 ```
 
 Navigation now uses declarative named routes consistently:
 - `MainView` opens preferences with `context.pushNamed(AppRoutes.preferences)` and the ChordPro editor with `context.pushNamed(AppRoutes.editor, extra: ChordProEditorRequest(...))`.
-- `MainView` embeds `SongView` for the active song; a separate guarded lyrics route remains available.
-- `GoRouter` builds `MainView`, `SongView`, `PreferenceView`, and `ChordProEditorView` from one central route tree, with payload guards on both `lyrics` (`Song`) and `editor` (`ChordProEditorRequest`).
+- `MainView` embeds `SongView` for the active song and `ChartsPanelView` in the Charts tab; standalone guarded lyrics and `/charts` routes remain available.
+- `GoRouter` builds `MainView`, `SongView`, `PreferenceView`, `ChordProEditorView`, and `ChartsPanelView` from one central route tree, with payload guards on both `lyrics` (`Song`) and `editor` (`ChordProEditorRequest`).
 
 ---
 
@@ -197,9 +202,9 @@ Implemented in the current codebase.
 
 ### Result
 BandMole now parses chord charts into a richer presentation model before rendering them:
-- `SongFormatter` turns plain lyrics or ChordPro 6.101 source text into structured sections, lyric lines, chord markers, diagrams, styling directives, `%{meta}` interpolations, and song metadata.
+- `SongFormatter` turns plain lyrics or ChordPro 6.101 source text into structured sections, lyric lines, chord markers, instrument-profile-filtered directives (`-guitar`, `-bass`, `-ukulele`/`-uke`, and negated selectors), diagrams, styling directives, `%{meta}` interpolations, and song metadata.
 - `SongTransposeNotifier` lets the view shift chords up or down semitones and reset to concert pitch, while `MainView` and `SongView` keep that control disabled for plain-text songs.
-- `SongTextRenderer` localizes app-owned metadata chip labels and default section headings while leaving song content untouched; `AutoScrollableTextWidget` uses single-column rendering (`allowMultiColumnLayout: false`) so auto-scrolling stays predictable for long songs.
+- `SongTextRenderer` localizes app-owned metadata chip labels and default section headings while leaving song content untouched, renders fretboard diagrams via the shared `FretboardDiagramPainter` (honoring persisted left-handed mirroring), and supports tap-to-inspect chord popovers in `AutoScrollableTextWidget` (disabled while scrolling). `AutoScrollableTextWidget` uses single-column rendering (`allowMultiColumnLayout: false`) so auto-scrolling stays predictable for long songs.
 
 This keeps the formatting logic out of the widget tree while still giving musicians a more expressive chord sheet experience.
 
@@ -247,6 +252,8 @@ GoRoute(path: '/')
   -> GoRoute(path: 'editor')
       -> requires ChordProEditorRequest extra
       -> ChordProEditorView
+  -> GoRoute(path: 'charts')
+      -> ChartsPanelView
 ```
 
 This keeps route ownership clearer, gives payload-backed routes basic guards, and leaves room for future shells or redirects without changing the public navigation API.
@@ -265,5 +272,7 @@ This keeps route ownership clearer, gives payload-backed routes basic guards, an
 | **Completed** | Introduce `SongLoaderController` to remove business logic from `MainView` | Medium | High | Low |
 | **Completed** | Add ChordPro 6.101 parsing, chord transposition, localized renderer chrome, and single-column performance scrolling | Medium | High | Medium |
 | **Completed** | Extract song-loader side effects into a dedicated listener widget | Low | Medium | Low |
-| **Completed** | Nest lyrics/preferences/editor routes beneath the main route and guard payloads | Low | Medium | Low |
+| **Completed** | Nest lyrics/preferences/editor/charts routes beneath the main route and guard payloads | Low | Medium | Low |
 | **Completed** | Decouple `ChordProSongStore` and `ChordProPreferencesRepository` (SQLite) behind domain contracts and modularize `ChordProEditorView` widgets | Medium | High | Low |
+| **Completed** | Implement layered `song_charts` feature (`domain` parser/library/generator/ranking, SQLite favorites repository, `ChartsPanelView`, `/charts` route) | Medium | High | Low |
+| **Completed** | Unify `FretboardDiagramPainter` (with left-handed mode), decouple `SongLibraryScanner`/`SongPathUtils`, add ChordPro instrument-profile filtering, editor `{define}` picker, and performance chord popovers | Medium | High | Low |

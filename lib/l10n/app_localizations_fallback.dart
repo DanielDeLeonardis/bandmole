@@ -296,4 +296,127 @@ class EnglishAppLocalizations extends AppLocalizations {
   String get sectionTab => 'Tab';
   @override
   String get sectionGrid => 'Grid';
+  @override
+  String get chartsTab => 'Charts';
+  @override
+  String get chartsTitle => 'Chord Charts';
+  @override
+  String get chartsSearchHint => 'Search chord (e.g. C, F#m7, D/F#, G7#9)';
+  @override
+  String get chartsClearSearch => 'Clear chord search';
+  @override
+  String get chartsInstrumentGuitar => 'Guitar';
+  @override
+  String get chartsInstrumentBass => 'Bass Guitar';
+  @override
+  String get chartsInstrumentUkulele => 'Ukulele';
+  @override
+  String get chartsAspectAll => 'All';
+  @override
+  String get chartsAspectDiagrams => 'Diagrams';
+  @override
+  String get chartsAspectVoicings => 'Voicings';
+  @override
+  String get chartsAspectFingerings => 'Fingerings';
+  @override
+  String get chartsFavorites => 'Favorites';
+  @override
+  String chartsFavoritesCount(int count) => 'Favorites ($count)';
+  @override
+  String get chartsSaveFavorite => 'Save to favorites';
+  @override
+  String get chartsRemoveFavorite => 'Remove from favorites';
+  @override
+  String get chartsSourceBuiltIn => 'Built-in';
+  @override
+  String get chartsSourceGenerated => 'Generated';
+  @override
+  String get chartsDifficultyEasy => 'Easy';
+  @override
+  String get chartsDifficultyIntermediate => 'Intermediate';
+  @override
+  String get chartsDifficultyAdvanced => 'Advanced';
+  @override
+  String chartsConfidence(int percent) => '$percent% match';
+  @override
+  String get chartsVoicingNotes => 'Notes';
+  @override
+  String get chartsVoicingIntervals => 'Intervals';
+  @override
+  String get chartsFretsLabel => 'Frets';
+  @override
+  String get chartsFingersLabel => 'Fingers';
+  @override
+  String chartsBaseFretLabel(int fret) => 'Fret $fret';
+  @override
+  String get chartsCopyChordPro => 'Copy ChordPro define';
+  @override
+  String get chartsCopiedChordPro => 'Copied ChordPro definition.';
+  @override
+  String get chartsStarterHeading => 'Popular chords';
+  @override
+  String chartsResultsSummary(int count, String chord) =>
+      '$count chart(s) for $chord';
+  @override
+  String get chartsInvalidQuery =>
+      'Enter a valid chord name such as C, F#m7, D/F#, or G7#9.';
+  @override
+  String chartsNoResults(String chord, String instrument) =>
+      'No playable charts found for "$chord" on $instrument.';
+  @override
+  String chartsNoFavorites(String instrument) =>
+      'No favorite charts saved for $instrument yet.';
+  @override
+  String chartsStringTuning(String tuning) => 'Tuning: $tuning';
+  @override
+  String chartsBarreLabel(int fret) => 'Barre fret $fret';
+  @override
+  String chartsFretSpanLabel(int span) => 'Span: $span fret(s)';
+  @override
+  String get chartsLeftHanded => 'Left-handed';
+  @override
+  String get chartsAllInstruments => 'All instruments';
+  @override
+  String get chartsShowAllVoicings => 'All voicings';
+  @override
+  String get chartsInsertDefine => 'Insert ChordPro define';
+  @override
+  String get chartsLoadFavoritesError => 'Unable to load saved favorite charts.';
+  @override
+  String get chartsSaveFavoriteError => 'Unable to update favorite chart.';
+  @override
+  String get chartsOpenPicker => 'Chord charts';
+  @override
+  String get chartsClose => 'Close';
+  @override
+  String get chartsVoicingOpen => 'Open';
+  @override
+  String get chartsVoicingOpenRock => 'Open rock';
+  @override
+  String get chartsVoicingOpenSlash => 'Open slash';
+  @override
+  String get chartsVoicingCompactOpen => 'Compact open';
+  @override
+  String get chartsVoicingBarre => 'Barre';
+  @override
+  String chartsVoicingBarreAtFret(int fret) => 'Barre (fret $fret)';
+  @override
+  String chartsVoicingSlashAtFret(int fret) => 'Slash voicing (fret $fret)';
+  @override
+  String chartsVoicingInversionAtFret(int fret) => 'Inversion (fret $fret)';
+  @override
+  String get chartsVoicingOpenVoicing => 'Open voicing';
+  @override
+  String chartsVoicingPosition(int fret) => 'Position $fret';
+  @override
+  String chartsVoicingWithFret(String label, int fret) => '$label (fret $fret)';
+  @override
+  String relinkBrokenLinkLabel(String path) => 'Current broken link:\n$path';
+  @override
+  String get relinkTargetPathLabel => 'Target Song Relative Path';
+  @override
+  String get relinkSelectFromLibrary => 'Or select from current library:';
+  @override
+  String libraryScanWarnings(int count) =>
+      'Some library paths could not be read ($count).';
 }

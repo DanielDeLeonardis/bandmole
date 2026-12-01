@@ -11,6 +11,7 @@ import 'package:bandmole/src/features/song_groups/presentation/widgets/gig_edito
 import 'package:bandmole/src/features/song_groups/presentation/widgets/set_editor_dialog.dart';
 import 'package:bandmole/src/features/song_groups/presentation/widgets/song_relink_dialog.dart';
 import 'package:bandmole/src/features/song_loader/domain/song_file.dart';
+import 'package:bandmole/src/features/song_loader/domain/song_path_utils.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -73,22 +74,8 @@ class _GigsPanelViewState extends ConsumerState<GigsPanelView> {
   Set<String> get _availableRelativePaths =>
       widget.librarySongs.map(_relativeSongPath).toSet();
 
-  String _relativeSongPath(SongFile song) {
-    final path = song.namePath.replaceAll('\\', '/');
-    final root = widget.rootDirectory
-        ?.replaceAll('\\', '/')
-        .replaceFirst(RegExp(r'/+$'), '');
-    if (root == null || root.isEmpty) {
-      return path;
-    }
-
-    final rootPrefix = '$root/';
-    final pathToCheck = path.toLowerCase();
-    final prefixToCheck = rootPrefix.toLowerCase();
-    return pathToCheck.startsWith(prefixToCheck)
-        ? path.substring(rootPrefix.length)
-        : path;
-  }
+  String _relativeSongPath(SongFile song) =>
+      SongPathUtils.relativePath(song, widget.rootDirectory);
 
   bool _songExistsInLibrary(String relativePath) {
     return widget.librarySongs.any(

@@ -12,7 +12,7 @@ Resolved. `gigRepositoryProvider` now returns `SqliteGigRepository`, which store
 
 ### R2-TD-02: Core gig and set messages use localization
 
-The close-set label and typed gig/set errors use generated localization through `app_localizations` and `SongGroupErrorLocalizer`. Tests cover the localization mapping and controller error branches. Some secondary dialog copy is still hard-coded and needs a separate localization pass.
+The close-set label, gig/set dialogs (including `SongRelinkDialog`, localized in Release 4 `R4-TD-07`), and typed gig/set errors use generated localization through `app_localizations` and `SongGroupErrorLocalizer`. Tests cover the localization mapping and controller error branches; only minor formatting example hints (such as `'e.g. 19:30'` in `GigEditorDialog`) remain non-localized.
 
 ### R2-TD-03: Branch coverage is enforced by focused tests
 

@@ -2,6 +2,8 @@ import 'package:bandmole/src/features/chordpro_editor/data/sqlite_chordpro_prefe
 import 'package:bandmole/src/features/chordpro_editor/domain/chordpro_song_store.dart';
 import 'package:bandmole/src/features/chordpro_editor/presentation/views/chordpro_editor_view.dart';
 import 'package:bandmole/src/features/lyrics_scroller/presentation/widgets/song_text_renderer.dart';
+import 'package:bandmole/src/features/song_charts/data/sqlite_chord_chart_favorites_repository.dart';
+import 'package:bandmole/src/features/song_charts/presentation/providers/chord_chart_favorites_provider.dart';
 import 'package:bandmole/src/features/song_loader/domain/song.dart';
 import 'package:bandmole/src/features/song_loader/domain/song_file.dart';
 import 'package:flutter/material.dart';
@@ -10,8 +12,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-Widget _wrapEditor(Widget child) =>
-    ProviderScope(child: MaterialApp(home: child));
+Widget _wrapEditor(Widget child) => ProviderScope(
+  overrides: [
+    chordChartFavoritesRepositoryProvider.overrideWithValue(
+      SharedPreferencesChordChartFavoritesRepository(),
+    ),
+  ],
+  child: MaterialApp(home: child),
+);
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
@@ -471,15 +479,13 @@ void main() {
 
     await tester.binding.setSurfaceSize(const Size(360, 800));
     await tester.pumpWidget(
-      ProviderScope(
-        child: MaterialApp(
-          key: const ValueKey<String>('narrow_app'),
-          home: ChordProEditorView(
-            request: const ChordProEditorRequest(rootDirectory: 'test-library'),
-            store: _RecordingSongStore(),
-            preferencesRepository:
-                SharedPreferencesChordProPreferencesRepository(),
-          ),
+      _wrapEditor(
+        ChordProEditorView(
+          key: const ValueKey<String>('narrow_editor'),
+          request: const ChordProEditorRequest(rootDirectory: 'test-library'),
+          store: _RecordingSongStore(),
+          preferencesRepository:
+              SharedPreferencesChordProPreferencesRepository(),
         ),
       ),
     );
@@ -626,6 +632,48 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Open'), findsOneWidget);
       expect(returnedFile?.path, 'test-library/SavedOnClose.chopro');
+    },
+  );
+
+  testWidgets(
+    'inserts ChordPro {define} directive from integrated Chord Charts picker',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(1280, 900));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      await tester.pumpWidget(
+        _wrapEditor(
+          ChordProEditorView(
+            request: const ChordProEditorRequest(rootDirectory: 'test-library'),
+            store: _RecordingSongStore(),
+            preferencesRepository:
+                SharedPreferencesChordProPreferencesRepository(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(
+        find.byKey(const ValueKey<String>('editor_open_charts')),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey<String>('editor_charts_picker_dialog')),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.byTooltip('Insert ChordPro define').first);
+      await tester.pumpAndSettle();
+
+      expect(
+        tester
+            .widget<TextField>(
+              find.byKey(const ValueKey<String>('chordpro_source')),
+            )
+            .controller!
+            .text,
+        contains('{define: C '),
+      );
     },
   );
 }

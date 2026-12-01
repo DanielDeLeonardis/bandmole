@@ -7,8 +7,9 @@ import 'package:bandmole/src/features/lyrics_scroller/presentation/providers/aut
 import 'package:bandmole/src/features/lyrics_scroller/presentation/views/song_view.dart';
 import 'package:bandmole/src/features/song_loader/domain/song.dart';
 import 'package:bandmole/src/features/song_loader/domain/song_file.dart';
-import 'package:bandmole/src/features/song_loader/domain/song_library.dart';
+import 'package:bandmole/src/features/song_loader/domain/song_path_utils.dart';
 import 'package:bandmole/src/features/song_loader/data/android_saf_library.dart';
+import 'package:bandmole/src/features/song_loader/presentation/providers/song_library_scanner_provider.dart';
 import 'package:bandmole/src/features/song_loader/presentation/providers/song_loader_controller.dart';
 import 'package:bandmole/src/features/song_loader/presentation/widgets/song_loader_effects_listener.dart';
 import 'package:bandmole/src/navigation/app_routes.dart';
@@ -21,6 +22,7 @@ import 'package:filepicker_windows/filepicker_windows.dart' as windows_picker;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:bandmole/l10n/generated/app_localizations.dart';
 import 'package:bandmole/l10n/app_localizations_fallback.dart';
+import 'package:bandmole/src/features/song_charts/presentation/views/charts_panel_view.dart';
 import 'package:bandmole/src/features/song_groups/domain/gig_song.dart';
 import 'package:bandmole/src/features/song_groups/domain/song_group_utils.dart';
 import 'package:bandmole/src/features/song_groups/presentation/providers/gigs_controller.dart';
@@ -64,8 +66,8 @@ class _MainViewState extends ConsumerState<MainView>
   @override
   void initState() {
     super.initState();
-    _panelTabController = TabController(length: 3, vsync: this);
-    _widePanelTabController = TabController(length: 2, vsync: this);
+    _panelTabController = TabController(length: 4, vsync: this);
+    _widePanelTabController = TabController(length: 3, vsync: this);
     _loadPersistedState();
   }
 
@@ -140,13 +142,16 @@ class _MainViewState extends ConsumerState<MainView>
       return;
     }
     try {
-      final songs = root.startsWith('content://')
-          ? await _safLibrary.scan(root)
-          : Directory(root).existsSync()
-          ? SongLibrary.scanDirectory(root)
-          : const <SongFile>[];
+      final result = await ref.read(songLibraryScannerProvider).scan(root);
       if (mounted && root == _rootDir) {
-        setState(() => _songs = songs);
+        setState(() => _songs = result.songs);
+        if (result.warnings.isNotEmpty) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(_l10n.libraryScanWarnings(result.warnings.length)),
+            ),
+          );
+        }
       }
     } on PlatformException {
       if (mounted) {
@@ -248,22 +253,11 @@ class _MainViewState extends ConsumerState<MainView>
   }
 
   String _relativeSongPath(SongFile song) {
-    final path = song.namePath.replaceAll('\\', '/');
-    final root = _rootDir
-        ?.replaceAll('\\', '/')
-        .replaceFirst(RegExp(r'/+$'), '');
-    if (root == null || root.isEmpty) {
-      return path;
-    }
-
-    final rootPrefix = '$root/';
-    final pathToCheck = Platform.isWindows ? path.toLowerCase() : path;
-    final prefixToCheck = Platform.isWindows
-        ? rootPrefix.toLowerCase()
-        : rootPrefix;
-    return pathToCheck.startsWith(prefixToCheck)
-        ? path.substring(rootPrefix.length)
-        : path;
+    return SongPathUtils.relativePath(
+      song,
+      _rootDir,
+      caseInsensitive: Platform.isWindows,
+    );
   }
 
   _SongDirectoryNode _buildSongTree() {
@@ -624,6 +618,10 @@ class _MainViewState extends ConsumerState<MainView>
     );
   }
 
+  Widget _buildChartsPanel() {
+    return const ChartsPanelView();
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = _l10n;
@@ -762,6 +760,12 @@ class _MainViewState extends ConsumerState<MainView>
                                         key: const ValueKey<String>('gigs_tab'),
                                         text: l10n.gigsTab,
                                       ),
+                                      Tab(
+                                        key: const ValueKey<String>(
+                                          'charts_tab',
+                                        ),
+                                        text: l10n.chartsTab,
+                                      ),
                                     ],
                                   ),
                                 ),
@@ -775,6 +779,7 @@ class _MainViewState extends ConsumerState<MainView>
                                   children: [
                                     _buildSongPanel(),
                                     _buildGigsPanel(),
+                                    _buildChartsPanel(),
                                   ],
                                 ),
                               ),
@@ -801,6 +806,10 @@ class _MainViewState extends ConsumerState<MainView>
                                 key: const ValueKey<String>('gigs_tab'),
                                 text: l10n.gigsTab,
                               ),
+                              Tab(
+                                key: const ValueKey<String>('charts_tab'),
+                                text: l10n.chartsTab,
+                              ),
                             ],
                           ),
                         ),
@@ -815,6 +824,7 @@ class _MainViewState extends ConsumerState<MainView>
                             interactiveLibraryPanel,
                             _buildSongPanel(),
                             _buildGigsPanel(),
+                            _buildChartsPanel(),
                           ],
                         ),
                       ),

@@ -4,7 +4,7 @@
 
 This roadmap turns the full requirements into a release sequence that is easier to scan at a glance. It keeps the same feature ordering as the requirements document, but trims the detail down to release goals, dependencies, and completion signals.
 
-Each feature area is delivered as a separate release for the first-release platforms. Releases 1 and 2 are implemented, Release 3 (ChordPro Editor) is implemented on desktop with Android SAF device write verification still open, and Releases 4–6 remain planned. Success signals below describe product goals and do not assert that every platform-specific acceptance check has been independently verified.
+Each feature area is delivered as a separate release for the first-release platforms. Releases 1, 2, and 4 are implemented, Release 3 (ChordPro Editor) is implemented on desktop with Android SAF device write verification still open, and Releases 5–6 remain planned. Success signals below describe product goals and do not assert that every platform-specific acceptance check has been independently verified.
 
 ## Release Sequence
 
@@ -65,7 +65,7 @@ Success signal:
 
 ### Release 4: Song Charts
 
-Status: planned.
+Status: implemented on desktop with resolved Release 4 technical debt and core UX upgrades (persisted instrument and left-handed mode, integrated ChordPro Editor `{define}` picker, performance chord popovers, and instrument-profile directive filtering). Android device verification remains open; see [Release 4 Technical Debt](release_4_tech_debt.md).
 
 Goal:
 - Help users find, generate, and save chord charts for supported instruments.
@@ -74,7 +74,8 @@ Depends on:
 - Chord chart data and chart-generation logic
 
 Success signal:
-- Users can search chord layouts, view results for supported instruments, and save favorites.
+- Users can search chord diagrams, voicings, and fingerings (together or filtered individually) for guitar, bass guitar, and ukulele across sharps, flats, slash, altered, and extended chords.
+- Built-in and dynamically generated charts are ranked by musical preference, common voicing, difficulty, and fret movement, display difficulty/confidence info, and save favorites to native SQLite across restarts.
 
 ### Release 5: Metadata
 

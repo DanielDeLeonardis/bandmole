@@ -228,6 +228,7 @@ class SongFormatter {
   static SongFormattingResult parse(
     String rawText, {
     int transposeSemitones = 0,
+    String? activeInstrument,
   }) {
     final normalizedText = rawText
         .replaceAll('\r\n', '\n')
@@ -383,6 +384,10 @@ class SongFormatter {
       final directiveMatch = _directiveRegExp.firstMatch(line.trim());
       if (directiveMatch != null) {
         final rawDirective = directiveMatch.group(1)!.trim().toLowerCase();
+        if (!_matchesInstrumentSelector(rawDirective, activeInstrument)) {
+          hasRichFormatting = true;
+          continue;
+        }
         final directive = _baseDirectiveName(rawDirective);
         final value = directiveMatch.group(2)?.trim();
 
@@ -780,6 +785,53 @@ class SongFormatter {
     final dashIndex = trimmed.indexOf('-');
     if (dashIndex <= 0) return trimmed;
     return trimmed.substring(0, dashIndex);
+  }
+
+  static String? _normalizeInstrumentSelector(String selector) {
+    switch (selector.trim().toLowerCase()) {
+      case 'guitar':
+        return 'guitar';
+      case 'bass':
+      case 'bass_guitar':
+        return 'bass';
+      case 'ukulele':
+      case 'uke':
+        return 'ukulele';
+      case 'keyboard':
+      case 'piano':
+        return 'keyboard';
+      default:
+        return null;
+    }
+  }
+
+  static bool _matchesInstrumentSelector(
+    String rawDirective,
+    String? activeInstrument,
+  ) {
+    if (activeInstrument == null || activeInstrument.trim().isEmpty) {
+      return true;
+    }
+    final normalizedActive = _normalizeInstrumentSelector(activeInstrument);
+    if (normalizedActive == null) return true;
+
+    final dashIndex = rawDirective.indexOf('-');
+    if (dashIndex < 0 || dashIndex == rawDirective.length - 1) return true;
+
+    var selector = rawDirective.substring(dashIndex + 1);
+    var negated = false;
+    if (selector.endsWith('!')) {
+      negated = true;
+      selector = selector.substring(0, selector.length - 1);
+    } else if (selector.startsWith('!')) {
+      negated = true;
+      selector = selector.substring(1);
+    }
+
+    final normalizedSelector = _normalizeInstrumentSelector(selector);
+    if (normalizedSelector == null) return true;
+    final matches = normalizedSelector == normalizedActive;
+    return negated ? !matches : matches;
   }
 
   static SongDiagramsPlacement _parseDiagramsPlacement(String? value) {
