@@ -1281,6 +1281,318 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Some library paths could not be read ({count}).'**
   String libraryScanWarnings(int count);
+
+  /// No description provided for @metadataTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Import Metadata'**
+  String get metadataTitle;
+
+  /// No description provided for @metadataOpenAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Import metadata'**
+  String get metadataOpenAction;
+
+  /// No description provided for @metadataSearchSection.
+  ///
+  /// In en, this message translates to:
+  /// **'MusicBrainz Search'**
+  String get metadataSearchSection;
+
+  /// No description provided for @metadataReviewSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Review Changes'**
+  String get metadataReviewSection;
+
+  /// No description provided for @metadataSearchTitleLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Song title'**
+  String get metadataSearchTitleLabel;
+
+  /// No description provided for @metadataSearchArtistLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Artist'**
+  String get metadataSearchArtistLabel;
+
+  /// No description provided for @metadataSearchReleaseLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Release / album (optional)'**
+  String get metadataSearchReleaseLabel;
+
+  /// No description provided for @metadataSearchButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Search MusicBrainz'**
+  String get metadataSearchButton;
+
+  /// No description provided for @metadataRefreshButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh'**
+  String get metadataRefreshButton;
+
+  /// No description provided for @metadataUseFilenameButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Fill from filename'**
+  String get metadataUseFilenameButton;
+
+  /// No description provided for @metadataAttribution.
+  ///
+  /// In en, this message translates to:
+  /// **'Metadata provided by MusicBrainz (musicbrainz.org).'**
+  String get metadataAttribution;
+
+  /// No description provided for @metadataCachedNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Loaded from local offline cache.'**
+  String get metadataCachedNotice;
+
+  /// No description provided for @metadataOfflineNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'You appear to be offline or MusicBrainz is unreachable. Core workflows remain available.'**
+  String get metadataOfflineNotice;
+
+  /// No description provided for @metadataLookupError.
+  ///
+  /// In en, this message translates to:
+  /// **'Metadata lookup failed: {error}'**
+  String metadataLookupError(String error);
+
+  /// No description provided for @metadataNoMatchMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'No confident MusicBrainz match was found.'**
+  String get metadataNoMatchMessage;
+
+  /// No description provided for @metadataNoMatchManualHint.
+  ///
+  /// In en, this message translates to:
+  /// **'You can still enter or edit metadata fields manually below before applying.'**
+  String get metadataNoMatchManualHint;
+
+  /// No description provided for @metadataNoMatchDisabledHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Manual editing on no-match is disabled in Metadata Preferences.'**
+  String get metadataNoMatchDisabledHint;
+
+  /// No description provided for @metadataCandidatesHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'Matches ({count})'**
+  String metadataCandidatesHeading(int count);
+
+  /// No description provided for @metadataMatchScore.
+  ///
+  /// In en, this message translates to:
+  /// **'{score}% score'**
+  String metadataMatchScore(int score);
+
+  /// No description provided for @metadataReleaseLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Release'**
+  String get metadataReleaseLabel;
+
+  /// No description provided for @metadataCurrentValue.
+  ///
+  /// In en, this message translates to:
+  /// **'Current: {value}'**
+  String metadataCurrentValue(String value);
+
+  /// No description provided for @metadataCurrentMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Current: (missing)'**
+  String get metadataCurrentMissing;
+
+  /// No description provided for @metadataOverwriteBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Overwrite existing'**
+  String get metadataOverwriteBadge;
+
+  /// No description provided for @metadataFillMissingBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Fill missing'**
+  String get metadataFillMissingBadge;
+
+  /// No description provided for @metadataOverwriteAllToggle.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow overwriting existing fields'**
+  String get metadataOverwriteAllToggle;
+
+  /// No description provided for @metadataSelectMissingOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Missing fields only'**
+  String get metadataSelectMissingOnly;
+
+  /// No description provided for @metadataMultiValueHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Separate multiple names with commas or new lines (saved as repeated directives).'**
+  String get metadataMultiValueHint;
+
+  /// No description provided for @metadataApplyButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply Selected Metadata'**
+  String get metadataApplyButton;
+
+  /// No description provided for @metadataAppliedMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Applied {count} metadata field(s).'**
+  String metadataAppliedMessage(int count);
+
+  /// No description provided for @metadataNoFieldsSelected.
+  ///
+  /// In en, this message translates to:
+  /// **'Select at least one metadata field to apply.'**
+  String get metadataNoFieldsSelected;
+
+  /// No description provided for @metadataFieldTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Title'**
+  String get metadataFieldTitle;
+
+  /// No description provided for @metadataPrefsHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'Metadata Lookup (MusicBrainz)'**
+  String get metadataPrefsHeading;
+
+  /// No description provided for @metadataPrefsFilenameMatching.
+  ///
+  /// In en, this message translates to:
+  /// **'Filename matching'**
+  String get metadataPrefsFilenameMatching;
+
+  /// No description provided for @metadataPrefsFilenameMatchingSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Pre-fill search terms from the song filename.'**
+  String get metadataPrefsFilenameMatchingSubtitle;
+
+  /// No description provided for @metadataPrefsAutomaticLookup.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic lookup'**
+  String get metadataPrefsAutomaticLookup;
+
+  /// No description provided for @metadataPrefsAutomaticLookupSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatically query MusicBrainz when opening metadata import.'**
+  String get metadataPrefsAutomaticLookupSubtitle;
+
+  /// No description provided for @metadataPrefsReleaseSelection.
+  ///
+  /// In en, this message translates to:
+  /// **'Multiple release selection'**
+  String get metadataPrefsReleaseSelection;
+
+  /// No description provided for @metadataPrefsReleaseAsk.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask me (show release selector)'**
+  String get metadataPrefsReleaseAsk;
+
+  /// No description provided for @metadataPrefsReleaseEarliest.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatically pick earliest release'**
+  String get metadataPrefsReleaseEarliest;
+
+  /// No description provided for @metadataPrefsReleaseBest.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatically pick best official match'**
+  String get metadataPrefsReleaseBest;
+
+  /// No description provided for @metadataPrefsNoMatchBehavior.
+  ///
+  /// In en, this message translates to:
+  /// **'When no confident match is found'**
+  String get metadataPrefsNoMatchBehavior;
+
+  /// No description provided for @metadataPrefsNoMatchManual.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow manual editing in review'**
+  String get metadataPrefsNoMatchManual;
+
+  /// No description provided for @metadataPrefsNoMatchMessageOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Show no-match message only'**
+  String get metadataPrefsNoMatchMessageOnly;
+
+  /// No description provided for @metadataPrefsClearCache.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear metadata cache'**
+  String get metadataPrefsClearCache;
+
+  /// No description provided for @metadataPrefsCacheCleared.
+  ///
+  /// In en, this message translates to:
+  /// **'Metadata lookup cache cleared.'**
+  String get metadataPrefsCacheCleared;
+
+  /// No description provided for @themePreferencesHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'Appearance Theme'**
+  String get themePreferencesHeading;
+
+  /// No description provided for @themeGreenLight.
+  ///
+  /// In en, this message translates to:
+  /// **'Green Light'**
+  String get themeGreenLight;
+
+  /// No description provided for @themeGreenDark.
+  ///
+  /// In en, this message translates to:
+  /// **'Green Dark'**
+  String get themeGreenDark;
+
+  /// No description provided for @themeBlueLight.
+  ///
+  /// In en, this message translates to:
+  /// **'Blue Light'**
+  String get themeBlueLight;
+
+  /// No description provided for @themeBlueDark.
+  ///
+  /// In en, this message translates to:
+  /// **'Blue Dark'**
+  String get themeBlueDark;
+
+  /// No description provided for @gigStartTimeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. 19:30'**
+  String get gigStartTimeHint;
+
+  /// No description provided for @metadataDirectivePreview.
+  ///
+  /// In en, this message translates to:
+  /// **'ChordPro directives to write'**
+  String get metadataDirectivePreview;
 }
 
 class _AppLocalizationsDelegate

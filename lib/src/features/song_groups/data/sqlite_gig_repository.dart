@@ -17,16 +17,23 @@ class SqliteGigRepository implements GigRepository {
     required DatabaseFactory databaseFactory,
     required GigDatabasePathProvider databasePath,
     SharedPreferences? preferences,
-  }) : this._(databaseFactory, databasePath, preferences);
+  }) : this._(databaseFactory, databasePath, null, preferences);
+
+  SqliteGigRepository.shared({
+    required Future<Database> Function() openDatabase,
+    SharedPreferences? preferences,
+  }) : this._(null, null, openDatabase, preferences);
 
   SqliteGigRepository._(
     this._databaseFactory,
     this._databasePath,
+    this._sharedOpener,
     this._preferences,
   );
 
-  final DatabaseFactory _databaseFactory;
-  final GigDatabasePathProvider _databasePath;
+  final DatabaseFactory? _databaseFactory;
+  final GigDatabasePathProvider? _databasePath;
+  final Future<Database> Function()? _sharedOpener;
   final SharedPreferences? _preferences;
   Future<Database>? _databaseFuture;
 
@@ -36,20 +43,26 @@ class SqliteGigRepository implements GigRepository {
       _preferences ?? await SharedPreferences.getInstance();
 
   Future<Database> _openDatabase() async {
-    final database = await _databaseFactory.openDatabase(
-      await _databasePath(),
-      options: OpenDatabaseOptions(
-        version: 1,
-        onConfigure: (database) => database.execute('PRAGMA foreign_keys = ON'),
-        onCreate: _createSchema,
-      ),
-    );
+    final sharedOpener = _sharedOpener;
+    final database = sharedOpener != null
+        ? await sharedOpener()
+        : await _databaseFactory!.openDatabase(
+            await _databasePath!(),
+            options: OpenDatabaseOptions(
+              version: 1,
+              onConfigure: (database) =>
+                  database.execute('PRAGMA foreign_keys = ON'),
+              onCreate: _createSchema,
+            ),
+          );
 
     try {
       await _migrateLegacyPreferences(database);
       return database;
     } catch (_) {
-      await database.close();
+      if (sharedOpener == null) {
+        await database.close();
+      }
       rethrow;
     }
   }

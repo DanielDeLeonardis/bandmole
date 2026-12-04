@@ -4,4 +4,5 @@ abstract final class AppRoutes {
   static const preferences = 'preferences';
   static const editor = 'editor';
   static const charts = 'charts';
+  static const metadata = 'metadata';
 }

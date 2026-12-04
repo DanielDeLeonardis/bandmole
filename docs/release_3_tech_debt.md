@@ -70,4 +70,4 @@ To prevent Flutter `3.47.1`'s Windows Chromium accessibility bridge from logging
 - **Offline-first operation:** All Release 3 editing, previewing, outlining, conversion, and saving workflows operate fully offline.
 - **Single-column performance scrolling:** `AutoScrollableTextWidget` intentionally uses `allowMultiColumnLayout: false` because multi-column layout only works well when a song fits on one screen.
 - **Linux, Web, iOS, and macOS:** Next/aspirational platforms per [requirements.md](requirements.md).
-- **Releases 5–6 (Metadata, Data Import/Export):** Planned product work (Release 4 Song Charts is now implemented; see [Release 4 Technical Debt](release_4_tech_debt.md)).
+- **Release 6 (Data Import/Export):** Planned product work (Release 4 Song Charts and Release 5 Metadata are now implemented; see [Release 4 Technical Debt](release_4_tech_debt.md) and [Release 5 Technical Debt](release_5_tech_debt.md)).

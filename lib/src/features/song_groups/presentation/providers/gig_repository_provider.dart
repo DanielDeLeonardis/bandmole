@@ -1,32 +1,26 @@
-import 'dart:io';
-
+import 'package:bandmole/src/core/providers/bandmole_database_provider.dart';
 import 'package:bandmole/src/features/song_groups/data/sqlite_gig_repository.dart';
+import 'package:bandmole/src/features/song_groups/domain/gig.dart';
 import 'package:bandmole/src/features/song_groups/domain/gig_repository.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:path_provider/path_provider.dart';
-import 'package:sqflite/sqflite.dart' show databaseFactorySqflitePlugin;
-import 'package:sqflite_common_ffi/sqflite_ffi.dart'
-    show databaseFactoryFfi, sqfliteFfiInit;
 
 final gigRepositoryProvider = Provider<GigRepository>((ref) {
-  final databaseFactory = Platform.isAndroid || Platform.isIOS
-      ? databaseFactorySqflitePlugin
-      : databaseFactoryFfi;
-  if (!Platform.isAndroid && !Platform.isIOS) {
-    sqfliteFfiInit();
+  final database = ref.watch(bandMoleDatabaseProvider);
+  if (database == null) {
+    return _InMemoryGigRepository();
   }
-
-  return SqliteGigRepository(
-    databaseFactory: databaseFactory,
-    databasePath: _gigDatabasePath,
-  );
+  return SqliteGigRepository.shared(openDatabase: () => database.database);
 });
 
-Future<String> _gigDatabasePath() async {
-  final supportDirectory = await getApplicationSupportDirectory();
-  final databaseDirectory = Directory(
-    '${supportDirectory.path}${Platform.pathSeparator}databases',
-  );
-  await databaseDirectory.create(recursive: true);
-  return '${databaseDirectory.path}${Platform.pathSeparator}bandmole.db';
+class _InMemoryGigRepository implements GigRepository {
+  final Map<String, Gig> _gigs = <String, Gig>{};
+
+  @override
+  Future<List<Gig>> loadGigs() async => List<Gig>.unmodifiable(_gigs.values);
+
+  @override
+  Future<void> saveGig(Gig gig) async => _gigs[gig.id] = gig;
+
+  @override
+  Future<void> deleteGig(String gigId) async => _gigs.remove(gigId);
 }

@@ -1,10 +1,13 @@
 import 'dart:io';
 
+import 'package:bandmole/src/core/providers/app_settings_provider.dart';
 import 'package:bandmole/src/features/chordpro_editor/domain/chordpro_document.dart';
+import 'package:bandmole/src/features/chordpro_editor/presentation/providers/chordpro_song_store_provider.dart';
 import 'package:bandmole/src/features/chordpro_editor/presentation/views/chordpro_editor_view.dart';
 import 'package:bandmole/src/features/lyrics_scroller/presentation/providers/auto_scrollable_text_provider.dart';
 
 import 'package:bandmole/src/features/lyrics_scroller/presentation/views/song_view.dart';
+import 'package:bandmole/src/features/metadata/presentation/views/metadata_review_view.dart';
 import 'package:bandmole/src/features/song_loader/domain/song.dart';
 import 'package:bandmole/src/features/song_loader/domain/song_file.dart';
 import 'package:bandmole/src/features/song_loader/domain/song_path_utils.dart';
@@ -19,7 +22,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:filepicker_windows/filepicker_windows.dart' as windows_picker;
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:bandmole/l10n/generated/app_localizations.dart';
 import 'package:bandmole/l10n/app_localizations_fallback.dart';
 import 'package:bandmole/src/features/song_charts/presentation/views/charts_panel_view.dart';
@@ -101,6 +103,56 @@ class _MainViewState extends ConsumerState<MainView>
     if (mounted) _onSongTapped(savedFile);
   }
 
+  Future<void> _openMetadataImport() async {
+    final root = _rootDir;
+    final song = _selectedSong;
+    if (root == null ||
+        song == null ||
+        song.text == null ||
+        !song.file.isChordPro) {
+      return;
+    }
+    ScaffoldMessenger.of(context).clearSnackBars();
+    final outcome = await context.pushNamed<MetadataReviewOutcome>(
+      AppRoutes.metadata,
+      extra: MetadataReviewRequest(
+        chordProText: song.text!,
+        filePath: song.file.namePath,
+      ),
+    );
+    if (!mounted || outcome == null) return;
+
+    final fileName = song.file.namePath
+        .split(RegExp(r'[\\/]'))
+        .last
+        .replaceFirst(RegExp(r'\.[^.]+$'), '');
+    try {
+      final savedFile = await ref.read(chordProSongStoreProvider).save(
+        rootDirectory: root,
+        fileName: fileName,
+        text: outcome.updatedChordProText,
+        sourceFile: song.file,
+        overwrite: true,
+      );
+      if (!mounted) return;
+      final message = outcome.usedMusicBrainz
+          ? '${_l10n.metadataAppliedMessage(outcome.appliedFieldCount)} ${_l10n.metadataAttribution}'
+          : _l10n.metadataAppliedMessage(outcome.appliedFieldCount);
+      ScaffoldMessenger.of(context)
+        ..clearSnackBars()
+        ..showSnackBar(SnackBar(content: Text(message)));
+      await _refreshSongs();
+      if (mounted) _onSongTapped(savedFile);
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..clearSnackBars()
+        ..showSnackBar(
+          SnackBar(content: Text(_l10n.editorSaveFailed(error.toString()))),
+        );
+    }
+  }
+
   void _onSongLoaded(Song song) {
     if (song.text != null) {
       final speed = song.file.isChordPro
@@ -117,11 +169,12 @@ class _MainViewState extends ConsumerState<MainView>
   }
 
   Future<void> _loadPersistedState() async {
-    final prefs = await SharedPreferences.getInstance();
-    final rootDir = prefs.getString(_rootDirPrefsKey);
-    final selectedSongPath = prefs.getString(_selectedSongPrefsKey);
+    final settings = ref.read(appSettingsRepositoryProvider);
+    final rootDir = await settings.getString(_rootDirPrefsKey);
+    final selectedSongPath = await settings.getString(_selectedSongPrefsKey);
     final expandedFolders =
-        prefs.getStringList(_expandedFoldersPrefsKey) ?? const <String>[];
+        await settings.getStringList(_expandedFoldersPrefsKey) ??
+        const <String>[];
 
     if (!mounted) {
       return;
@@ -163,26 +216,26 @@ class _MainViewState extends ConsumerState<MainView>
   }
 
   Future<void> _persistRootDir(String? rootDir) async {
-    final prefs = await SharedPreferences.getInstance();
+    final settings = ref.read(appSettingsRepositoryProvider);
     if (rootDir == null) {
-      await prefs.remove(_rootDirPrefsKey);
+      await settings.remove(_rootDirPrefsKey);
       return;
     }
-    await prefs.setString(_rootDirPrefsKey, rootDir);
+    await settings.setString(_rootDirPrefsKey, rootDir);
   }
 
   Future<void> _persistSelectedSong(String? path) async {
-    final prefs = await SharedPreferences.getInstance();
+    final settings = ref.read(appSettingsRepositoryProvider);
     if (path == null) {
-      await prefs.remove(_selectedSongPrefsKey);
+      await settings.remove(_selectedSongPrefsKey);
       return;
     }
-    await prefs.setString(_selectedSongPrefsKey, path);
+    await settings.setString(_selectedSongPrefsKey, path);
   }
 
   Future<void> _persistExpandedFolders() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setStringList(
+    final settings = ref.read(appSettingsRepositoryProvider);
+    await settings.setStringList(
       _expandedFoldersPrefsKey,
       _expandedFolders.toList()..sort(),
     );
@@ -682,6 +735,17 @@ class _MainViewState extends ConsumerState<MainView>
                   onPressed: _rootDir == null || _selectedSong?.text == null
                       ? null
                       : _openEditor,
+                ),
+                IconButton(
+                  key: const ValueKey<String>('main_open_metadata'),
+                  tooltip: l10n.metadataOpenAction,
+                  icon: const Icon(Icons.manage_search),
+                  onPressed:
+                      _rootDir == null ||
+                          _selectedSong?.text == null ||
+                          _selectedSong?.file.isChordPro != true
+                      ? null
+                      : _openMetadataImport,
                 ),
                 IconButton(
                   tooltip: l10n.preferences,

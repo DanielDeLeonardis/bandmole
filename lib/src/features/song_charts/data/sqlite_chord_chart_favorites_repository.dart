@@ -13,22 +13,30 @@ class SqliteChordChartFavoritesRepository
   SqliteChordChartFavoritesRepository({
     required DatabaseFactory databaseFactory,
     required ChartsDatabasePathProvider databasePath,
-  }) : this._(databaseFactory, databasePath);
+  }) : this._(databaseFactory, databasePath, null);
+
+  SqliteChordChartFavoritesRepository.shared({
+    required Future<Database> Function() openDatabase,
+  }) : this._(null, null, openDatabase);
 
   SqliteChordChartFavoritesRepository._(
     this._databaseFactory,
     this._databasePath,
+    this._sharedOpener,
   );
 
-  final DatabaseFactory _databaseFactory;
-  final ChartsDatabasePathProvider _databasePath;
+  final DatabaseFactory? _databaseFactory;
+  final ChartsDatabasePathProvider? _databasePath;
+  final Future<Database> Function()? _sharedOpener;
   Future<Database>? _databaseFuture;
 
   Future<Database> get _database => _databaseFuture ??= _openDatabase();
 
   Future<Database> _openDatabase() async {
-    return _databaseFactory.openDatabase(
-      await _databasePath(),
+    final sharedOpener = _sharedOpener;
+    if (sharedOpener != null) return sharedOpener();
+    return _databaseFactory!.openDatabase(
+      await _databasePath!(),
       options: OpenDatabaseOptions(version: 1, onCreate: _createSchema),
     );
   }
@@ -111,6 +119,10 @@ class SqliteChordChartFavoritesRepository
   }
 
   Future<void> close() async {
+    if (_sharedOpener != null) {
+      _databaseFuture = null;
+      return;
+    }
     final future = _databaseFuture;
     if (future == null) return;
     try {

@@ -1,3 +1,5 @@
+import 'package:bandmole/src/core/data/bandmole_database.dart';
+import 'package:bandmole/src/core/domain/app_settings_repository.dart';
 import 'package:bandmole/src/features/chordpro_editor/domain/chordpro_document.dart';
 import 'package:bandmole/src/features/chordpro_editor/domain/chordpro_preferences_repository.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -8,6 +10,7 @@ typedef EditorDatabasePathProvider = Future<String> Function();
 class SqliteChordProPreferencesRepository
     implements ChordProPreferencesRepository {
   static const legacyCustomDirectivesKey = 'chordpro_custom_directives';
+  static const chordPalettePrefsKey = 'chordpro_editor_chord_palette';
   static const hintDismissedKey = 'chordpro_editor_hint_dismissed';
   static const _legacyMigrationKey = 'legacy_preferences_custom_directives_v1';
 
@@ -15,17 +18,34 @@ class SqliteChordProPreferencesRepository
     required DatabaseFactory databaseFactory,
     required EditorDatabasePathProvider databasePath,
     SharedPreferences? preferences,
-  }) : this._(databaseFactory, databasePath, preferences);
+    AppSettingsRepository? settingsRepository,
+  }) : this._(
+         databaseFactory,
+         databasePath,
+         null,
+         preferences,
+         settingsRepository,
+       );
+
+  SqliteChordProPreferencesRepository.shared({
+    required Future<Database> Function() openDatabase,
+    AppSettingsRepository? settingsRepository,
+    SharedPreferences? preferences,
+  }) : this._(null, null, openDatabase, preferences, settingsRepository);
 
   SqliteChordProPreferencesRepository._(
     this._databaseFactory,
     this._databasePath,
+    this._sharedOpener,
     this._preferences,
+    this._settingsRepository,
   );
 
-  final DatabaseFactory _databaseFactory;
-  final EditorDatabasePathProvider _databasePath;
+  final DatabaseFactory? _databaseFactory;
+  final EditorDatabasePathProvider? _databasePath;
+  final Future<Database> Function()? _sharedOpener;
   final SharedPreferences? _preferences;
+  final AppSettingsRepository? _settingsRepository;
   Future<Database>? _databaseFuture;
 
   Future<Database> get _database => _databaseFuture ??= _openDatabase();
@@ -34,31 +54,50 @@ class SqliteChordProPreferencesRepository
       _preferences ?? await SharedPreferences.getInstance();
 
   Future<Database> _openDatabase() async {
-    final database = await _databaseFactory.openDatabase(
-      await _databasePath(),
-      options: OpenDatabaseOptions(version: 1, onCreate: _createSchema),
-    );
+    final sharedOpener = _sharedOpener;
+    final database = sharedOpener != null
+        ? await sharedOpener()
+        : await _databaseFactory!.openDatabase(
+            await _databasePath!(),
+            options: OpenDatabaseOptions(version: 1, onCreate: _createSchema),
+          );
     try {
       await _migrateLegacyDirectives(database);
       return database;
     } catch (_) {
-      await database.close();
+      if (sharedOpener == null) {
+        await database.close();
+      }
       rethrow;
     }
   }
 
   Future<void> _createSchema(Database database, int version) async {
     await database.execute('''
-      CREATE TABLE custom_directives (
+      CREATE TABLE IF NOT EXISTS custom_directives (
         name TEXT PRIMARY KEY NOT NULL
       )
     ''');
     await database.execute('''
-      CREATE TABLE editor_metadata (
+      CREATE TABLE IF NOT EXISTS editor_metadata (
         key TEXT PRIMARY KEY NOT NULL,
         value TEXT NOT NULL
       )
     ''');
+    await database.execute('''
+      CREATE TABLE IF NOT EXISTS editor_chord_palette (
+        chord_name TEXT PRIMARY KEY NOT NULL,
+        sort_order INTEGER NOT NULL,
+        is_built_in INTEGER NOT NULL DEFAULT 0
+      )
+    ''');
+    for (var i = 0; i < BandMoleDatabase.defaultEditorChords.length; i++) {
+      await database.insert('editor_chord_palette', <String, Object?>{
+        'chord_name': BandMoleDatabase.defaultEditorChords[i],
+        'sort_order': i,
+        'is_built_in': 1,
+      }, conflictAlgorithm: ConflictAlgorithm.ignore);
+    }
   }
 
   Future<void> _migrateLegacyDirectives(Database database) async {
@@ -129,18 +168,61 @@ class SqliteChordProPreferencesRepository
   }
 
   @override
+  Future<List<String>> loadChordPalette() async {
+    final database = await _database;
+    final rows = await database.query(
+      'editor_chord_palette',
+      columns: const ['chord_name'],
+      orderBy: 'sort_order ASC, chord_name COLLATE NOCASE',
+    );
+    if (rows.isEmpty) return BandMoleDatabase.defaultEditorChords;
+    return rows
+        .map((row) => row['chord_name']! as String)
+        .toList(growable: false);
+  }
+
+  @override
+  Future<void> addChordToPalette(String chord) async {
+    final cleaned = chord.replaceAll('[', '').replaceAll(']', '').trim();
+    if (cleaned.isEmpty) return;
+    final database = await _database;
+    final countResult = await database.rawQuery(
+      'SELECT COALESCE(MAX(sort_order), -1) + 1 AS next_order FROM editor_chord_palette',
+    );
+    final nextOrder = (countResult.first['next_order'] as num?)?.toInt() ?? 100;
+    await database.insert('editor_chord_palette', <String, Object?>{
+      'chord_name': cleaned,
+      'sort_order': nextOrder,
+      'is_built_in': 0,
+    }, conflictAlgorithm: ConflictAlgorithm.ignore);
+  }
+
+  @override
   Future<bool> isHintDismissed() async {
+    final settings = _settingsRepository;
+    if (settings != null) {
+      return (await settings.getBool(hintDismissedKey)) ?? false;
+    }
     final preferences = await _asyncPreferences;
     return preferences.getBool(hintDismissedKey) ?? false;
   }
 
   @override
   Future<void> setHintDismissed(bool dismissed) async {
+    final settings = _settingsRepository;
+    if (settings != null) {
+      await settings.setBool(hintDismissedKey, dismissed);
+      return;
+    }
     final preferences = await _asyncPreferences;
     await preferences.setBool(hintDismissedKey, dismissed);
   }
 
   Future<void> close() async {
+    if (_sharedOpener != null) {
+      _databaseFuture = null;
+      return;
+    }
     final future = _databaseFuture;
     if (future == null) return;
     try {
@@ -167,17 +249,18 @@ class SharedPreferencesChordProPreferencesRepository
   @override
   Future<List<String>> loadGlobalCustomDirectives() async {
     final preferences = await _asyncPreferences;
-    final names =
+    final stored =
         preferences.getStringList(
           SqliteChordProPreferencesRepository.legacyCustomDirectivesKey,
         ) ??
         const <String>[];
-    final sorted = names
+    final result = stored
         .map(ChordProDocument.normalizeDirectiveName)
+        .where(ChordProDocument.isValidCustomDirectiveName)
         .toSet()
         .toList()
       ..sort();
-    return sorted;
+    return result;
   }
 
   @override
@@ -202,6 +285,31 @@ class SharedPreferencesChordProPreferencesRepository
     await preferences.setStringList(
       SqliteChordProPreferencesRepository.legacyCustomDirectivesKey,
       updated,
+    );
+  }
+
+  @override
+  Future<List<String>> loadChordPalette() async {
+    final preferences = await _asyncPreferences;
+    final stored = preferences.getStringList(
+      SqliteChordProPreferencesRepository.chordPalettePrefsKey,
+    );
+    if (stored == null || stored.isEmpty) {
+      return BandMoleDatabase.defaultEditorChords;
+    }
+    return List<String>.unmodifiable(stored);
+  }
+
+  @override
+  Future<void> addChordToPalette(String chord) async {
+    final cleaned = chord.replaceAll('[', '').replaceAll(']', '').trim();
+    if (cleaned.isEmpty) return;
+    final current = await loadChordPalette();
+    if (current.contains(cleaned)) return;
+    final preferences = await _asyncPreferences;
+    await preferences.setStringList(
+      SqliteChordProPreferencesRepository.chordPalettePrefsKey,
+      <String>[...current, cleaned],
     );
   }
 

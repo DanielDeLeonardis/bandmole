@@ -4,6 +4,7 @@ import 'package:bandmole/src/features/chordpro_editor/domain/chordpro_document.d
 import 'package:bandmole/src/features/chordpro_editor/presentation/views/chordpro_editor_view.dart';
 import 'package:bandmole/src/features/lyrics_scroller/presentation/providers/auto_scrollable_text_provider.dart';
 import 'package:bandmole/src/features/lyrics_scroller/presentation/views/song_view.dart';
+import 'package:bandmole/src/features/metadata/presentation/views/metadata_review_view.dart';
 import 'package:bandmole/src/features/preferences/presentation/views/preferences_view.dart';
 import 'package:bandmole/src/features/song_charts/presentation/views/charts_panel_view.dart';
 import 'package:bandmole/src/features/song_loader/domain/song.dart';
@@ -79,6 +80,15 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                 body: const ChartsPanelView(),
               );
             },
+          ),
+          GoRoute(
+            name: AppRoutes.metadata,
+            path: 'metadata',
+            redirect: (context, state) =>
+                state.extra is MetadataReviewRequest ? null : '/',
+            builder: (context, state) => MetadataReviewView(
+              request: state.extra! as MetadataReviewRequest,
+            ),
           ),
         ],
       ),

@@ -6,7 +6,7 @@
 
 ## 1. Overview & Objectives
 
-BandMole implements the Release 1 Songs Panel, Release 2 Song Groups, Release 3 ChordPro Editor (desktop; Android SAF device write verification open), and Release 4 Song Charts workflows. These recommendations record completed structural changes and guidance for the remaining releases, especially the layered Presentation / Domain / Data approach.
+BandMole implements the Release 1 Songs Panel, Release 2 Song Groups, Release 3 ChordPro Editor (desktop; Android SAF device write verification open), Release 4 Song Charts, and Release 5 Metadata (desktop verified) workflows. These recommendations record completed structural changes and guidance for the remaining release (Release 6 Data Import and Export), especially the layered Presentation / Domain / Data approach.
 
 Key goals of these recommendations:
 1. Eliminate redundant state channels between UI components.
@@ -56,13 +56,16 @@ When `jumpToStart()` is called, the notifier sets `pendingCommand = ScrollComman
 Implemented in the current codebase.
 
 ### Result
-The implemented app lives under a feature-first tree in `lib/src/`, including the layered Release 3 `chordpro_editor` and Release 4 `song_charts` features plus shared UI primitives (`core/widgets/fretboard_diagram_painter.dart`); future releases extend the same structure for Metadata and Data Import and Export:
+The implemented app lives under a feature-first tree in `lib/src/`, including the layered Release 3 `chordpro_editor`, Release 4 `song_charts`, and Release 5 `metadata` features plus shared UI primitives (`core/widgets/fretboard_diagram_painter.dart`); Release 6 extends the same structure for Data Import and Export:
 
 ```text
 lib/
 |-- src/
 |   |-- app.dart
 |   |-- core/
+|   |   |-- data/
+|   |   |-- domain/
+|   |   |-- providers/
 |   |   `-- widgets/
 |   |-- features/
 |   |   |-- chordpro_editor/
@@ -70,6 +73,10 @@ lib/
 |   |   |   |-- domain/
 |   |   |   `-- presentation/
 |   |   |-- lyrics_scroller/
+|   |   |   |-- domain/
+|   |   |   `-- presentation/
+|   |   |-- metadata/
+|   |   |   |-- data/
 |   |   |   |-- domain/
 |   |   |   `-- presentation/
 |   |   |-- preferences/
@@ -186,12 +193,13 @@ MyApp
           -> GoRoute(name: preferences, path: preferences)
           -> GoRoute(name: editor, path: editor)
           -> GoRoute(name: charts, path: charts)
+          -> GoRoute(name: metadata, path: metadata)
 ```
 
 Navigation now uses declarative named routes consistently:
-- `MainView` opens preferences with `context.pushNamed(AppRoutes.preferences)` and the ChordPro editor with `context.pushNamed(AppRoutes.editor, extra: ChordProEditorRequest(...))`.
+- `MainView` opens preferences with `context.pushNamed(AppRoutes.preferences)`, the ChordPro editor with `context.pushNamed(AppRoutes.editor, extra: ChordProEditorRequest(...))`, and metadata import/review with `context.pushNamed(AppRoutes.metadata, extra: MetadataReviewRequest(...))`.
 - `MainView` embeds `SongView` for the active song and `ChartsPanelView` in the Charts tab; standalone guarded lyrics and `/charts` routes remain available.
-- `GoRouter` builds `MainView`, `SongView`, `PreferenceView`, `ChordProEditorView`, and `ChartsPanelView` from one central route tree, with payload guards on both `lyrics` (`Song`) and `editor` (`ChordProEditorRequest`).
+- `GoRouter` builds `MainView`, `SongView`, `PreferenceView`, `ChordProEditorView`, `ChartsPanelView`, and `MetadataReviewView` from one central route tree, with payload guards on `lyrics` (`Song`), `editor` (`ChordProEditorRequest`), and `metadata` (`MetadataReviewRequest`).
 
 ---
 
@@ -239,7 +247,7 @@ Implemented in the current codebase.
 ### Result
 The router now groups feature routes beneath the main app route instead of keeping every destination in one flat top-level list.
 
-`lyrics` and `editor` are also guarded so they only open when their required payloads (`Song` and `ChordProEditorRequest`) are present:
+`lyrics`, `editor`, and `metadata` are also guarded so they only open when their required payloads (`Song`, `ChordProEditorRequest`, and `MetadataReviewRequest`) are present:
 
 ```text
 GoRoute(path: '/')
@@ -254,6 +262,9 @@ GoRoute(path: '/')
       -> ChordProEditorView
   -> GoRoute(path: 'charts')
       -> ChartsPanelView
+  -> GoRoute(path: 'metadata')
+      -> requires MetadataReviewRequest extra
+      -> MetadataReviewView
 ```
 
 This keeps route ownership clearer, gives payload-backed routes basic guards, and leaves room for future shells or redirects without changing the public navigation API.
@@ -276,3 +287,5 @@ This keeps route ownership clearer, gives payload-backed routes basic guards, an
 | **Completed** | Decouple `ChordProSongStore` and `ChordProPreferencesRepository` (SQLite) behind domain contracts and modularize `ChordProEditorView` widgets | Medium | High | Low |
 | **Completed** | Implement layered `song_charts` feature (`domain` parser/library/generator/ranking, SQLite favorites repository, `ChartsPanelView`, `/charts` route) | Medium | High | Low |
 | **Completed** | Unify `FretboardDiagramPainter` (with left-handed mode), decouple `SongLibraryScanner`/`SongPathUtils`, add ChordPro instrument-profile filtering, editor `{define}` picker, and performance chord popovers | Medium | High | Low |
+| **Completed** | Implement layered `metadata` feature (rate-limited MusicBrainz client, SQLite offline cache, filename parser, safe ChordPro merger with repeated directives, `MetadataReviewView`, `/metadata` route, and metadata preferences) | Medium | High | Low |
+| **Completed** | Consolidate native SQLite into unified `BandMoleDatabase` (`bandmole.db` + `AppSettingsRepository` + seeded lookup tables), extract `MetadataReviewController`, harden MusicBrainz `Retry-After`/LRU cache/BOM merger, and localize theme names | Medium | High | Low |

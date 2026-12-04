@@ -143,7 +143,7 @@ class _GigEditorDialogState extends State<GigEditorDialog> {
                 controller: _startTimeController,
                 decoration: InputDecoration(
                   labelText: l10n.gigStartTime,
-                  hintText: 'e.g. 19:30',
+                  hintText: l10n.gigStartTimeHint,
                   border: const OutlineInputBorder(),
                 ),
               ),

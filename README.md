@@ -4,68 +4,68 @@ Start here: [Docs index](docs/index.md)
 
 ---
 
-> A song scroller and lyrics reader for musicians.
+> An offline-first song library, setlist planner, chord chart finder, and lyrics scroller for musicians.
 
-BandMole is a Flutter application designed for musicians and performers to display, customize, and automatically scroll lyrics and chord charts during practice and live performances.
+BandMole helps solo musicians and bands organize local lyric and chord sheets, build gig setlists, edit ChordPro songs, look up chord diagrams, import song metadata, and read hands-free with smooth auto-scrolling during rehearsal and live performance.
+
+---
+
+## Using BandMole (User Interface Guide)
+
+BandMole adapts automatically to your screen size: on wide desktop or tablet screens, your song library sits side-by-side next to the active panel; on narrower screens, everything switches cleanly into selectable tabs (**Songs**, **Song**, **Gigs**, and **Charts**).
+
+### 1. Songs Panel (Your Library)
+- **Pick your song folder once**: Click the folder icon at the top of the Songs panel to choose the folder where your songs live. BandMole scans nested subfolders automatically, remembers your folder and which subfolders you had expanded, and warns you if any files cannot be read.
+- **Find songs fast**: Type in the search box to filter by song or folder name. Tap the **`aA`** button if you want case-sensitive matching.
+- **Supported files**: Open ChordPro files (`.cho`, `.crd`, `.chopro`, `.chordpro`, `.pro`) and plain-text lyric sheets (`.txt`).
+- **Quick actions**: From the library toolbar, you can create a brand-new ChordPro song, edit the selected song (or convert a plain-text song to ChordPro), import song metadata from MusicBrainz, or open **Preferences**.
+
+### 2. Song Performance View
+- **Hands-free auto-scrolling**: Tap **Play** to start smooth, steady vertical scrolling, and tap **Stop** (or simply touch/drag the lyrics) to pause immediately.
+- **Adjust on the fly**: Use the on-screen controls to change **scroll speed** (`1` to `99`), adjust **text size** (your preferred default size is remembered across sessions), or jump straight to the **Start** or **End** of the song. Scroll controls automatically disable when a song already fits on one screen.
+- **Transpose chords**: For ChordPro songs, step the key up or down by semitones at any time (plain-text songs keep transposition disabled).
+- **Tap any chord to inspect**: While scrolling is paused, tap any chord name above the lyrics to pop up its fretboard diagram for your active instrument—preferring your saved favorite shape—and star or unstar it right from the popover.
+
+### 3. Gigs & Sets (Setlist Planning & Stage Mode)
+- **Organize performances**: Open the **Gigs** tab to create, edit, or delete gigs (with optional date, venue, start time, and notes) and divide each gig into one or more named sets.
+- **Build setlists easily**: Add songs from your library by tapping the add-to-set icon or dragging songs directly into a set. Drag or use the arrow buttons to reorder sets and songs—set numbers update automatically, and duplicate songs within a gig are prevented.
+- **Handle missing files gracefully**: If a song file is moved or deleted from disk, it stays visible in your gig highlighted in red so you can remove it or relink it to another file without losing the rest of your setlist.
+- **Performance set mode**: Tap any song inside a gig to enter set mode. Your current gig, set, and song position appear in the header, **Previous / Next** buttons step cleanly from song to song across set boundaries, and the Songs library and panel tabs lock to prevent accidental taps on stage. Tap **Close set** to unlock normal browsing.
+
+### 4. ChordPro Editor
+- **Write with live preview and outline**: Edit ChordPro source text alongside a live formatted preview and a clickable **Outline** of verses, choruses, bridges, and directives (reorder sections by dragging or using keyboard-accessible move buttons).
+- **Chord & directive palettes**: Tap or drag chords and ChordPro directives straight into your lyrics. Any custom chords or global custom directives you create are saved for future songs.
+- **Built-in Chord Charts picker**: Tap the grid icon in the editor toolbar to search chord shapes and insert a `{define: ...}` diagram directive directly into your song.
+- **Safe plain-text conversion**: Plain-text `.txt` files open read-only until you explicitly click **Convert to ChordPro**. Saving writes a separate `.chopro` file (asking for confirmation before overwriting an existing file) while leaving your original `.txt` file untouched.
+- **Unsaved-change protection & shortcuts**: BandMole prompts you to **Save**, **Discard**, or **Cancel** if you leave with unsaved edits, and supports desktop shortcuts (`Ctrl+S` to save, `Esc` to close).
+
+### 5. Chord Charts
+- **Search across three instruments**: Open the **Charts** tab (or the editor picker) and choose **Guitar**, **Bass Guitar**, or **Ukulele**. Search simple or complex chord names—including sharps, flats, slash chords, extensions, and altered chords (such as `F#m7`, `D/F#`, or `G7#9`).
+- **Choose what you want to see**: View **Diagrams**, **Voicings** (notes and intervals), and **Fingerings** (frets, fingers, barres, and fret span) together or filter to a single view. Results combine curated built-in shapes and dynamically generated voicings ranked by playability, with difficulty and match badges.
+- **Left-handed mode & Favorites**: Toggle **Left-handed** to mirror fretboard diagrams across Charts, Editor preview, and Song view. Star your preferred shapes to save them to **Favorites**, browse favorites for the active instrument or across **All instruments**, jump from any favorite to **All voicings**, or copy a ChordPro `{define}` line.
+- **Keyboard shortcuts**: On desktop, use `Ctrl+F` to focus search, `Esc` to clear search, and `Alt+1` / `Alt+2` / `Alt+3` to switch instruments.
+
+### 6. Metadata Import (MusicBrainz)
+- **Look up song details**: Open **Import metadata** from the Songs toolbar or the ChordPro Editor to search MusicBrainz for `title`, `artist`, `album`, `year`, `duration`, `composer`, and `lyricist`. BandMole can pre-fill search terms from your filename or let you search manually.
+- **Review before anything is saved**: Every change is shown side-by-side with your song's current values and a live preview of the ChordPro directives to be written. Missing fields are checked automatically while existing fields remain protected unless you explicitly opt in to overwrite them.
+- **Flexible editing & offline cache**: Switch between multiple releases without losing your manual edits, enter multiple composers or lyricists (saved as repeated directives), and keep working even offline—previous lookups are cached locally and manual editing stays available. Cancelling leaves your song completely untouched.
+
+### 7. Preferences
+- **Appearance themes**: Choose between **Green Light**, **Green Dark**, **Blue Light**, and **Blue Dark** themes (dark themes are designed for low-light stage use).
+- **Metadata lookup settings**: Configure filename matching, automatic lookup on open, multiple-release selection (**Ask me**, earliest release, or best official match), no-match behavior (allow manual editing or show message only), and clear the local metadata cache.
 
 ---
 
 ## Current Implementation Status
 
-BandMole implements Release 1 (Songs Panel and lyrics performance), Release 2 (Song Groups), and Release 4 (Song Charts for guitar, bass guitar, and ukulele). The app includes a recursively scanned song library, persisted root selection, Android Storage Access Framework access, lyric scrolling, native gigs and sets backed by SQLite, and offline built-in plus dynamically generated chord charts with SQLite favorites.
+BandMole implements:
+- **Release 1 (Songs Panel & Lyrics Performance)**: Recursive song library scanning, persisted folder/selection state, Android Storage Access Framework read access, UTF-8-safe loading, and hands-free auto-scrolling.
+- **Release 2 (Song Groups)**: Gigs, sets, relative song references, broken-link relinking, performance set mode, and native SQLite persistence.
+- **Release 3 (ChordPro Editor)**: Full Release 3 ChordPro 6.101 authoring, live preview, outline reordering, palettes, conservative `.txt` conversion, atomic desktop writes, and SQLite custom directives/chord palette. *(Desktop implemented; Android SAF device write verification remains open.)*
+- **Release 4 (Song Charts)**: Built-in and generated chord charts for Guitar, Bass Guitar, and Ukulele, left-handed mirroring, SQLite favorites, editor `{define}` picker, instrument-profile directive filtering, and performance chord popovers.
+- **Release 5 (Metadata)**: Rate-limited MusicBrainz lookup with `Retry-After` handling, unified SQLite offline caching (with LRU/TTL pruning and work-credits cache), mandatory review UI with directive preview, configurable preferences, and attribution. *(Desktop verified; Android device verification remains open.)*
 
-Release 3 (ChordPro Editor) is implemented on desktop with Android SAF device write verification still open; Metadata and Data Import/Export remain planned. See the [roadmap](docs/roadmap.md) for their scope.
-
----
-
-## Features
-
-- **Automated Lyrics Scrolling**:
-  - Continuous, linear auto-scrolling with configurable scroll speeds (1 to 99).
-  - Play / Stop toggle with immediate halt on touch gestures or stop button.
-  - Quick navigation controls: **Go to Start** and **Go to End** driven by a unified scroll-command state in Riverpod.
-  - Automatic button state updates, disabling transport buttons when already at the start or end, or when content fits within the screen, and re-evaluating that state when the window is resized.
-  - Single-column auto-scrolling song rendering in performance view so scrolling stays predictable for long songs.
-
-- **Typography & Readability**:
-  - Monospaced typography (`Consolas`) to maintain accurate alignment of chords and lyrics.
-  - Live font size adjustments, bounded with minimum size constraints, with instant visual feedback.
-  - ChordPro-style chord markers are rendered as rich chord-and-lyric lines, with transposition controls enabled only for ChordPro files.
-
-- **Song File Management**:
-  - Repository-based song loading flow that separates the UI from file access and decoding concerns.
-  - A single recursively scanned root song directory, with file and path problems surfaced as warnings.
-  - Platform-specific directory access behind a repository abstraction, including persisted Android Storage Access Framework grants. Web support is planned.
-  - UTF-8 encoding validation and malformed character handling.
-  - Windows picker shows a single combined filter for allowed song files (`.cho`, `.crd`, `.chopro`, `.chordpro`, `.pro`, and `.txt`) instead of separate file-type entries.
-  - Missing gig-song references are marked as broken links and can be relinked manually. Automatic filename-heuristic matching remains a requirement, not a verified behavior of the current validator.
-  - `MainView` delegates song-loading messages and the loaded-song callback to `SongLoaderEffectsListener`.
-
-- **Gigs & Sets (Release 2)**:
-  - Create, edit, delete, and reorder gigs, sets, and song assignments; gig and set titles are checked for duplicates after whitespace and case normalization.
-  - Store gigs transactionally in native SQLite, including migration of legacy JSON gig data.
-  - Keep song assignments relative to the selected library root; show missing songs as broken links that can be removed or relinked.
-  - Open a gig song in performance set mode with previous/next navigation across sets. While a set is open, the Songs library and panel tabs are locked; **Close set** restores normal navigation.
-
-- **ChordPro Editor (Release 3)**:
-  - Create or edit ChordPro songs, preview formatted lyrics and chords with all 26 Release 3 ChordPro 6.101 directives (plus `%{meta}` interpolation, per-line chord styling, and instrument-profile directive filtering), inspect directives and sections with keyboard-accessible reordering, insert chords/directives from draggable palettes, and insert `{define}` directives directly from the integrated **Chord charts** picker.
-  - Convert plain-text chord sheets explicitly (keeping source read-only until converted, with conversion ambiguity notices) and save a separate `.chopro` file with an explicit overwrite confirmation dialog while leaving the source unchanged. Save/Discard/Cancel protects unsaved edits, and saving automatically refreshes loaded gigs to clear matching broken links.
-  - Atomic desktop saves behind a platform-neutral `ChordProSongStore`, SQLite-backed global custom directives (with legacy `SharedPreferences` migration), per-song custom directives, `scroll_speed`, and dismissed hints persist locally. Android SAF write verification on device remains open.
-
-- **Song Charts (Release 4)**:
-  - Unified chord search covering **diagrams**, **voicings**, and **fingerings** (viewable together or filtered individually) for **Guitar**, **Bass Guitar**, and **Ukulele**, with debounced input, LRU-memoized search caching, persisted instrument selection, persisted **Left-handed** diagram mirroring (via the shared `FretboardDiagramPainter`), and desktop keyboard shortcuts (`Ctrl+F`, `Esc`, `Alt+1`/`Alt+2`/`Alt+3`).
-  - Supports sharps, flats, slash chords, altered chords, and extensions (`7`, `maj7`, `m7`, `m7b5`, `dim7`, `aug`, `sus2`, `sus4`, `6/9`, `9`, `11`, `13`, `#9`, `b9`, `#11`, `b13`, `alt`, etc.).
-  - Combines curated built-in shapes with a dynamic fretboard generator (per-window neck scan, bass inversion fallback, re-entrant ukulele slash bass, and upper-finger barre detection) ranked by musical preference, common voicing, difficulty, and fret movement, displaying source, difficulty, and confidence match badges plus `{define}` copy/insert support.
-  - Saves favorite charts by instrument and chord name in native SQLite (`SqliteChordChartFavoritesRepository`, with `SharedPreferences` fallback), supports **All instruments** favorites browsing, favorites search filtering, one-tap **All voicings** jumps, and tap-to-inspect chord popovers in the performance view.
-
-- **Theme Preferences**:
-  - Customizable color themes, including dark themes optimized for low-light stage performance.
-  - Asynchronous theme persistence via local preferences.
-
-- **Declarative Navigation**:
-  - Centralized route handling with `GoRouter` and nested named routes for the main screen, lyrics view, preferences view, editor, and charts.
-  - The lyrics route expects a `Song` payload and the editor route expects a `ChordProEditorRequest` payload; either redirects back home if opened without its required payload.
-  - Preferences, editor, charts, and the standalone lyrics route use `MaterialApp.router`; the active song and Charts tab are also embedded directly inside `MainView`.
+**Release 6 (Data Import and Export)** remains planned. See the [roadmap](docs/roadmap.md) and the release technical debt registers under [`docs/`](docs/index.md) for details and verification limits.
 
 ---
 
@@ -73,10 +73,11 @@ Release 3 (ChordPro Editor) is implemented on desktop with Android SAF device wr
 
 - **Framework**: [Flutter](https://flutter.dev/) `3.47.1` pinned by `.fvmrc`, with the project-pinned Dart SDK constraint `^3.13.1`
 - **State Management**: [Flutter Riverpod](https://riverpod.dev/) (`flutter_riverpod` + `riverpod_annotation` / `riverpod_generator`)
-- **Navigation**: [GoRouter](https://pub.dev/packages/go_router) with `MaterialApp.router`
+- **Navigation**: [GoRouter](https://pub.dev/packages/go_router) with `MaterialApp.router` and payload-guarded nested routes (`/`, `/lyrics`, `/preferences`, `/editor`, `/charts`, `/metadata`)
 - **Data Modeling**: [Freezed](https://pub.dev/packages/freezed) immutable state objects
-- **Storage**: [shared_preferences](https://pub.dev/packages/shared_preferences) for configuration; SQLite (`sqflite` / `sqflite_common_ffi`) for native gig/set data, global custom ChordPro directives, and favorite chord charts
-- **File System**: repository-based, platform-specific directory scanning, file reading, and atomic song writes (`SongLibraryScanner`, `SongRepository`, `ChordProSongStore`), with `filepicker_windows` used only by the Windows picker implementation
+- **Networking**: [http](https://pub.dev/packages/http) for rate-limited MusicBrainz WS/2 metadata lookups (offline-first; never blocks core workflows)
+- **Storage**: Unified native SQLite database (`bandmole.db` via `BandMoleDatabase` and `sqflite` / `sqflite_common_ffi`) storing gigs/sets, global custom ChordPro directives, editor chord palette, favorite chord charts, instrument tunings & starter chords, MusicBrainz search & work-credits caches, ignored filename tokens, and `app_settings` (`AppSettingsRepository`), with automatic migration from legacy split databases and `SharedPreferences`. [shared_preferences](https://pub.dev/packages/shared_preferences) is retained as the non-IO/Web fallback and test-isolation layer.
+- **File System**: Repository-based, platform-specific directory scanning, file reading, and atomic song writes (`SongLibraryScanner`, `SongRepository`, `ChordProSongStore`), with `filepicker_windows` used only by the Windows picker implementation.
 
 ---
 
@@ -87,79 +88,50 @@ lib/
 |-- main.dart                  # Application entry point
 |-- l10n/                      # ARB localization resources and generated AppLocalizations
 `-- src/
-    |-- app.dart               # MaterialApp configuration and route handling
+    |-- app.dart               # MaterialApp.router configuration and Windows semantics guard
     |-- core/
+    |   |-- data/
+    |   |   |-- bandmole_database.dart
+    |   |   `-- sqlite_app_settings_repository.dart
+    |   |-- domain/
+    |   |   `-- app_settings_repository.dart
+    |   |-- providers/
+    |   |   |-- app_settings_provider.dart
+    |   |   |-- bandmole_database_provider.dart
+    |   |   |-- bandmole_database_provider_io.dart
+    |   |   `-- bandmole_database_provider_stub.dart
     |   `-- widgets/
     |       |-- fretboard_diagram_painter.dart
     |       |-- tool_tip_raised_button_widget.dart
     |       `-- tool_tip_rounded_text_widget.dart
     |-- features/
-        |-- chordpro_editor/
-        |   |-- data/             # Io/unsupported song stores, SQLite directive repository
-        |   |-- domain/           # ChordProDocument, store and preferences contracts
-        |   `-- presentation/     # Editor view, palettes, outline, dialogs, providers
-        |-- lyrics_scroller/
-        |   |-- domain/
-        |   |   |-- auto_scrollable_text.dart
-        |   |   `-- song_formatting.dart
-        |   `-- presentation/
-        |       |-- providers/
-        |       |   |-- auto_scrollable_text_provider.dart
-        |       |   `-- song_transpose_provider.dart
-        |       |-- views/
-        |       |   `-- song_view.dart
-        |       `-- widgets/
-        |           |-- auto_scrollable_text_widget.dart
-        |           `-- song_text_renderer.dart
-        |-- preferences/
-        |   |-- data/
-        |   |   `-- preference_service.dart
-        |   |-- domain/
-        |   |   `-- app_themes.dart
-        |   `-- presentation/
-        |       |-- providers/
-        |       |   `-- app_themes_provider.dart
-        |       `-- views/
-        |           `-- preferences_view.dart
-        |-- song_charts/
-        |   |-- data/             # SQLite & SharedPreferences favorite chart repositories
-        |   |-- domain/           # Chord parser, built-in library, generator, ranking, search service
-        |   `-- presentation/     # ChartsPanelView, ChordDiagramWidget, controller, providers
-        |-- song_groups/
-        |   |-- data/             # SQLite repository and load validation
-        |   |-- domain/           # Gig, set, song assignment, repository contract
-        |   `-- presentation/     # Gigs controller, panel, dialogs, localization
-        `-- song_loader/
-            |-- data/
-            |   |-- android_saf_library.dart
-            |   |-- io_song_file_reader.dart
-            |   |-- io_song_library_scanner.dart
-            |   |-- song_file_picker.dart
-            |   |-- song_file_reader.dart
-            |   |-- song_repository_impl.dart
-            |   |-- unsupported_song_file_picker.dart
-            |   |-- unsupported_song_library_scanner.dart
-            |   `-- windows_song_file_picker.dart
-            |-- domain/
-            |   |-- song.dart
-            |   |-- song_file.dart
-            |   |-- song_library.dart
-            |   |-- song_library_scanner.dart
-            |   |-- song_path_utils.dart
-            |   `-- song_repository.dart
-            `-- presentation/
-                |-- providers/
-                |   |-- song_library_scanner_provider.dart
-                |   |-- song_library_scanner_provider_io.dart
-                |   |-- song_library_scanner_provider_stub.dart
-                |   |-- song_loader_controller.dart
-                |   |-- song_repository_provider.dart
-                |   |-- song_repository_provider_io.dart
-                |   `-- song_repository_provider_stub.dart
-                |-- widgets/
-                |   `-- song_loader_effects_listener.dart
-                `-- views/
-                    `-- main_view.dart
+    |   |-- chordpro_editor/
+    |   |   |-- data/             # Io/unsupported song stores, SQLite directives & chord palette
+    |   |   |-- domain/           # ChordProDocument, store and preferences contracts
+    |   |   `-- presentation/     # Editor view, palettes, outline, dialogs, providers
+    |   |-- lyrics_scroller/
+    |   |   |-- domain/           # AutoScrollableText (Freezed), SongFormatter
+    |   |   `-- presentation/     # SongView, AutoScrollableTextWidget, SongTextRenderer, providers
+    |   |-- metadata/
+    |   |   |-- data/             # MusicBrainz client, rate limiter, SQLite cache & prefs repos
+    |   |   |-- domain/           # Metadata models, filename parser, ChordPro merger, lookup service
+    |   |   `-- presentation/     # MetadataReviewView, MetadataReviewController, providers
+    |   |-- preferences/
+    |   |   |-- data/             # Theme preference service (backed by AppSettingsRepository)
+    |   |   |-- domain/           # AppTheme enum and theme definitions
+    |   |   `-- presentation/     # PreferenceView and AppThemeNotifier
+    |   |-- song_charts/
+    |   |   |-- data/             # SQLite & SharedPreferences favorite chart repositories
+    |   |   |-- domain/           # Chord parser, built-in library, generator, ranking, search service
+    |   |   `-- presentation/     # ChartsPanelView, ChordDiagramWidget, controller, providers
+    |   |-- song_groups/
+    |   |   |-- data/             # SQLite repository and load validation
+    |   |   |-- domain/           # Gig, set, song assignment, repository contract
+    |   |   `-- presentation/     # Gigs controller, panel, dialogs, localization
+    |   `-- song_loader/
+    |       |-- data/             # SAF library, IO/unsupported scanners, readers, pickers
+    |       |-- domain/           # Song, SongFile, SongLibrary, SongLibraryScanner, SongPathUtils
+    |       `-- presentation/     # MainView, SongLoaderController, SongLoaderEffectsListener, providers
     `-- navigation/
         |-- app_router.dart
         `-- app_routes.dart
@@ -215,8 +187,7 @@ Run feature branch coverage and enforce the 80% target:
 ```powershell
 powershell -ExecutionPolicy Bypass -File tool/coverage.ps1
 ```
-The gate requires LCOV `BRDA` branch records and exits clearly when the active
-collector only emits line coverage.
+The gate requires LCOV `BRDA` branch records and exits clearly when the active collector only emits line coverage.
 
 Run the Release 1 integration workflow on a connected platform:
 ```bash
@@ -236,18 +207,16 @@ flutter test integration_test/release_3_workflow_test.dart -d windows
 ```
 This exercises read-only `.txt` conversion, keyboard section reordering, SQLite custom-directive persistence, `Ctrl+S`/`Esc` shortcuts, gig broken-link refresh, `scroll_speed` reload, and explicit overwrite confirmation.
 
-Run the Release 4 Song Charts workflow on Windows:
+Run the Release 4 (Song Charts) and Release 5 (Metadata) workflows on Windows:
 ```bash
 flutter test integration_test/release_4_workflow_test.dart -d windows
+flutter test integration_test/release_5_workflow_test.dart -d windows
 ```
-This exercises built-in and dynamically generated chord searches across guitar, ukulele, and bass guitar, unified aspect filtering (diagrams, voicings, fingerings), and SQLite favorites persistence across repository reopen.
-The 80% branch-coverage gate is a target checked by `tool/check_coverage.dart` across all feature areas and shared navigation, not a static percentage asserted by this README.
+Release 4 exercises built-in and dynamically generated chord searches across guitar, ukulele, and bass guitar, unified aspect filtering (diagrams, voicings, fingerings), and SQLite favorites persistence across repository reopen. Release 5 exercises the unified `BandMoleDatabase`, MusicBrainz lookup/review, fill-missing-first defaults, repeated composer/lyricist directive writes, SQLite offline cache fallback, and cancel safety.
 
-Android library access uses a persisted Storage Access Framework tree grant. The
-device workflow should select a shared-storage folder, verify nested song
-browsing and loading, force-stop and relaunch, then verify the same root remains
-available. Cancelled selections and revoked grants are surfaced as recoverable
-warnings and can be reselected through the folder button.
+The 80% branch-coverage gate is a target checked by `tool/check_coverage.dart` across all 8 active feature areas and shared navigation, not a static percentage asserted by this README.
+
+Android library access uses a persisted Storage Access Framework tree grant. The device workflow should select a shared-storage folder, verify nested song browsing and loading, force-stop and relaunch, then verify the same root remains available. Cancelled selections and revoked grants are surfaced as recoverable warnings and can be reselected through the folder button.
 
 ---
 
@@ -264,4 +233,4 @@ Comprehensive product and technical documentation is maintained in the [`docs/`]
 - [Release 2 Technical Debt](docs/release_2_tech_debt.md) — Resolved cross-cutting findings and verification limits
 - [Release 3 Technical Debt](docs/release_3_tech_debt.md) — Final Release 3 review, resolved findings, verification baseline, and remaining open items
 - [Release 4 Technical Debt](docs/release_4_tech_debt.md) — Release 4 review, resolved findings, implemented improvements, verification baseline, and remaining items
-
+- [Release 5 Technical Debt](docs/release_5_tech_debt.md) — Release 5 review, unified SQLite consolidation, resolved findings, hard-coded values DB audit, and verification baseline

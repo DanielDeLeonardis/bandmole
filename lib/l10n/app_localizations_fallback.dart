@@ -419,4 +419,121 @@ class EnglishAppLocalizations extends AppLocalizations {
   @override
   String libraryScanWarnings(int count) =>
       'Some library paths could not be read ($count).';
+  @override
+  String get metadataTitle => 'Import Metadata';
+  @override
+  String get metadataOpenAction => 'Import metadata';
+  @override
+  String get metadataSearchSection => 'MusicBrainz Search';
+  @override
+  String get metadataReviewSection => 'Review Changes';
+  @override
+  String get metadataSearchTitleLabel => 'Song title';
+  @override
+  String get metadataSearchArtistLabel => 'Artist';
+  @override
+  String get metadataSearchReleaseLabel => 'Release / album (optional)';
+  @override
+  String get metadataSearchButton => 'Search MusicBrainz';
+  @override
+  String get metadataRefreshButton => 'Refresh';
+  @override
+  String get metadataUseFilenameButton => 'Fill from filename';
+  @override
+  String get metadataAttribution =>
+      'Metadata provided by MusicBrainz (musicbrainz.org).';
+  @override
+  String get metadataCachedNotice => 'Loaded from local offline cache.';
+  @override
+  String get metadataOfflineNotice =>
+      'You appear to be offline or MusicBrainz is unreachable. Core workflows remain available.';
+  @override
+  String metadataLookupError(String error) => 'Metadata lookup failed: $error';
+  @override
+  String get metadataNoMatchMessage =>
+      'No confident MusicBrainz match was found.';
+  @override
+  String get metadataNoMatchManualHint =>
+      'You can still enter or edit metadata fields manually below before applying.';
+  @override
+  String get metadataNoMatchDisabledHint =>
+      'Manual editing on no-match is disabled in Metadata Preferences.';
+  @override
+  String metadataCandidatesHeading(int count) => 'Matches ($count)';
+  @override
+  String metadataMatchScore(int score) => '$score% score';
+  @override
+  String get metadataReleaseLabel => 'Release';
+  @override
+  String metadataCurrentValue(String value) => 'Current: $value';
+  @override
+  String get metadataCurrentMissing => 'Current: (missing)';
+  @override
+  String get metadataOverwriteBadge => 'Overwrite existing';
+  @override
+  String get metadataFillMissingBadge => 'Fill missing';
+  @override
+  String get metadataOverwriteAllToggle => 'Allow overwriting existing fields';
+  @override
+  String get metadataSelectMissingOnly => 'Missing fields only';
+  @override
+  String get metadataMultiValueHint =>
+      'Separate multiple names with commas or new lines (saved as repeated directives).';
+  @override
+  String get metadataApplyButton => 'Apply Selected Metadata';
+  @override
+  String metadataAppliedMessage(int count) =>
+      'Applied $count metadata field(s).';
+  @override
+  String get metadataNoFieldsSelected =>
+      'Select at least one metadata field to apply.';
+  @override
+  String get metadataFieldTitle => 'Title';
+  @override
+  String get metadataPrefsHeading => 'Metadata Lookup (MusicBrainz)';
+  @override
+  String get metadataPrefsFilenameMatching => 'Filename matching';
+  @override
+  String get metadataPrefsFilenameMatchingSubtitle =>
+      'Pre-fill search terms from the song filename.';
+  @override
+  String get metadataPrefsAutomaticLookup => 'Automatic lookup';
+  @override
+  String get metadataPrefsAutomaticLookupSubtitle =>
+      'Automatically query MusicBrainz when opening metadata import.';
+  @override
+  String get metadataPrefsReleaseSelection => 'Multiple release selection';
+  @override
+  String get metadataPrefsReleaseAsk => 'Ask me (show release selector)';
+  @override
+  String get metadataPrefsReleaseEarliest =>
+      'Automatically pick earliest release';
+  @override
+  String get metadataPrefsReleaseBest =>
+      'Automatically pick best official match';
+  @override
+  String get metadataPrefsNoMatchBehavior =>
+      'When no confident match is found';
+  @override
+  String get metadataPrefsNoMatchManual => 'Allow manual editing in review';
+  @override
+  String get metadataPrefsNoMatchMessageOnly => 'Show no-match message only';
+  @override
+  String get metadataPrefsClearCache => 'Clear metadata cache';
+  @override
+  String get metadataPrefsCacheCleared => 'Metadata lookup cache cleared.';
+  @override
+  String get themePreferencesHeading => 'Appearance Theme';
+  @override
+  String get themeGreenLight => 'Green Light';
+  @override
+  String get themeGreenDark => 'Green Dark';
+  @override
+  String get themeBlueLight => 'Blue Light';
+  @override
+  String get themeBlueDark => 'Blue Dark';
+  @override
+  String get gigStartTimeHint => 'e.g. 19:30';
+  @override
+  String get metadataDirectivePreview => 'ChordPro directives to write';
 }

@@ -1,5 +1,6 @@
 import 'package:bandmole/l10n/app_localizations_fallback.dart';
 import 'package:bandmole/l10n/generated/app_localizations.dart';
+import 'package:bandmole/src/core/data/bandmole_database.dart';
 import 'package:bandmole/src/features/chordpro_editor/domain/chordpro_document.dart';
 import 'package:bandmole/src/features/chordpro_editor/domain/chordpro_preferences_repository.dart';
 import 'package:bandmole/src/features/chordpro_editor/domain/chordpro_song_store.dart';
@@ -10,14 +11,17 @@ import 'package:bandmole/src/features/chordpro_editor/presentation/widgets/chord
 import 'package:bandmole/src/features/chordpro_editor/presentation/widgets/chordpro_palettes.dart';
 import 'package:bandmole/src/features/lyrics_scroller/domain/song_formatting.dart';
 import 'package:bandmole/src/features/lyrics_scroller/presentation/widgets/song_text_renderer.dart';
+import 'package:bandmole/src/features/metadata/presentation/views/metadata_review_view.dart';
 import 'package:bandmole/src/features/song_charts/presentation/providers/song_charts_controller.dart';
 import 'package:bandmole/src/features/song_charts/presentation/views/charts_panel_view.dart';
 import 'package:bandmole/src/features/song_loader/domain/song.dart';
 import 'package:bandmole/src/features/song_loader/domain/song_file.dart';
+import 'package:bandmole/src/navigation/app_routes.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 class ChordProEditorRequest {
   const ChordProEditorRequest({required this.rootDirectory, this.song});
@@ -44,24 +48,6 @@ class ChordProEditorView extends ConsumerStatefulWidget {
 
 class _ChordProEditorViewState extends ConsumerState<ChordProEditorView>
     with SingleTickerProviderStateMixin {
-  static const List<String> _defaultChords = <String>[
-    'C',
-    'D',
-    'E',
-    'F',
-    'G',
-    'A',
-    'B',
-    'Am',
-    'Dm',
-    'Em',
-    'G7',
-    'C7',
-    'D7',
-    'F#m',
-    'Bm',
-  ];
-
   late final TextEditingController _textController;
   late final TextEditingController _nameController;
   late final TabController _narrowTabController;
@@ -79,8 +65,10 @@ class _ChordProEditorViewState extends ConsumerState<ChordProEditorView>
   bool _leaving = false;
   bool _hintDismissed = false;
   List<String> _customNames = <String>[];
+  List<String> _chordPalette = List<String>.from(
+    BandMoleDatabase.defaultEditorChords,
+  );
   final List<String> _songCustomNames = <String>[];
-  final List<String> _sessionChords = <String>[];
 
   ChordProSongStore get _store =>
       widget.store ?? ref.read(chordProSongStoreProvider);
@@ -123,10 +111,14 @@ class _ChordProEditorViewState extends ConsumerState<ChordProEditorView>
   Future<void> _loadPreferences() async {
     final repo = _preferencesRepository;
     final names = await repo.loadGlobalCustomDirectives();
+    final palette = await repo.loadChordPalette();
     final dismissed = await repo.isHintDismissed();
     if (!mounted) return;
     setState(() {
       _customNames = names;
+      if (palette.isNotEmpty) {
+        _chordPalette = List<String>.from(palette);
+      }
       _hintDismissed = dismissed;
     });
   }
@@ -239,9 +231,9 @@ class _ChordProEditorViewState extends ConsumerState<ChordProEditorView>
       _showMessage(_l10n.editorInvalidChord);
       return;
     }
-    if (!_sessionChords.contains(cleaned) &&
-        !_defaultChords.contains(cleaned)) {
-      setState(() => _sessionChords.add(cleaned));
+    if (!_chordPalette.contains(cleaned)) {
+      await _preferencesRepository.addChordToPalette(cleaned);
+      if (mounted) setState(() => _chordPalette = [..._chordPalette, cleaned]);
     }
     _insertTemplate(ChordProInsertTemplate('[$cleaned]'));
   }
@@ -414,8 +406,7 @@ class _ChordProEditorViewState extends ConsumerState<ChordProEditorView>
 
   Widget _editor() {
     final chords = <String>{
-      ..._defaultChords,
-      ..._sessionChords,
+      ..._chordPalette,
       ..._document.usedChords,
     }.toList(growable: false);
     final directiveNames = <String>{
@@ -547,6 +538,31 @@ class _ChordProEditorViewState extends ConsumerState<ChordProEditorView>
     _insertTemplate(ChordProInsertTemplate('$defineDirective\n'));
   }
 
+  Future<void> _openMetadataImport() async {
+    if (!_converted) return;
+    final request = MetadataReviewRequest(
+      chordProText: _textController.text,
+      filePath: _workingFile?.namePath ?? _nameController.text.trim(),
+    );
+    final router = GoRouter.maybeOf(context);
+    final outcome = router != null
+        ? await context.pushNamed<MetadataReviewOutcome>(
+            AppRoutes.metadata,
+            extra: request,
+          )
+        : await Navigator.of(context).push<MetadataReviewOutcome>(
+            MaterialPageRoute<MetadataReviewOutcome>(
+              builder: (_) => MetadataReviewView(request: request),
+            ),
+          );
+    if (!mounted || outcome == null) return;
+    _textController.text = outcome.updatedChordProText;
+    final message = outcome.usedMusicBrainz
+        ? '${_l10n.metadataAppliedMessage(outcome.appliedFieldCount)} ${_l10n.metadataAttribution}'
+        : _l10n.metadataAppliedMessage(outcome.appliedFieldCount);
+    _showMessage(message);
+  }
+
   Widget _preview() {
     final chartsState = ref.watch(songChartsControllerProvider);
     final previewSong = SongFormatter.parse(
@@ -617,6 +633,12 @@ class _ChordProEditorViewState extends ConsumerState<ChordProEditorView>
                     onPressed: _convertPlainText,
                     child: Text(_l10n.editorConvert),
                   ),
+                IconButton(
+                  key: const ValueKey<String>('editor_open_metadata'),
+                  tooltip: _l10n.metadataOpenAction,
+                  icon: const Icon(Icons.manage_search),
+                  onPressed: _converted ? _openMetadataImport : null,
+                ),
                 IconButton(
                   key: const ValueKey<String>('editor_open_charts'),
                   tooltip: _l10n.chartsOpenPicker,
