@@ -1,25 +1,57 @@
+import 'package:bandmole/src/core/providers/app_settings_provider.dart';
 import 'package:bandmole/src/features/lyrics_scroller/domain/auto_scrollable_text.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 class AutoScrollableTextNotifier extends Notifier<AutoScrollableText> {
   static const double _boundaryTolerance = 1.0;
+  static const String defaultFontSizeSettingKey = 'reader_default_font_size';
 
   @override
-  AutoScrollableText build() => const AutoScrollableText(
-    isScrolling: false,
-    isAtEnd: false,
-    isAtStart: true,
-    scrollSpeed: 5,
-    textFontSize: 18.0,
-  );
+  AutoScrollableText build() {
+    Future<void>.microtask(_restorePersistedFontSize);
+    return const AutoScrollableText(
+      isScrolling: false,
+      isAtEnd: false,
+      isAtStart: true,
+      scrollSpeed: 5,
+      textFontSize: 18.0,
+    );
+  }
+
+  Future<void> _restorePersistedFontSize() async {
+    try {
+      final saved = await ref
+          .read(appSettingsRepositoryProvider)
+          .getDouble(defaultFontSizeSettingKey);
+      if (saved != null && saved >= 8.0 && ref.mounted) {
+        state = state.copyWith(textFontSize: saved);
+      }
+    } catch (_) {
+      // Keep default font size if settings are unavailable.
+    }
+  }
+
+  Future<void> _persistFontSize(double fontSize) async {
+    try {
+      await ref
+          .read(appSettingsRepositoryProvider)
+          .setDouble(defaultFontSizeSettingKey, fontSize);
+    } catch (_) {
+      // Ignore persistence errors during live performance.
+    }
+  }
 
   void increaseTextFontSize() {
-    state = state.copyWith(textFontSize: state.textFontSize + 1.0);
+    final next = state.textFontSize + 1.0;
+    state = state.copyWith(textFontSize: next);
+    _persistFontSize(next);
   }
 
   void decreaseTextFontSize() {
     if (state.textFontSize > 8.0) {
-      state = state.copyWith(textFontSize: state.textFontSize - 1.0);
+      final next = state.textFontSize - 1.0;
+      state = state.copyWith(textFontSize: next);
+      _persistFontSize(next);
     }
   }
 

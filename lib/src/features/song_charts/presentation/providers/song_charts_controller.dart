@@ -1,10 +1,10 @@
+import 'package:bandmole/src/core/providers/app_settings_provider.dart';
 import 'package:bandmole/src/features/song_charts/domain/chord_chart.dart';
 import 'package:bandmole/src/features/song_charts/domain/chord_chart_favorites_repository.dart';
 import 'package:bandmole/src/features/song_charts/domain/chord_chart_search_service.dart';
 import 'package:bandmole/src/features/song_charts/domain/chord_instrument.dart';
 import 'package:bandmole/src/features/song_charts/presentation/providers/chord_chart_favorites_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 enum SongChartsError { loadFavoritesFailed, saveFavoriteFailed }
 
@@ -135,12 +135,12 @@ class SongChartsController extends Notifier<SongChartsState> {
     var targetInstrument = state.instrument;
     var leftHanded = state.leftHanded;
     try {
-      final prefs = await SharedPreferences.getInstance();
-      final savedInstrument = prefs.getString(instrumentPrefKey);
+      final settings = ref.read(appSettingsRepositoryProvider);
+      final savedInstrument = await settings.getString(instrumentPrefKey);
       if (savedInstrument != null) {
         targetInstrument = ChordInstrument.fromId(savedInstrument);
       }
-      leftHanded = prefs.getBool(leftHandedPrefKey) ?? false;
+      leftHanded = (await settings.getBool(leftHandedPrefKey)) ?? false;
     } catch (_) {
       // Keep defaults if preferences are unavailable
     }
@@ -195,8 +195,9 @@ class SongChartsController extends Notifier<SongChartsState> {
       clearError: true,
     );
     try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(instrumentPrefKey, instrument.id);
+      await ref
+          .read(appSettingsRepositoryProvider)
+          .setString(instrumentPrefKey, instrument.id);
     } catch (_) {
       // Non-fatal preference persistence error
     }
@@ -206,8 +207,9 @@ class SongChartsController extends Notifier<SongChartsState> {
   Future<void> setLeftHanded(bool leftHanded) async {
     state = state.copyWith(leftHanded: leftHanded);
     try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setBool(leftHandedPrefKey, leftHanded);
+      await ref
+          .read(appSettingsRepositoryProvider)
+          .setBool(leftHandedPrefKey, leftHanded);
     } catch (_) {
       // Non-fatal preference persistence error
     }

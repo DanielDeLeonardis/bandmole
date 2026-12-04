@@ -6,15 +6,15 @@
 
 ## 1. Executive Summary
 
-BandMole is an offline-first Flutter application targeting Windows 10 and Android 10 first, with Linux and Web planned next. The codebase implements Release 1 song-library and lyrics-performance flows, Release 2 gig/set management, Release 3 ChordPro editing on desktop (with Android SAF device write verification remaining open; see [Release 3 Technical Debt](release_3_tech_debt.md)), and Release 4 Song Charts for guitar, bass guitar, and ukulele. Native gig data, global custom ChordPro directives, and favorite chord charts are persisted in SQLite; song assignments use library-root-relative paths.
+BandMole is an offline-first Flutter application targeting Windows 10 and Android 10 first, with Linux and Web planned next. The codebase implements Release 1 song-library and lyrics-performance flows, Release 2 gig/set management, Release 3 ChordPro editing on desktop (with Android SAF device write verification remaining open; see [Release 3 Technical Debt](release_3_tech_debt.md)), Release 4 Song Charts for guitar, bass guitar, and ukulele, and Release 5 MusicBrainz Metadata lookup/review (desktop verified; see [Release 5 Technical Debt](release_5_tech_debt.md)). Native persistence—gigs/sets, global custom ChordPro directives, editor chord palette, favorite chord charts, seeded instrument tunings/starter chords/ignored filename tokens, offline MusicBrainz search & work-credits caches, and `app_settings`—is consolidated in a single SQLite database (`bandmole.db` via `BandMoleDatabase`); song assignments use library-root-relative paths.
 
 The architecture blends Flutter Riverpod state management, Freezed immutable data models, and Flutter widget lifecycle hooks with platform abstractions for file picking, decoding, and writing.
 
 Auto-scroll jump actions are unified into a single `AutoScrollableTextNotifier` flow. Instead of a separate event stream, jump navigation is represented as a one-shot `pendingCommand` on the shared `AutoScrollableText` state.
 
-The codebase is organized in a feature-first structure under `lib/src/` with shared UI helpers in `core/` and feature folders for `chordpro_editor`, `lyrics_scroller`, `preferences`, `song_charts`, `song_groups`, and `song_loader`.
+The codebase is organized in a feature-first structure under `lib/src/` with shared SQLite/settings infrastructure and UI primitives in `core/` (`data/`, `domain/`, `providers/`, `widgets/`) and feature folders for `chordpro_editor`, `lyrics_scroller`, `metadata`, `preferences`, `song_charts`, `song_groups`, and `song_loader`.
 
-Metadata enrichment and Data Import and Export remain planned. The implemented architecture includes a recursively scanned song library (`SongLibraryScanner`), persisted access state, gig/set validation, broken-link handling, performance set mode, the Release 3 ChordPro 6.101 editor/renderer (including instrument-profile conditional directive filtering and integrated chart picker), and the Release 4 Song Charts search/generator/favorites subsystem with a shared `FretboardDiagramPainter`.
+Release 6 (Data Import and Export) remains planned. The implemented architecture includes a recursively scanned song library (`SongLibraryScanner`), persisted access state, gig/set validation, broken-link handling, performance set mode, the Release 3 ChordPro 6.101 editor/renderer (including instrument-profile conditional directive filtering and integrated chart picker), the Release 4 Song Charts search/generator/favorites subsystem with a shared `FretboardDiagramPainter`, and the Release 5 rate-limited/cached MusicBrainz metadata import and mandatory review workflow.
 
 ---
 
@@ -24,34 +24,39 @@ The application is structured into five primary vertical tiers:
 
 ```text
 Presentation Layer
-  - Views: MainView, GigsPanelView, SongView, ChordProEditorView, ChartsPanelView, PreferenceView
+  - Views: MainView, GigsPanelView, SongView, ChordProEditorView, ChartsPanelView, MetadataReviewView, PreferenceView
   - Widgets: AutoScrollableTextWidget, SongTextRenderer, ChordDiagramWidget, FretboardDiagramPainter, ChordProChordPalette, ChordProDirectivePalette, ChordProOutlinePanel, chordpro_editor_dialogs, custom tooltip widgets
   - Reads and writes Riverpod state
 
 Navigation & Routing
   - appRouterProvider (GoRouter)
-  - Nested named routes for main, lyrics, preferences, editor, and charts
-  - Lyrics route guarded by required `Song` payload; editor route guarded by `ChordProEditorRequest`
+  - Nested named routes for main, lyrics, preferences, editor, charts, and metadata
+  - Payload-guarded routes for lyrics (`Song`), editor (`ChordProEditorRequest`), and metadata (`MetadataReviewRequest`)
 
 State Management & Logic
-  - AutoScrollableTextNotifier (Notifier<AutoScrollableText>)
+  - AutoScrollableTextNotifier (Notifier<AutoScrollableText>, persists default font size)
   - SongTransposeNotifier (Notifier<int>)
   - AppThemeNotifier (AsyncNotifier<ThemeData>)
   - SongLoaderController (AsyncNotifier<Song?>)
   - GigsController (gig/set CRUD, selection, and set-mode navigation)
   - SongChartsController (persisted instrument & left-handed mode, unified chord search/filtering, favorite charts, and error state)
+  - MetadataPreferencesController (persisted filename matching, automatic lookup, release selection, no-match behavior, and runtime lookup config)
+  - MetadataReviewController (ChangeNotifier owning lookup/enrichment generation guards, release-preserving updates, selection state, and directive preview)
 
 Services & Infrastructure
-  - PreferenceService (SharedPreferences)
+  - BandMoleDatabase (unified native SQLite `bandmole.db`, schema v2, legacy split-DB migration, seeded lookup tables)
+  - AppSettingsRepository (SqliteAppSettingsRepository / SharedPreferencesAppSettingsRepository with legacy SharedPreferences read-through migration)
+  - PreferenceService (delegates theme storage to AppSettingsRepository)
   - SongRepository + SongFileReader; SongLibraryScanner (IoSongLibraryScanner / UnsupportedSongLibraryScanner) handles recursive library scanning and warnings while MainView coordinates root selection
   - Platform-specific directory access and persisted access capabilities
-  - GigRepository / SqliteGigRepository (native SQLite and legacy JSON migration)
+  - GigRepository / SqliteGigRepository (shared `bandmole.db` and legacy JSON migration)
   - ChordProSongStore / IoChordProSongStore / UnsupportedChordProSongStore (conditional IO/stub providers; atomic desktop writes and Android SAF write channel)
-  - ChordProPreferencesRepository / SqliteChordProPreferencesRepository / SharedPreferencesChordProPreferencesRepository (SQLite global custom directives with legacy SharedPreferences migration, plus hint dismissal)
+  - ChordProPreferencesRepository / SqliteChordProPreferencesRepository / SharedPreferencesChordProPreferencesRepository (SQLite global custom directives & editor chord palette with legacy SharedPreferences migration, plus hint dismissal)
   - ChordChartFavoritesRepository / SqliteChordChartFavoritesRepository / SharedPreferencesChordChartFavoritesRepository (SQLite favorite charts by instrument & chord)
+  - MusicBrainzClient (Retry-After retry, build-derived User-Agent) + RequestRateLimiter + MetadataLookupService + MetadataCacheRepository (SqliteMetadataCacheRepository with LRU/TTL pruning & work-credits cache / SharedPreferences fallback) + SharedPreferencesMetadataPreferencesRepository
 
 Domain Models
-  - Song, SongFile, SongRepository, SongLibrary, SongLibraryScanner, SongLibraryScanResult, SongPathUtils, Gig, SongSet, GigSong, GigRepository, ChordProDocument, ChordProSongStore, ChordProPreferencesRepository, ChordInstrument, ParsedChord, ChordChart, ChordVoicingType, BuiltInChordLibrary, ChordChartGenerator, ChordChartSearchService, ChordChartFavoritesRepository, AutoScrollableText (Freezed), SongFormattingResult, AppTheme
+  - AppSettingsRepository, Song, SongFile, SongRepository, SongLibrary, SongLibraryScanner, SongLibraryScanResult, SongPathUtils, Gig, SongSet, GigSong, GigRepository, ChordProDocument, ChordProSongStore, ChordProPreferencesRepository, ChordInstrument, ParsedChord, ChordChart, ChordVoicingType, BuiltInChordLibrary, ChordChartGenerator, ChordChartSearchService, ChordChartFavoritesRepository, SongMetadata, MetadataPreferences, MetadataQuery, MetadataCandidate, MetadataReleaseOption, FilenameMetadataParser, ChordProMetadataMerger, MetadataLookupService, MetadataCacheRepository, MetadataRemoteSource, AutoScrollableText (Freezed), SongFormattingResult, AppTheme
 ```
 
 ---
@@ -61,10 +66,11 @@ Domain Models
 ### 3.1 Presentation Layer (`lib/src/features/.../presentation/`)
 
 - **`MainView` (`lib/src/features/song_loader/presentation/views/main_view.dart`)**
-  - The main screen hosts the Songs library, embedded song display, Gigs panel, Charts panel (`ChartsPanelView`), and navigation action to preferences.
+  - The main screen hosts the Songs library, embedded song display, Gigs panel, Charts panel (`ChartsPanelView`), metadata import launch (`main_open_metadata`), and navigation action to preferences.
+  - Persists root directory, selected song, and expanded folders via `appSettingsRepositoryProvider`.
   - Dispatches song loading to `SongLoaderController`, while `SongLoaderEffectsListener` handles success/error outcomes via a lifecycle-safe listener.
   - Uses responsive panel tabs on narrow screens and a side-by-side library on wide screens. When a gig song opens in set mode, it blocks library and tab input until **Close set** is selected.
-  - Uses the centralized router for standalone lyrics, editor, charts, and preferences routes; the performance song display and Charts tab are embedded in `MainView`.
+  - Uses the centralized router for standalone lyrics, editor, charts, metadata, and preferences routes; the performance song display and Charts tab are embedded in `MainView`.
   - Resets transpose state before opening non-ChordPro songs so the lyrics view starts at concert pitch for plain text files.
 
 - **`GigsPanelView` (`lib/src/features/song_groups/presentation/views/gigs_panel_view.dart`)**
@@ -73,8 +79,8 @@ Domain Models
 
 - **`ChordProEditorView` (`lib/src/features/chordpro_editor/presentation/views/chordpro_editor_view.dart`)**
   - Coordinates raw ChordPro editing, instrument-aware/left-handed live `SongTextRenderer` preview, and modular child widgets: `ChordProChordPalette`, `ChordProDirectivePalette` (`chordpro_palettes.dart`), `ChordProOutlinePanel` (`chordpro_outline_panel.dart`), and editor dialogs (`chordpro_editor_dialogs.dart`).
-  - Integrates a **Chord charts** toolbar button (`editor_open_charts`) that opens `ChartsPanelView` in picker mode to insert a `{define: ...}` directive directly into the active ChordPro document.
-  - Consumes `ChordProSongStore` and `ChordProPreferencesRepository` via Riverpod providers (`chordpro_song_store_provider*.dart`, `chordpro_preferences_provider*.dart`) without importing `dart:io` or `SharedPreferences` directly.
+  - Integrates a **Chord charts** toolbar button (`editor_open_charts`) that opens `ChartsPanelView` in picker mode to insert a `{define: ...}` directive directly into the active ChordPro document, plus an **Import metadata** button (`editor_open_metadata`) opening `/metadata`.
+  - Consumes `ChordProSongStore` and `ChordProPreferencesRepository` (persisting both global custom directives and the custom chord palette in SQLite) via Riverpod providers (`chordpro_song_store_provider*.dart`, `chordpro_preferences_provider*.dart`) without importing `dart:io` or `SharedPreferences` directly.
   - `ChordProDocument` preserves comments, unknown directives, whitespace, and line endings, and performs conservative, explicit conversion from plain-text sheets (`convertDetailed`, reporting ambiguous lines and keeping plain-text source read-only until conversion is triggered). `ChordProSongStore` writes a separate `.chopro` file while leaving the source intact, with an explicit overwrite confirmation dialog when the destination already exists.
   - Supports keyboard shortcuts (`Ctrl+S`, `Esc`), keyboard-accessible section reordering, and a dirty-editor guard (Save, Discard, or Cancel restoring focus). When returning to `MainView` after a save, `MainView._openEditor` refreshes the song library and re-validates gigs so newly created `.chopro` files clear matching broken links immediately. Android SAF write behavior still requires device-level verification.
 
@@ -94,8 +100,12 @@ Domain Models
   - Disables the scroll speed controls when the rendered lyrics fit within the viewport, and recalculates that enabled state when the window is resized.
 
 - **`PreferenceView` (`lib/src/features/preferences/presentation/views/preferences_view.dart`)**
-  - Displays a `ListView` of selectable color theme cards.
-  - Dispatches theme selection changes directly to `appThemeProvider.notifier.setAppTheme()`.
+  - Displays localized selectable color theme cards (`Green Light`, `Green Dark`, `Blue Light`, `Blue Dark`, dispatched to `appThemeProvider.notifier.setAppTheme()`) and the **Metadata Lookup (MusicBrainz)** settings section (filename matching, automatic lookup, multiple-release selection mode, no-match behavior, and clearing the offline metadata cache).
+
+- **`MetadataReviewView` (`lib/src/features/metadata/presentation/views/metadata_review_view.dart`)**
+  - Reachable via the guarded `/metadata` route from both `ChordProEditorView` and `MainView` (`MetadataReviewRequest` → `MetadataReviewOutcome`).
+  - Delegates lookup, credit enrichment, release-switch updates (preserving manual edits on unrelated fields), stale-response guards, and directive previews to `MetadataReviewController`.
+  - Pre-fills queries via `FilenameMetadataParser` (using DB-seeded `filename_ignored_tokens`), presents MusicBrainz attribution and release options, defaults to filling missing fields only, requires explicit opt-in to overwrite existing directives, supports manual editing and repeated composer/lyricist input, displays an inline **ChordPro directives to write** preview card, pins Cancel/Apply in `Scaffold.bottomNavigationBar`, and adapts between wide split-pane and narrow tabbed layouts.
 
 - **`AutoScrollableTextWidget` (`lib/src/features/lyrics_scroller/presentation/widgets/auto_scrollable_text_widget.dart`)**
   - Core scroll rendering engine extending `ConsumerStatefulWidget` with `TickerProviderStateMixin`.
@@ -153,12 +163,21 @@ State management uses Riverpod:
    - Manages gig/set CRUD, normalized uniqueness validation, broken-link load validation (`GigLoadValidator`), and performance set-mode navigation across sets.
 
 6. **`SongChartsController` (`song_charts_controller.dart`)**
-   - Manages the active `ChordInstrument`, persisted **Left-handed** diagram preference, chord search query, aspect filter (All / Diagrams / Voicings / Fingerings), LRU-backed `ChordChartSearchService` results, SQLite-persisted favorites (via `chordChartFavoritesRepositoryProvider`), and typed `SongChartsError` banners.
+   - Manages the active `ChordInstrument`, persisted **Left-handed** diagram preference (via `appSettingsRepositoryProvider`), chord search query, aspect filter (All / Diagrams / Voicings / Fingerings), LRU-backed `ChordChartSearchService` results, SQLite-persisted favorites (via `chordChartFavoritesRepositoryProvider`), and typed `SongChartsError` banners.
+
+7. **`MetadataPreferencesController` (`metadata_preferences_provider.dart`)**
+   - Manages persisted MusicBrainz lookup preferences (`enableFilenameMatching`, `enableAutomaticLookup`, `releaseSelectionMode`, `noMatchBehavior`, plus runtime `cacheTtlDays`, `confidentScoreThreshold`, `searchResultLimit`, `rateLimitMs` floored at `>= 1000 ms`, and `baseUrl`).
+
+8. **`MetadataReviewController` (`metadata_review_controller.dart`)**
+   - `ChangeNotifier` coordinating filename query seeding (using DB-backed `filename_ignored_tokens`), MusicBrainz search and credit enrichment with monotonic generation guards against stale async responses, release-switch updates that preserve manual edits on unrelated fields, fill-missing-first defaults, explicit overwrite toggles, and live ChordPro directive previews.
 
 ---
 
-### 3.3 Data & Infrastructure Services (`lib/src/features/.../data/`)
+### 3.3 Data & Infrastructure Services (`lib/src/core/data/` & `lib/src/features/.../data/`)
 
+- **`bandmole_database.dart` & `sqlite_app_settings_repository.dart` (`lib/src/core/data/`)**
+  - `BandMoleDatabase` manages the unified native SQLite database (`bandmole.db`, schema v2) behind `bandMoleDatabaseProvider`, performing one-time automatic migration from legacy split feature databases (`bandmole_editor.db`, `bandmole_charts.db`, `bandmole_metadata_cache.db`) and seeding lookup tables (`editor_chord_palette`, `instrument_tunings`, `starter_chords`, `filename_ignored_tokens`). During `flutter test`, `bandMoleDatabaseProvider` returns `null` so unit/widget tests never touch the developer's AppData database.
+  - `SqliteAppSettingsRepository` implements `AppSettingsRepository` (`app_settings` table with automatic read-through migration from legacy `SharedPreferences`), with `SharedPreferencesAppSettingsRepository` serving non-IO/Web and test environments.
 - **`song_repository_impl.dart`**
   - Implements the repository boundary for file access.
   - Delegates file selection to a `SongFilePicker` and file-byte reading to a `SongFileReader`.
@@ -171,11 +190,10 @@ State management uses Riverpod:
   - Configures the Windows file dialog with a single combined filter for allowed song files (`.cho`, `.crd`, `.chopro`, `.chordpro`, `.pro`, and `.txt`) so the dialog shows matching files without forcing the user to choose a specific type.
 
 - **`preference_service.dart`**
-  - Wraps `SharedPreferences` to load and save `themeData` by enum string representation.
+  - Loads and saves `themeData` by enum string representation via `AppSettingsRepository` (with `SharedPreferences` fallback).
 
 - **`sqlite_gig_repository.dart`**
-  - Persists gigs and sets transactionally in native SQLite through `GigRepository`.
-  - Uses a versioned schema and migrates legacy JSON gig records from `bandmole_gigs_store`.
+  - Persists gigs and sets transactionally in the shared native SQLite database (`bandmole.db`) through `GigRepository`, migrating legacy JSON gig records from `bandmole_gigs_store`.
 
 - **`io_chordpro_song_store.dart` / `unsupported_chordpro_song_store.dart`**
   - Implements the pure-Dart `ChordProSongStore` contract behind conditional IO/stub providers (`chordpro_song_store_provider*.dart`).
@@ -183,17 +201,25 @@ State management uses Riverpod:
 
 - **`sqlite_chordpro_preferences_repository.dart`**
   - Implements `ChordProPreferencesRepository` behind conditional IO/stub providers (`chordpro_preferences_provider*.dart`).
-  - Persists global custom directives in a native SQLite `custom_directives` table with one-time migration from legacy `SharedPreferences` (`chordpro_custom_directives`), tracks dismissed hint state, and provides `SharedPreferencesChordProPreferencesRepository` as a non-IO fallback.
+  - Persists global custom directives (`custom_directives`) and custom editor chords (`editor_chord_palette`) in `bandmole.db` with one-time migration from legacy `SharedPreferences` (`chordpro_custom_directives`), stores hint dismissal via `AppSettingsRepository`, and provides `SharedPreferencesChordProPreferencesRepository` as a non-IO fallback.
 
 - **`sqlite_chord_chart_favorites_repository.dart`**
   - Implements `ChordChartFavoritesRepository` behind conditional IO/stub providers (`chord_chart_favorites_provider*.dart`).
-  - Persists favorite chord charts keyed by instrument and canonical chord name in native SQLite (`chord_chart_favorites.db`), with `SharedPreferencesChordChartFavoritesRepository` as a non-IO fallback.
+  - Persists favorite chord charts keyed by instrument and canonical chord name in `bandmole.db` (`favorite_chord_charts`), with `SharedPreferencesChordChartFavoritesRepository` as a non-IO fallback.
+
+- **`musicbrainz_client.dart`, `rate_limiter.dart`, `sqlite_metadata_cache_repository.dart`, `shared_preferences_metadata_preferences_repository.dart`**
+  - `MusicBrainzClient` queries MusicBrainz WS/2 recordings and linked work relations via `package:http` through `RequestRateLimiter` (serialized FIFO queue with `>= 1000 ms` minimum spacing, default `1100 ms`), attaches a build-derived `User-Agent`, and performs a bounded single retry honoring `Retry-After` (`1–5 s`) on HTTP `503`/`429`.
+  - `SqliteMetadataCacheRepository` stores search results (`metadata_lookup_cache`, bounded LRU `maxEntries = 250` with `pruneExpired()`) and independent recording credits (`metadata_work_credits_cache`) in `bandmole.db`, with `SharedPreferencesMetadataCacheRepository` as a non-IO fallback.
+  - `SharedPreferencesMetadataPreferencesRepository` persists `MetadataPreferences` through `AppSettingsRepository` (`app_settings` on native, `SharedPreferences` on non-IO).
 
 Jump navigation is carried by the shared notifier state rather than a separate `StreamController`.
 
 ---
 
-### 3.4 Domain Models (`lib/src/features/.../domain/`)
+### 3.4 Domain Models (`lib/src/core/domain/` & `lib/src/features/.../domain/`)
+
+- **`AppSettingsRepository` (`lib/src/core/domain/app_settings_repository.dart`)**
+  - Pure-Dart key-value contract decoupling feature controllers and views from direct `SharedPreferences` or SQLite dependencies.
 
 - **`Song` (`song.dart`)**
   - Represents a loaded song file.
@@ -216,8 +242,11 @@ Jump navigation is carried by the shared notifier state rather than a separate `
 - **`ChordInstrument`, `ParsedChord`, `ChordChart`, `BuiltInChordLibrary`, `ChordChartGenerator`, `ChordChartSearchService`, `ChordChartFavoritesRepository` (`lib/src/features/song_charts/domain/`)**
   - Pure-Dart chord parser (sharps, flats, slash chords, alterations, extensions), curated built-in library for guitar/bass/ukulele, dynamic per-window fretboard generator (with bass inversion fallback, re-entrant ukulele slash bass, upper-finger barres, and multi-factor ranking), bounded LRU search service, and favorites repository contract.
 
+- **`SongMetadata`, `MetadataPreferences`, `MetadataQuery`, `MetadataCandidate`, `MetadataReleaseOption`, `FilenameMetadataParser`, `ChordProMetadataMerger`, `MetadataLookupService`, `MetadataCacheRepository`, `MetadataRemoteSource` (`lib/src/features/metadata/domain/`)**
+  - Pure-Dart metadata models for all 7 Release 5 fields, configurable preferences, filename heuristic parsing with injectable ignored tokens, safe ChordPro extraction/merge/preview (preserving UTF-8 BOM, comments, unknown directives, line endings, `{meta: key: value}`, and repeated `{composer}`/`{lyricist}` directives), and offline-first cache-backed lookup orchestration.
+
 - **`AutoScrollableText` (`auto_scrollable_text.dart`)**
-  - An immutable Freezed value object representing reading and scrolling state.
+  - An immutable Freezed value object representing reading and scrolling state (with `AutoScrollableTextNotifier` persisting the user's preferred default font size).
   - Includes `pendingCommand` so jump navigation can be expressed as part of the same state object that stores scrolling flags and user preferences.
 
 - **`SongFormattingResult` / `SongSection` / `SongLine` (`song_formatting.dart`)**
@@ -299,5 +328,5 @@ Jump navigation is carried by the shared notifier state rather than a separate `
 ## 6. Architectural Notes
 
 1. `SongLoaderEffectsListener` owns the snackbar and navigation side effects for the song-loading flow, keeping the page layout focused on composition.
-2. The router uses a grouped route tree with payload guards on `lyrics` (`Song`) and `editor` (`ChordProEditorRequest`), which keeps route ownership clear without adding unnecessary shells or authorization layers.
+2. The router uses a grouped route tree with payload guards on `lyrics` (`Song`), `editor` (`ChordProEditorRequest`), and `metadata` (`MetadataReviewRequest`), which keeps route ownership clear without adding unnecessary shells or authorization layers.
 3. On Windows desktop (`!kIsWeb && defaultTargetPlatform == TargetPlatform.windows`), `lib/src/app.dart` temporarily wraps `MaterialApp.router` in `ExcludeSemantics` to mitigate upstream Flutter `accessibility_bridge.cc` `ui::AXTree` errors while screen-reader support remains a later-phase goal (tracked in `R3-TD-06` in [release_3_tech_debt.md](release_3_tech_debt.md)).

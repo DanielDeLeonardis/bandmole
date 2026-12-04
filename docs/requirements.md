@@ -4,7 +4,7 @@
 
 BandMole is an offline-first song management and performance app for solo musicians and bands, with the primary focus on an individual musician. Core features must remain available when network access is not available. Network-enabled features should degrade gracefully to offline-only behavior.
 
-> Current implementation status: Releases 1, 2, and 4 are implemented for the song library, lyric playback, gig/set workflows, and Song Charts (guitar, bass guitar, ukulele); Release 3 (ChordPro Editor) is implemented on desktop with Android SAF device write verification remaining open. Releases 5–6 describe planned product work. See [Release 2 Technical Debt](release_2_tech_debt.md), [Release 3 Technical Debt](release_3_tech_debt.md), and [Release 4 Technical Debt](release_4_tech_debt.md) for cross-cutting verification limits.
+> Current implementation status: Releases 1, 2, 4, and 5 are implemented for the song library, lyric playback, gig/set workflows, Song Charts (guitar, bass guitar, ukulele), and MusicBrainz Metadata lookup/review; Release 3 (ChordPro Editor) is implemented on desktop with Android SAF device write verification remaining open. Release 6 describes planned product work. See [Release 2 Technical Debt](release_2_tech_debt.md), [Release 3 Technical Debt](release_3_tech_debt.md), [Release 4 Technical Debt](release_4_tech_debt.md), and [Release 5 Technical Debt](release_5_tech_debt.md) for cross-cutting verification limits.
 
 ## Release Plan
 
@@ -222,6 +222,8 @@ Failure cases and edge cases:
 - Searching only diagrams, only voicings, or only fingerings is supported as part of the same unified search.
 
 ## Release 5: Metadata
+
+Status: implemented with rate-limited MusicBrainz recording/work lookup (`Retry-After` single retry), unified SQLite offline caching (with LRU/TTL pruning and work-credits cache), filename and manual search, configurable lookup preferences in `PreferenceView`, mandatory review (`MetadataReviewView` / `MetadataReviewController` via `/metadata` with inline directive preview), fill-missing-first defaults with explicit overwrite opt-in, manual editing on no-match, repeated `{composer}`/`{lyricist}` directive write-back (with UTF-8 BOM and `{meta: key: value}` support), and MusicBrainz attribution. See [Release 5 Technical Debt](release_5_tech_debt.md).
 
 ### Goal
 
