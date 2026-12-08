@@ -4,6 +4,7 @@ import 'package:bandmole/src/core/providers/app_settings_provider.dart';
 import 'package:bandmole/src/features/chordpro_editor/domain/chordpro_document.dart';
 import 'package:bandmole/src/features/chordpro_editor/presentation/providers/chordpro_song_store_provider.dart';
 import 'package:bandmole/src/features/chordpro_editor/presentation/views/chordpro_editor_view.dart';
+import 'package:bandmole/src/features/data_transfer/presentation/providers/data_transfer_providers.dart';
 import 'package:bandmole/src/features/lyrics_scroller/presentation/providers/auto_scrollable_text_provider.dart';
 
 import 'package:bandmole/src/features/lyrics_scroller/presentation/views/song_view.dart';
@@ -675,8 +676,37 @@ class _MainViewState extends ConsumerState<MainView>
     return const ChartsPanelView();
   }
 
+  Future<void> _refreshAfterDataImport() async {
+    await _refreshSongs();
+    if (!mounted) return;
+    final root = _rootDir;
+    await ref
+        .read(gigsControllerProvider.notifier)
+        .loadGigs(
+          rootDirectory: root,
+          availableRelativePaths: root == null
+              ? null
+              : _songs.map(_relativeSongPath).toSet(),
+        );
+    if (!mounted) return;
+    final currentPath = _selectedSongPath;
+    if (currentPath != null) {
+      final matching = _songs
+          .where((song) => song.path == currentPath)
+          .firstOrNull;
+      if (matching != null) {
+        ref.read(songLoaderControllerProvider.notifier).pickAndLoadSong(matching);
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    ref.listen<int>(dataTransferImportRevisionProvider, (previous, next) {
+      if (previous != null && next != previous) {
+        _refreshAfterDataImport();
+      }
+    });
     final l10n = _l10n;
     final setModeActive = ref.watch(gigsControllerProvider).isSetOpen;
     final songTree = _buildSongTree();

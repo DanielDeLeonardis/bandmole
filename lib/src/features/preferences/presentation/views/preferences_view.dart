@@ -1,12 +1,16 @@
 import 'package:bandmole/l10n/app_localizations_fallback.dart';
 import 'package:bandmole/l10n/generated/app_localizations.dart';
+import 'package:bandmole/src/features/data_transfer/presentation/views/data_transfer_view.dart';
 import 'package:bandmole/src/features/metadata/domain/metadata_preferences.dart';
 import 'package:bandmole/src/features/metadata/presentation/providers/metadata_cache_provider.dart';
 import 'package:bandmole/src/features/metadata/presentation/providers/metadata_preferences_provider.dart';
 import 'package:bandmole/src/features/preferences/domain/app_themes.dart';
 import 'package:bandmole/src/features/preferences/presentation/providers/app_themes_provider.dart';
+import 'package:bandmole/src/navigation/app_routes.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 class PreferenceView extends ConsumerWidget {
   const PreferenceView({super.key});
@@ -35,9 +39,17 @@ class PreferenceView extends ConsumerWidget {
     );
     final theme = Theme.of(context);
 
-    return Scaffold(
-      appBar: AppBar(title: Text(l10n.preferences)),
-      body: ListView(
+    return CallbackShortcuts(
+      bindings: <ShortcutActivator, VoidCallback>{
+        const SingleActivator(LogicalKeyboardKey.escape): () {
+          Navigator.of(context).maybePop();
+        },
+      },
+      child: Focus(
+        autofocus: true,
+        child: Scaffold(
+          appBar: AppBar(title: Text(l10n.preferences)),
+          body: ListView(
         padding: const EdgeInsets.all(12),
         children: [
           Text(
@@ -151,7 +163,36 @@ class PreferenceView extends ConsumerWidget {
               label: Text(l10n.metadataPrefsClearCache),
             ),
           ),
+          const Divider(height: 32),
+          Text(
+            l10n.dataTransferPrefsHeading,
+            style: theme.textTheme.titleMedium,
+          ),
+          const SizedBox(height: 8),
+          Card(
+            child: ListTile(
+              key: const ValueKey<String>('pref_open_data_transfer'),
+              leading: const Icon(Icons.import_export),
+              title: Text(l10n.dataTransferOpenButton),
+              subtitle: Text(l10n.dataTransferOpenSubtitle),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () {
+                final router = GoRouter.maybeOf(context);
+                if (router != null) {
+                  context.pushNamed(AppRoutes.dataTransfer);
+                } else {
+                  Navigator.of(context).push<void>(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const DataTransferView(),
+                    ),
+                  );
+                }
+              },
+            ),
+          ),
         ],
+      ),
+        ),
       ),
     );
   }

@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:bandmole/main.dart';
 import 'package:bandmole/src/features/chordpro_editor/data/sqlite_chordpro_preferences_repository.dart';
 import 'package:bandmole/src/features/chordpro_editor/presentation/providers/chordpro_preferences_provider.dart';
+import 'package:bandmole/src/features/data_transfer/presentation/providers/data_transfer_providers.dart';
 import 'package:bandmole/src/features/lyrics_scroller/presentation/views/song_view.dart';
 import 'package:bandmole/src/features/lyrics_scroller/presentation/widgets/auto_scrollable_text_widget.dart';
 import 'package:bandmole/src/features/preferences/presentation/views/preferences_view.dart';
@@ -945,6 +946,75 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(ChartsPanelView), findsOneWidget);
   });
+
+  testWidgets(
+    'MainView refreshes songs, gigs, broken links, and active song when dataTransferImportRevisionProvider bumps',
+    (WidgetTester tester) async {
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.binding.setSurfaceSize(const Size(1200, 800));
+
+      final library = await _createSongLibrary(tester, {
+        'active.chopro': '{title: Active}\nOriginal lyrics',
+      });
+      addTearDown(() => tester.runAsync(() => library.delete(recursive: true)));
+
+      final gigRepo = _MemoryGigRepository([
+        Gig(
+          id: 'gig-refresh',
+          title: 'Import Gig',
+          sets: const [
+            SongSet(
+              id: 'set-refresh',
+              title: 'Set 1',
+              songs: [
+                GigSong(
+                  id: 'gs-1',
+                  relativePath: 'imported.chopro',
+                  isBroken: true,
+                ),
+              ],
+            ),
+          ],
+        ),
+      ]);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            gigRepositoryProvider.overrideWithValue(gigRepo),
+            songRepositoryProvider.overrideWithValue(_SyncDiskSongRepository()),
+          ],
+          child: const MaterialApp(home: MainView()),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Open active.chopro so _selectedSongPath is set.
+      await tester.tap(find.text('active.chopro'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Original lyrics'), findsOneWidget);
+
+      // Simulate Release 6 import writing a new song + overwriting active.chopro.
+      await tester.runAsync(() async {
+        File('${library.path}${Platform.pathSeparator}imported.chopro')
+            .writeAsStringSync('{title: Imported}\nBrand new song');
+        File('${library.path}${Platform.pathSeparator}active.chopro')
+            .writeAsStringSync('{title: Active}\nUpdated from backup');
+      });
+
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(MainView)),
+        listen: false,
+      );
+      container.read(dataTransferImportRevisionProvider.notifier).bump();
+      await tester.pumpAndSettle();
+
+      expect(find.text('imported.chopro'), findsOneWidget);
+      expect(find.textContaining('Updated from backup'), findsOneWidget);
+      final refreshedGig = container.read(gigsControllerProvider).gigs.single;
+      expect(refreshedGig.sets.single.songs.single.isBroken, isFalse);
+    },
+  );
 }
 
 class _SyncDiskSongRepository implements SongRepository {

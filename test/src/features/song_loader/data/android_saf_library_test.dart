@@ -60,6 +60,7 @@ void main() {
         'relativePath': 'song.chopro',
         'text': '[C]Hello',
         'overwrite': true,
+        'createSubfolders': false,
       });
       return 'content://library/document/saved';
     });
@@ -81,6 +82,18 @@ void main() {
         text: '[C]Hello',
       ),
       throwsA(isA<StateError>()),
+    );
+
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      expect(call.method, 'deleteDocument');
+      expect(call.arguments, {'uri': 'content://library/document/one'});
+      return true;
+    });
+    expect(
+      await const AndroidSafLibrary().deleteDocument(
+        'content://library/document/one',
+      ),
+      isTrue,
     );
   });
 }

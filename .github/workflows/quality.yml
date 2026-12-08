@@ -16,6 +16,22 @@ jobs:
           cache: true
       - run: flutter pub get
       - run: dart analyze
-      - run: flutter test
       - run: flutter test --coverage --branch-coverage
       - run: dart run tool/check_coverage.dart
+
+  windows-integration:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.47.1
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter test integration_test/release_1_workflow_test.dart -d windows
+      - run: flutter test integration_test/release_2_workflow_test.dart -d windows
+      - run: flutter test integration_test/release_3_workflow_test.dart -d windows
+      - run: flutter test integration_test/release_4_workflow_test.dart -d windows
+      - run: flutter test integration_test/release_5_workflow_test.dart -d windows
+      - run: flutter test integration_test/release_6_workflow_test.dart -d windows

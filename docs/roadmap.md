@@ -4,7 +4,7 @@
 
 This roadmap turns the full requirements into a release sequence that is easier to scan at a glance. It keeps the same feature ordering as the requirements document, but trims the detail down to release goals, dependencies, and completion signals.
 
-Each feature area is delivered as a separate release for the first-release platforms. Releases 1, 2, 4, and 5 are implemented, Release 3 (ChordPro Editor) is implemented on desktop with Android SAF device write verification still open, and Release 6 remains planned. Success signals below describe product goals and do not assert that every platform-specific acceptance check has been independently verified.
+Each feature area is delivered as a separate release for the first-release platforms. Releases 1, 2, 4, 5, and 6 are implemented on desktop, and Releases 3 (ChordPro Editor) and 6 (Data Import and Export) have Android SAF device write verification still open. Success signals below describe product goals and do not assert that every platform-specific acceptance check has been independently verified.
 
 ## Release Sequence
 
@@ -94,7 +94,7 @@ Success signal:
 
 ### Release 6: Data Import and Export
 
-Status: planned.
+Status: implemented on desktop with full and granular `.zip` export/import, versioned manifest migration hooks, relative-path containment validation, silent identical-song reuse, interactive conflict resolution (`Overwrite`, `Skip`, `Overwrite All`, `Skip All`, `Cancel`), broken-link warnings, and atomic SQLite + staged file rollback. Android SAF device verification remains open.
 
 Goal:
 - Provide full and granular export/import of library data, songs, and preferences packaged in ZIP archives, with conflict warnings and skip/overwrite options.
