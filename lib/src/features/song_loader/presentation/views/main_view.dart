@@ -9,10 +9,12 @@ import 'package:bandmole/src/features/lyrics_scroller/presentation/providers/aut
 
 import 'package:bandmole/src/features/lyrics_scroller/presentation/views/song_view.dart';
 import 'package:bandmole/src/features/metadata/presentation/views/metadata_review_view.dart';
+import 'package:bandmole/src/features/preferences/presentation/providers/app_themes_provider.dart';
 import 'package:bandmole/src/features/song_loader/domain/song.dart';
 import 'package:bandmole/src/features/song_loader/domain/song_file.dart';
 import 'package:bandmole/src/features/song_loader/domain/song_path_utils.dart';
 import 'package:bandmole/src/features/song_loader/data/android_saf_library.dart';
+import 'package:bandmole/src/features/song_loader/data/song_library_directory_picker.dart';
 import 'package:bandmole/src/features/song_loader/presentation/providers/song_library_scanner_provider.dart';
 import 'package:bandmole/src/features/song_loader/presentation/providers/song_loader_controller.dart';
 import 'package:bandmole/src/features/song_loader/presentation/widgets/song_loader_effects_listener.dart';
@@ -22,7 +24,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:filepicker_windows/filepicker_windows.dart' as windows_picker;
 import 'package:bandmole/l10n/generated/app_localizations.dart';
 import 'package:bandmole/l10n/app_localizations_fallback.dart';
 import 'package:bandmole/src/features/song_charts/presentation/views/charts_panel_view.dart';
@@ -60,6 +61,7 @@ class _MainViewState extends ConsumerState<MainView>
   bool _caseSensitiveSearch = false;
   final Set<String> _expandedFolders = <String>{};
   List<SongFile> _songs = const <SongFile>[];
+  bool _isRootUnavailable = false;
   final AndroidSafLibrary _safLibrary = const AndroidSafLibrary();
 
   AppLocalizations get _l10n =>
@@ -171,7 +173,9 @@ class _MainViewState extends ConsumerState<MainView>
 
   Future<void> _loadPersistedState() async {
     final settings = ref.read(appSettingsRepositoryProvider);
-    final rootDir = await settings.getString(_rootDirPrefsKey);
+    final rawRootDir = await settings.getString(_rootDirPrefsKey);
+    final rootDir =
+        rawRootDir != null && rawRootDir.trim().isNotEmpty ? rawRootDir : null;
     final selectedSongPath = await settings.getString(_selectedSongPrefsKey);
     final expandedFolders =
         await settings.getStringList(_expandedFoldersPrefsKey) ??
@@ -186,6 +190,7 @@ class _MainViewState extends ConsumerState<MainView>
       _selectedSongPath = selectedSongPath;
       _expandedFolders.addAll(expandedFolders);
       _songs = const <SongFile>[];
+      _isRootUnavailable = false;
     });
     await _refreshSongs();
   }
@@ -198,7 +203,10 @@ class _MainViewState extends ConsumerState<MainView>
     try {
       final result = await ref.read(songLibraryScannerProvider).scan(root);
       if (mounted && root == _rootDir) {
-        setState(() => _songs = result.songs);
+        setState(() {
+          _songs = result.songs;
+          _isRootUnavailable = result.rootUnavailable;
+        });
         if (result.warnings.isNotEmpty) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
@@ -209,7 +217,10 @@ class _MainViewState extends ConsumerState<MainView>
       }
     } on PlatformException {
       if (mounted) {
-        setState(() => _songs = const <SongFile>[]);
+        setState(() {
+          _songs = const <SongFile>[];
+          _isRootUnavailable = true;
+        });
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text(_l10n.libraryUnavailable)));
       }
@@ -254,14 +265,28 @@ class _MainViewState extends ConsumerState<MainView>
   }
 
   Future<void> _pickLibraryRoot() async {
-    final path = await (widget.directoryPicker ?? _pickDirectoryDialog)();
+    final String? path;
+    try {
+      path = await (widget.directoryPicker ?? _pickDirectoryDialog)();
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+          ..clearSnackBars()
+          ..showSnackBar(SnackBar(content: Text(_l10n.libraryUnavailable)));
+      }
+      return;
+    }
     if (path == null) {
       return;
     }
 
     await _persistRootDir(path);
+    if (!mounted) {
+      return;
+    }
     setState(() {
       _rootDir = path;
+      _isRootUnavailable = false;
     });
     await _refreshSongs();
   }
@@ -269,10 +294,11 @@ class _MainViewState extends ConsumerState<MainView>
   Future<String?> _pickDirectoryDialog() async {
     final l10n = _l10n;
     if (Platform.isWindows) {
-      final picker = windows_picker.DirectoryPicker()
-        ..title = l10n.selectSongLibraryFolder
-        ..initialDirectory = _rootDir ?? Directory.current.path;
-      return picker.getDirectory()?.path;
+      return SongLibraryDirectoryPickerHelper.pickWindowsDirectory(
+        title: l10n.selectSongLibraryFolder,
+        initialDirectory: _rootDir,
+        fallbackDirectory: Directory.current.path,
+      );
     }
 
     if (Platform.isAndroid) {
@@ -281,7 +307,9 @@ class _MainViewState extends ConsumerState<MainView>
 
     return FilePicker.getDirectoryPath(
       dialogTitle: l10n.selectSongLibraryFolder,
-      initialDirectory: _rootDir,
+      initialDirectory: SongLibraryDirectoryPickerHelper.resolveInitialDirectory(
+        _rootDir,
+      ),
     );
   }
 
@@ -502,15 +530,25 @@ class _MainViewState extends ConsumerState<MainView>
     final selectedGig = gigsState.selectedGig;
     final setModeActive = gigsState.isSetOpen;
 
+    final colorScheme = Theme.of(context).colorScheme;
     final tile = ListTile(
       key: ValueKey<String>('song:${file.path}'),
       contentPadding: const EdgeInsetsDirectional.only(start: 24, end: 8),
       enabled: !setModeActive,
-      tileColor: isSelected
-          ? Theme.of(context).colorScheme.primaryContainer
-          : null,
-      leading: Icon(file.isChordPro ? Icons.music_note : Icons.text_snippet),
-      title: Text(relativePath.split('/').last),
+      tileColor: isSelected ? colorScheme.secondaryContainer : null,
+      leading: Icon(
+        file.isChordPro ? Icons.music_note : Icons.text_snippet_outlined,
+        color: isSelected ? colorScheme.onSecondaryContainer : null,
+      ),
+      title: Text(
+        relativePath.split('/').last,
+        style: isSelected
+            ? TextStyle(
+                fontWeight: FontWeight.w600,
+                color: colorScheme.onSecondaryContainer,
+              )
+            : null,
+      ),
       trailing: selectedGig != null && !setModeActive
           ? IconButton(
               key: ValueKey<String>('add_song_btn_${file.path}'),
@@ -568,47 +606,55 @@ class _MainViewState extends ConsumerState<MainView>
 
   Widget _buildSearchField() {
     final l10n = _l10n;
+    final caseButtonIcon = const Text(
+      'aA',
+      style: TextStyle(fontWeight: FontWeight.w600),
+    );
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 0, 8, 8),
+      padding: const EdgeInsets.fromLTRB(12, 4, 8, 8),
       child: Row(
         children: [
           Expanded(
             child: SizedBox(
-              height: 48,
+              height: 44,
               child: TextField(
                 controller: _searchController,
                 onChanged: (query) => setState(() => _searchQuery = query),
                 decoration: InputDecoration(
                   hintText: l10n.searchSongsAndFolders,
-                  prefixIcon: const Icon(Icons.search),
+                  prefixIcon: const Icon(Icons.search, size: 20),
                   suffixIcon: _searchQuery.isEmpty
                       ? null
                       : IconButton(
                           tooltip: l10n.clearSearch,
-                          icon: const Icon(Icons.clear),
+                          icon: const Icon(Icons.clear, size: 18),
                           onPressed: () {
                             _searchController.clear();
                             setState(() => _searchQuery = '');
                           },
                         ),
-                  border: const OutlineInputBorder(),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
                   isDense: true,
                 ),
               ),
             ),
           ),
-          IconButton(
-            tooltip: _caseSensitiveSearch
-                ? l10n.caseSensitiveSearchOn
-                : l10n.caseSensitiveSearchOff,
-            isSelected: _caseSensitiveSearch,
-            icon: const Text(
-              'aA',
-              style: TextStyle(fontWeight: FontWeight.w600),
-            ),
-            onPressed: () =>
-                setState(() => _caseSensitiveSearch = !_caseSensitiveSearch),
-          ),
+          const SizedBox(width: 4),
+          _caseSensitiveSearch
+              ? IconButton.filledTonal(
+                  tooltip: l10n.caseSensitiveSearchOn,
+                  isSelected: true,
+                  icon: caseButtonIcon,
+                  onPressed: () => setState(() => _caseSensitiveSearch = false),
+                )
+              : IconButton(
+                  tooltip: l10n.caseSensitiveSearchOff,
+                  isSelected: false,
+                  icon: caseButtonIcon,
+                  onPressed: () => setState(() => _caseSensitiveSearch = true),
+                ),
         ],
       ),
     );
@@ -618,7 +664,30 @@ class _MainViewState extends ConsumerState<MainView>
     final l10n = _l10n;
     final selectedSong = _selectedSong;
     if (selectedSong == null || selectedSong.text == null) {
-      return Center(child: Text(l10n.selectSongToView));
+      final theme = Theme.of(context);
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.library_music_outlined,
+                size: 40,
+                color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                l10n.selectSongToView,
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
     }
 
     final gigsState = ref.watch(gigsControllerProvider);
@@ -700,6 +769,232 @@ class _MainViewState extends ConsumerState<MainView>
     }
   }
 
+  String _displayRootFolderName(String rootDir) {
+    final trimmed = rootDir.replaceAll(RegExp(r'[\\/]+$'), '');
+    if (trimmed.isEmpty) return rootDir;
+    final segments = trimmed.split(RegExp(r'[\\/]'));
+    return segments.last.isNotEmpty ? segments.last : trimmed;
+  }
+
+  PreferredSizeWidget _buildTopToolbar({
+    required BuildContext context,
+    required AppLocalizations l10n,
+    required bool setModeActive,
+    required bool isDarkMode,
+    required bool isCompactToolbar,
+  }) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final canCreateSong = !setModeActive && _rootDir != null;
+    final canEditSong =
+        !setModeActive && _rootDir != null && _selectedSong?.text != null;
+    final canImportMetadata =
+        canEditSong && _selectedSong?.file.isChordPro == true;
+    final editTooltip = _selectedSong?.file.isChordPro == true
+        ? l10n.editorEditSong
+        : l10n.editorConvertSong;
+
+    final closeSetButton = FilledButton.tonalIcon(
+      key: const ValueKey<String>('close_gig_set_button'),
+      style: FilledButton.styleFrom(
+        backgroundColor: colorScheme.errorContainer,
+        foregroundColor: colorScheme.onErrorContainer,
+        visualDensity: VisualDensity.compact,
+      ),
+      onPressed: _closeGigSet,
+      icon: const Icon(Icons.close, size: 18),
+      label: Text(l10n.closeSet),
+    );
+
+    final themeToggleButton = IconButton(
+      key: const ValueKey<String>('toolbar_theme_toggle_button'),
+      tooltip: isDarkMode ? l10n.switchToLightMode : l10n.switchToDarkMode,
+      icon: Icon(
+        isDarkMode ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
+      ),
+      onPressed: () {
+        ref.read(appThemeProvider.notifier).toggleTheme();
+      },
+    );
+
+    return AppBar(
+      key: const ValueKey<String>('main_top_toolbar'),
+      automaticallyImplyLeading: false,
+      toolbarHeight: 54,
+      titleSpacing: 12,
+      title: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            Icons.music_note_rounded,
+            size: 22,
+            color: colorScheme.primary,
+          ),
+          const SizedBox(width: 8),
+          Flexible(
+            child: Text(
+              l10n.appTitle,
+              overflow: TextOverflow.ellipsis,
+              maxLines: 1,
+            ),
+          ),
+        ],
+      ),
+      actions: [
+        if (!isCompactToolbar) ...[
+          IconButton(
+            key: const ValueKey<String>('toolbar_choose_folder_button'),
+            tooltip: l10n.chooseSongLibraryFolder,
+            icon: const Icon(Icons.folder_open_outlined),
+            onPressed: setModeActive ? null : _pickLibraryRoot,
+          ),
+          IconButton(
+            key: const ValueKey<String>('new_chordpro_button'),
+            tooltip: l10n.editorNewSong,
+            icon: const Icon(Icons.note_add_outlined),
+            onPressed: canCreateSong ? () => _openEditor(create: true) : null,
+          ),
+          IconButton(
+            key: const ValueKey<String>('edit_chordpro_button'),
+            tooltip: editTooltip,
+            icon: const Icon(Icons.edit_note),
+            onPressed: canEditSong ? _openEditor : null,
+          ),
+          IconButton(
+            key: const ValueKey<String>('main_open_metadata'),
+            tooltip: l10n.metadataOpenAction,
+            icon: const Icon(Icons.manage_search),
+            onPressed: canImportMetadata ? _openMetadataImport : null,
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 14),
+            child: VerticalDivider(
+              width: 1,
+              color: colorScheme.outlineVariant,
+            ),
+          ),
+          if (setModeActive) ...[
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: closeSetButton,
+            ),
+          ],
+          themeToggleButton,
+          IconButton(
+            key: const ValueKey<String>('toolbar_preferences_button'),
+            tooltip: l10n.preferences,
+            icon: const Icon(Icons.settings_outlined),
+            onPressed: setModeActive
+                ? null
+                : () {
+                    context.pushNamed(AppRoutes.preferences);
+                  },
+          ),
+        ] else ...[
+          if (setModeActive) ...[
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: closeSetButton,
+            ),
+          ],
+          themeToggleButton,
+          PopupMenuButton<String>(
+            key: const ValueKey<String>('main_toolbar_overflow_menu'),
+            tooltip: l10n.moreActions,
+            icon: const Icon(Icons.more_vert),
+            onSelected: (value) {
+              switch (value) {
+                case 'folder':
+                  _pickLibraryRoot();
+                case 'new':
+                  _openEditor(create: true);
+                case 'edit':
+                  _openEditor();
+                case 'metadata':
+                  _openMetadataImport();
+                case 'backup':
+                  context.pushNamed(AppRoutes.dataTransfer);
+                case 'preferences':
+                  context.pushNamed(AppRoutes.preferences);
+              }
+            },
+            itemBuilder: (context) => <PopupMenuEntry<String>>[
+              PopupMenuItem<String>(
+                value: 'folder',
+                enabled: !setModeActive,
+                child: ListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.folder_open_outlined),
+                  title: Text(l10n.chooseSongLibraryFolder),
+                ),
+              ),
+              PopupMenuItem<String>(
+                value: 'new',
+                enabled: canCreateSong,
+                child: ListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.note_add_outlined),
+                  title: Text(l10n.editorNewSong),
+                ),
+              ),
+              PopupMenuItem<String>(
+                value: 'edit',
+                enabled: canEditSong,
+                child: ListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.edit_note),
+                  title: Text(editTooltip),
+                ),
+              ),
+              PopupMenuItem<String>(
+                value: 'metadata',
+                enabled: canImportMetadata,
+                child: ListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.manage_search),
+                  title: Text(l10n.metadataOpenAction),
+                ),
+              ),
+              const PopupMenuDivider(),
+              PopupMenuItem<String>(
+                value: 'backup',
+                enabled: !setModeActive,
+                child: ListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.import_export),
+                  title: Text(l10n.dataTransferTitle),
+                ),
+              ),
+              PopupMenuItem<String>(
+                value: 'preferences',
+                enabled: !setModeActive,
+                child: ListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.settings_outlined),
+                  title: Text(l10n.preferences),
+                ),
+              ),
+            ],
+          ),
+        ],
+        const SizedBox(width: 4),
+      ],
+      bottom: PreferredSize(
+        preferredSize: const Size.fromHeight(1),
+        child: Divider(
+          height: 1,
+          color: colorScheme.outlineVariant.withValues(alpha: 0.6),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     ref.listen<int>(dataTransferImportRevisionProvider, (previous, next) {
@@ -708,6 +1003,11 @@ class _MainViewState extends ConsumerState<MainView>
       }
     });
     final l10n = _l10n;
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final themeState = ref.watch(appThemeProvider);
+    final isDarkMode =
+        (themeState.value?.brightness ?? theme.brightness) == Brightness.dark;
     final setModeActive = ref.watch(gigsControllerProvider).isSetOpen;
     final songTree = _buildSongTree();
     final filteredTree = _filterSongDirectory(songTree, inheritedMatch: false);
@@ -717,111 +1017,164 @@ class _MainViewState extends ConsumerState<MainView>
             ...filteredTree.directories.map(_buildDirectoryTile),
             ...filteredTree.songs.map(_buildSongTile),
           ];
-    final songList = treeEntries.isEmpty
-        ? Center(
-            child: Text(
-              _songs.isNotEmpty && _searchQuery.trim().isNotEmpty
-                  ? l10n.noMatchingSongsOrFolders
-                  : l10n.noSongsFound,
-            ),
-          )
-        : ListView(children: treeEntries);
 
-    final libraryPanel = Card(
-      child: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsetsDirectional.only(start: 16, end: 8),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    _rootDir == null
-                        ? l10n.noLibrarySelected
-                        : l10n.rootLabel(_rootDir!),
-                    overflow: TextOverflow.ellipsis,
-                    maxLines: 1,
+    return LayoutBuilder(
+      builder: (context, outerConstraints) {
+        final isCompactToolbar = outerConstraints.maxWidth < 600;
+        final songList = treeEntries.isEmpty
+            ? Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        _rootDir == null
+                            ? Icons.folder_open_outlined
+                            : _isRootUnavailable
+                            ? Icons.folder_off_outlined
+                            : Icons.search_off_outlined,
+                        size: 36,
+                        color: _isRootUnavailable
+                            ? colorScheme.error
+                            : colorScheme.onSurfaceVariant.withValues(
+                                alpha: 0.65,
+                              ),
+                      ),
+                      const SizedBox(height: 10),
+                      Text(
+                        _rootDir == null
+                            ? l10n.noLibraryEmptyGuidance
+                            : _isRootUnavailable
+                            ? l10n.libraryUnavailable
+                            : _songs.isNotEmpty &&
+                                  _searchQuery.trim().isNotEmpty
+                            ? l10n.noMatchingSongsOrFolders
+                            : l10n.noSongsFound,
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                      if (_rootDir == null || _isRootUnavailable) ...[
+                        const SizedBox(height: 12),
+                        if (isCompactToolbar)
+                          Tooltip(
+                            message: l10n.chooseSongLibraryFolder,
+                            child: FilledButton.tonalIcon(
+                              key: const ValueKey<String>(
+                                'empty_choose_folder_button',
+                              ),
+                              onPressed: setModeActive
+                                  ? null
+                                  : _pickLibraryRoot,
+                              icon: const Icon(Icons.folder_open_outlined),
+                              label: Text(l10n.chooseSongLibraryFolder),
+                            ),
+                          )
+                        else
+                          FilledButton.tonalIcon(
+                            key: const ValueKey<String>(
+                              'empty_choose_folder_button',
+                            ),
+                            onPressed: setModeActive ? null : _pickLibraryRoot,
+                            icon: const Icon(Icons.folder_open_outlined),
+                            label: Text(l10n.chooseSongLibraryFolder),
+                          ),
+                      ],
+                    ],
                   ),
                 ),
-                IconButton(
-                  tooltip: l10n.chooseSongLibraryFolder,
-                  icon: const Icon(Icons.folder_open),
-                  onPressed: _pickLibraryRoot,
+              )
+            : ListView(children: treeEntries);
+
+        final libraryPanel = Card(
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
+                child: Row(
+                  children: [
+                    Icon(
+                      _isRootUnavailable
+                          ? Icons.folder_off_outlined
+                          : Icons.folder_outlined,
+                      size: 18,
+                      color: _isRootUnavailable
+                          ? colorScheme.error
+                          : colorScheme.primary,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Tooltip(
+                        message: _rootDir ?? l10n.noLibrarySelected,
+                        child: Text(
+                          _rootDir == null
+                              ? l10n.noLibrarySelected
+                              : _displayRootFolderName(_rootDir!),
+                          key: const ValueKey<String>('songs_panel_root_label'),
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
+                          overflow: TextOverflow.ellipsis,
+                          maxLines: 1,
+                        ),
+                      ),
+                    ),
+                    if (_rootDir != null) ...[
+                      const SizedBox(width: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: colorScheme.surfaceContainerHighest,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Text(
+                          l10n.songCount(_songs.length),
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
-                IconButton(
-                  key: const ValueKey<String>('new_chordpro_button'),
-                  tooltip: l10n.editorNewSong,
-                  icon: const Icon(Icons.note_add),
-                  onPressed: _rootDir == null
-                      ? null
-                      : () => _openEditor(create: true),
-                ),
-                IconButton(
-                  key: const ValueKey<String>('edit_chordpro_button'),
-                  tooltip: _selectedSong?.file.isChordPro == true
-                      ? l10n.editorEditSong
-                      : l10n.editorConvertSong,
-                  icon: const Icon(Icons.edit_note),
-                  onPressed: _rootDir == null || _selectedSong?.text == null
-                      ? null
-                      : _openEditor,
-                ),
-                IconButton(
-                  key: const ValueKey<String>('main_open_metadata'),
-                  tooltip: l10n.metadataOpenAction,
-                  icon: const Icon(Icons.manage_search),
-                  onPressed:
-                      _rootDir == null ||
-                          _selectedSong?.text == null ||
-                          _selectedSong?.file.isChordPro != true
-                      ? null
-                      : _openMetadataImport,
-                ),
-                IconButton(
-                  tooltip: l10n.preferences,
-                  icon: const Icon(Icons.settings),
-                  onPressed: () {
-                    context.pushNamed(AppRoutes.preferences);
-                  },
-                ),
-              ],
+              ),
+              _buildSearchField(),
+              Expanded(child: songList),
+            ],
+          ),
+        );
+
+        final interactiveLibraryPanel = ExcludeFocus(
+          excluding: setModeActive,
+          child: Opacity(
+            opacity: setModeActive ? 0.55 : 1,
+            child: AbsorbPointer(
+              key: const ValueKey<String>('song_library_guard'),
+              absorbing: setModeActive,
+              child: libraryPanel,
             ),
           ),
-          _buildSearchField(),
-          Expanded(child: songList),
-        ],
-      ),
-    );
+        );
 
-    final interactiveLibraryPanel = ExcludeFocus(
-      excluding: setModeActive,
-      child: Opacity(
-        opacity: setModeActive ? 0.55 : 1,
-        child: AbsorbPointer(
-          key: const ValueKey<String>('song_library_guard'),
-          absorbing: setModeActive,
-          child: libraryPanel,
-        ),
-      ),
-    );
-
-    return Scaffold(
-      body: Padding(
-        padding: const EdgeInsets.all(10.0),
-        child: Column(
-          children: [
-            SongLoaderEffectsListener(onSongLoaded: _onSongLoaded),
-            Align(
-              alignment: AlignmentDirectional.centerEnd,
-              child: TextButton.icon(
-                key: const ValueKey<String>('close_gig_set_button'),
-                onPressed: setModeActive ? _closeGigSet : null,
-                icon: const Icon(Icons.close),
-                label: Text(l10n.closeSet),
-              ),
-            ),
-            const SizedBox(height: 10.0),
-            Expanded(
+        return Scaffold(
+          appBar: _buildTopToolbar(
+            context: context,
+            l10n: l10n,
+            setModeActive: setModeActive,
+            isDarkMode: isDarkMode,
+            isCompactToolbar: isCompactToolbar,
+          ),
+          body: Padding(
+            padding: const EdgeInsets.all(10.0),
+            child: Column(
+              children: [
+                SongLoaderEffectsListener(onSongLoaded: _onSongLoaded),
+                Expanded(
               child: LayoutBuilder(
                 builder: (context, constraints) {
                   if (constraints.maxWidth >= _wideLayoutBreakpoint) {
@@ -927,9 +1280,11 @@ class _MainViewState extends ConsumerState<MainView>
                 },
               ),
             ),
-          ],
-        ),
-      ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 }

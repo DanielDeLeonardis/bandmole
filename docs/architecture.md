@@ -25,7 +25,7 @@ The application is structured into five primary vertical tiers:
 ```text
 Presentation Layer
   - Views: MainView, GigsPanelView, SongView, ChordProEditorView, ChartsPanelView, MetadataReviewView, DataTransferView, PreferenceView
-  - Widgets: AutoScrollableTextWidget, SongTextRenderer, ChordDiagramWidget, FretboardDiagramPainter, ChordProChordPalette, ChordProDirectivePalette, ChordProOutlinePanel, chordpro_editor_dialogs, ConflictResolutionDialog, custom tooltip widgets
+  - Widgets: AutoScrollableTextWidget, SongTextRenderer, ChordDiagramWidget, FretboardDiagramPainter, ChordProChordPalette, ChordProDirectivePalette, ChordProOutlinePanel, chordpro_editor_dialogs, ConflictResolutionDialog
   - Reads and writes Riverpod state
 
 Navigation & Routing
@@ -67,11 +67,12 @@ Domain Models
 ### 3.1 Presentation Layer (`lib/src/features/.../presentation/`)
 
 - **`MainView` (`lib/src/features/song_loader/presentation/views/main_view.dart`)**
-  - The main screen hosts the Songs library, embedded song display, Gigs panel, Charts panel (`ChartsPanelView`), metadata import launch (`main_open_metadata`), and navigation action to preferences.
-  - Persists root directory, selected song, and expanded folders via `appSettingsRepositoryProvider`.
+  - Renders a dedicated top `AppBar` toolbar (`main_top_toolbar`) housing library/song actions (collapsing into a `More actions` overflow menu below `600 px`), a one-tap **Light / Dark mode** toggle (`toolbar_theme_toggle_button`, usable even in set mode), **Preferences**, and a contextual **Close set** button (`close_gig_set_button`) rendered **only** while working on an active gig set.
+  - Hosts the Songs library (showing folder basename with full-path tooltip, song count badge, search + `aA` case-sensitivity toggle, and unavailable-library guidance with an inline folder-recovery action when the remembered root is missing), embedded song display, Gigs panel, and Charts panel (`ChartsPanelView`).
+  - Persists root directory, selected song, and expanded folders via `appSettingsRepositoryProvider`, and opens native folder dialogs through `SongLibraryDirectoryPickerHelper` on Windows (validating `initialDirectory` and retrying safely on Win32 shell errors) and `AndroidSafLibrary` on Android.
   - Dispatches song loading to `SongLoaderController`, while `SongLoaderEffectsListener` handles success/error outcomes via a lifecycle-safe listener.
   - Uses responsive panel tabs on narrow screens and a side-by-side library on wide screens. When a gig song opens in set mode, it blocks library and tab input until **Close set** is selected.
-  - Uses the centralized router for standalone lyrics, editor, charts, metadata, and preferences routes; the performance song display and Charts tab are embedded in `MainView`.
+  - Uses the centralized router for standalone lyrics, editor, charts, metadata, data-transfer, and preferences routes; the performance song display and Charts tab are embedded in `MainView`.
   - Resets transpose state before opening non-ChordPro songs so the lyrics view starts at concert pitch for plain text files.
 
 - **`GigsPanelView` (`lib/src/features/song_groups/presentation/views/gigs_panel_view.dart`)**
@@ -92,7 +93,7 @@ Domain Models
 - **`SongView` (`lib/src/features/lyrics_scroller/presentation/views/song_view.dart`)**
   - The primary performance display.
   - Accepts raw song lyrics text via its constructor.
-  - Wraps `AutoScrollableTextWidget` and provides floating action buttons for font size adjustment, scroll speed, start/stop scrolling, and boundary jumps (`Go to start`, `Go to end`).
+  - Wraps `AutoScrollableTextWidget` and renders cohesive Material 3 `FilledButton` / `FilledButton.tonal` controls for text size (`TEXT`), chord transposition (`KEY`), scroll start/stop & boundary jumps (`SCROLL`), and scroll speed (`SPEED`) inside a labelled side rail on wide viewports (`>= 600 px`) or a compact full-width bottom control bar on narrow viewports (`< 600 px`), paired with a rounded gig-navigation banner when set mode is active.
   - Exposes chord transposition controls only for ChordPro songs and forwards the active semitone offset into the lyric formatter.
   - Interacts with state through a single Riverpod notifier:
     - Reads `autoScrollableTextProvider` for font size, speed, scroll toggle, and boundary flags.
@@ -101,7 +102,7 @@ Domain Models
   - Disables the scroll speed controls when the rendered lyrics fit within the viewport, and recalculates that enabled state when the window is resized.
 
 - **`PreferenceView` (`lib/src/features/preferences/presentation/views/preferences_view.dart`)**
-  - Displays localized selectable color theme cards (`Green Light`, `Green Dark`, `Blue Light`, `Blue Dark`, dispatched to `appThemeProvider.notifier.setAppTheme()`), the **Metadata Lookup (MusicBrainz)** settings section (filename matching, automatic lookup, multiple-release selection mode, no-match behavior, and clearing the offline metadata cache), and the **Backup & Restore (Import / Export)** entry point navigating to `/data-transfer`.
+  - Renders a centered `maxWidth: 720` card layout containing the **Appearance** Dark mode switch (synced with `appThemeProvider` and the top toolbar toggle), the promoted **Backup & Restore (Import / Export)** card navigating to `/data-transfer`, and the grouped **Metadata Lookup (MusicBrainz)** settings card (filename matching, automatic lookup, responsive side-by-side release/no-match dropdowns, and clearing the offline metadata cache). Supports `Esc` dismissal.
 
 - **`DataTransferView` (`lib/src/features/data_transfer/presentation/views/data_transfer_view.dart`)**
   - Reachable via the `/data-transfer` route from `PreferenceView`.
@@ -124,8 +125,6 @@ Domain Models
 
 - **Supporting Widgets (`lib/src/core/widgets/`)**
   - `FretboardDiagramPainter`: Shared fretboard diagram `CustomPainter` (`FretboardDiagramSpec`, `FretboardBarreSpec`) supporting barre capsules, string labels, and horizontal left-handed mirroring, used by both `ChordDiagramWidget` and `SongTextRenderer`.
-  - `ToolTipRaisedButton`: A reusable elevated button wrapped in a `Tooltip`.
-  - `ToolTipRoundedText`: A pill-shaped numeric display for font size and scroll speed.
 
 ---
 
@@ -152,9 +151,9 @@ State management uses Riverpod:
    - Defined via manual `NotifierProvider`.
 
 2. **`AppThemeNotifier` (`app_themes_provider.dart`)**
-  - Manages global theme state as an `AsyncNotifier<ThemeData>`.
-  - Asynchronously loads persisted preferences from disk during `build()` and falls back to `AppTheme.blueDark`.
-  - Persists updates to disk via `preference_service.dart`.
+  - Manages global theme state as an `AsyncNotifier<ThemeData>` for the simplified Material 3 Light/Dark pair (`AppTheme.light`, `AppTheme.dark`).
+  - Asynchronously loads persisted preferences from disk during `build()`, transparently migrating legacy stored values (`blueLight`/`greenLight` → `light`, `blueDark`/`greenDark` → `dark`), and falls back to `AppTheme.dark`.
+  - Exposes `setAppTheme(AppTheme)` and `toggleTheme()` (used by the top toolbar toggle and `PreferenceView`), persisting updates via `preference_service.dart`.
 
 3. **`SongTransposeNotifier` (`song_transpose_provider.dart`)**
    - Manages the semitone offset used to transpose displayed chords.
@@ -190,8 +189,9 @@ State management uses Riverpod:
   - Returns `Song` models that carry a platform-neutral `SongFile` rather than a raw `dart:io File`.
 - **`io_song_library_scanner.dart` / `unsupported_song_library_scanner.dart`**
   - Implements the pure-Dart `SongLibraryScanner` contract behind conditional IO/stub providers (`song_library_scanner_provider*.dart`).
-  - Recursively scans local directories or Android SAF `content://` trees for supported song files, captures unreadable-path `FileSystemException` warnings for display in `MainView`, and retains unavailable roots for later restoration.
-  - Validates gig-song references against the current library (`GigLoadValidator`), offers manual relinking for missing songs, and preserves unresolved references as broken links. Automatic filename-heuristic matching remains planned.
+  - Recursively scans local directories or Android SAF `content://` trees for supported song files, captures unreadable-path `FileSystemException` warnings for display in `MainView`, sets `rootUnavailable: true` when a remembered root does not exist (retaining the path for later restoration while surfacing recovery guidance in `MainView`), and feeds gig load validation (`GigLoadValidator`).
+- **`song_library_directory_picker.dart`**
+  - Provides `SongLibraryDirectoryPickerHelper` to normalize and validate `initialDirectory` (walking up to the nearest existing ancestor, falling back safely, or omitting `initialDirectory`) and wrap Windows `DirectoryPicker` calls with a retry-without-`initialDirectory` guard against Win32 `SHCreateItemFromParsingName` failures (`HRESULT(0x80070002)`).
 - **`windows_song_file_picker.dart`**
   - Configures the Windows file dialog with a single combined filter for allowed song files (`.cho`, `.crd`, `.chopro`, `.chordpro`, `.pro`, and `.txt`) so the dialog shows matching files without forcing the user to choose a specific type.
 
@@ -267,7 +267,7 @@ Jump navigation is carried by the shared notifier state rather than a separate `
   - `SongTextRenderer` localizes app-owned metadata chip labels and default section headings via `AppLocalizations` while leaving song content and user-authored labels untouched.
 
 - **`AppTheme` (`app_themes.dart`)**
-  - An enum (`greenLight`, `greenDark`, `blueLight`, `blueDark`) paired with a global dictionary `appThemeData` mapping to standard Flutter `ThemeData` objects.
+  - An enum (`light`, `dark`, defaulting to `dark`) paired with Material 3 `ColorScheme.fromSeed` themes in `appThemeData` and automatic legacy storage migration (`blueLight`/`greenLight` → `light`, `blueDark`/`greenDark` → `dark`).
 
 ---
 

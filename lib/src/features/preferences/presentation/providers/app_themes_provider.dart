@@ -17,6 +17,14 @@ class AppThemeNotifier extends AsyncNotifier<ThemeData> {
     final settings = ref.read(appSettingsRepositoryProvider);
     await setThemePreference(appTheme, settingsRepository: settings);
   }
+
+  Future<void> toggleTheme() async {
+    final currentBrightness = state.value?.brightness ?? Brightness.dark;
+    final nextTheme = currentBrightness == Brightness.dark
+        ? AppTheme.light
+        : AppTheme.dark;
+    await setAppTheme(nextTheme);
+  }
 }
 
 final appThemeProvider = AsyncNotifierProvider<AppThemeNotifier, ThemeData>(

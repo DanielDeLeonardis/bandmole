@@ -41,14 +41,14 @@ class DataTransferL10n {
     switch (key) {
       case themePreferenceKey:
         switch (rawValue) {
+          case 'light':
           case 'greenLight':
-            return l10n.themeGreenLight;
-          case 'greenDark':
-            return l10n.themeGreenDark;
           case 'blueLight':
-            return l10n.themeBlueLight;
+            return l10n.themeLight;
+          case 'dark':
+          case 'greenDark':
           case 'blueDark':
-            return l10n.themeBlueDark;
+            return l10n.themeDark;
           default:
             for (final theme in AppTheme.values) {
               if (theme.name == rawValue) return rawValue;

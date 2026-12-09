@@ -4,10 +4,12 @@ class SongLibraryScanResult {
   const SongLibraryScanResult({
     required this.songs,
     this.warnings = const <String>[],
+    this.rootUnavailable = false,
   });
 
   final List<SongFile> songs;
   final List<String> warnings;
+  final bool rootUnavailable;
 }
 
 abstract class SongLibraryScanner {

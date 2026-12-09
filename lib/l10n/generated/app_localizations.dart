@@ -1917,6 +1917,84 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The backup archive contains an invalid or unsafe song path.'**
   String get dataTransferErrorUnsafePath;
+
+  /// No description provided for @switchToLightMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch to light mode'**
+  String get switchToLightMode;
+
+  /// No description provided for @switchToDarkMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch to dark mode'**
+  String get switchToDarkMode;
+
+  /// No description provided for @themeLight.
+  ///
+  /// In en, this message translates to:
+  /// **'Light'**
+  String get themeLight;
+
+  /// No description provided for @themeDark.
+  ///
+  /// In en, this message translates to:
+  /// **'Dark'**
+  String get themeDark;
+
+  /// No description provided for @prefDarkModeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Dark mode'**
+  String get prefDarkModeTitle;
+
+  /// No description provided for @prefDarkModeSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Low-glare dark appearance for stage use.'**
+  String get prefDarkModeSubtitle;
+
+  /// No description provided for @moreActions.
+  ///
+  /// In en, this message translates to:
+  /// **'More actions'**
+  String get moreActions;
+
+  /// No description provided for @songCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 song} other{{count} songs}}'**
+  String songCount(int count);
+
+  /// No description provided for @noLibraryEmptyGuidance.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a folder containing your ChordPro or lyric files.'**
+  String get noLibraryEmptyGuidance;
+
+  /// No description provided for @songControlsText.
+  ///
+  /// In en, this message translates to:
+  /// **'TEXT'**
+  String get songControlsText;
+
+  /// No description provided for @songControlsKey.
+  ///
+  /// In en, this message translates to:
+  /// **'KEY'**
+  String get songControlsKey;
+
+  /// No description provided for @songControlsScroll.
+  ///
+  /// In en, this message translates to:
+  /// **'SCROLL'**
+  String get songControlsScroll;
+
+  /// No description provided for @songControlsSpeed.
+  ///
+  /// In en, this message translates to:
+  /// **'SPEED'**
+  String get songControlsSpeed;
 }
 
 class _AppLocalizationsDelegate

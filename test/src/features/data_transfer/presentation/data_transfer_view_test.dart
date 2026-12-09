@@ -350,19 +350,27 @@ void main() {
 
     expect(
       DataTransferL10n.settingValueSummary(themePreferenceKey, 'greenLight', l10n),
-      'Green Light',
+      'Light',
     );
     expect(
       DataTransferL10n.settingValueSummary(themePreferenceKey, 'greenDark', l10n),
-      'Green Dark',
+      'Dark',
     );
     expect(
       DataTransferL10n.settingValueSummary(themePreferenceKey, 'blueLight', l10n),
-      'Blue Light',
+      'Light',
     );
     expect(
       DataTransferL10n.settingValueSummary(themePreferenceKey, 'blueDark', l10n),
-      'Blue Dark',
+      'Dark',
+    );
+    expect(
+      DataTransferL10n.settingValueSummary(themePreferenceKey, 'light', l10n),
+      'Light',
+    );
+    expect(
+      DataTransferL10n.settingValueSummary(themePreferenceKey, 'dark', l10n),
+      'Dark',
     );
     expect(
       DataTransferL10n.settingValueSummary(themePreferenceKey, 'other', l10n),
@@ -433,8 +441,8 @@ void main() {
       incomingSummary: 'greenLight',
     );
     expect(DataTransferL10n.conflictLabel(settingConflict, l10n), 'Appearance theme');
-    expect(DataTransferL10n.conflictExistingSummary(settingConflict, l10n), 'Blue Dark');
-    expect(DataTransferL10n.conflictIncomingSummary(settingConflict, l10n), 'Green Light');
+    expect(DataTransferL10n.conflictExistingSummary(settingConflict, l10n), 'Dark');
+    expect(DataTransferL10n.conflictIncomingSummary(settingConflict, l10n), 'Light');
 
     final gigConflict = const ImportConflict(
       category: DataTransferCategory.gigs,

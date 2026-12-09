@@ -61,10 +61,19 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
 
     expect(find.text('song.txt'), findsOneWidget);
-    expect(find.text('Root: ${library.path}'), findsOneWidget);
+    final rootLabel = find.byKey(
+      const ValueKey<String>('songs_panel_root_label'),
+    );
+    expect(rootLabel, findsOneWidget);
+    expect(find.text('1 song'), findsOneWidget);
     expect(
-      tester.getRect(find.byTooltip('Choose song library folder')).center.dx,
-      greaterThan(tester.getRect(find.text('Root: ${library.path}')).center.dx),
+      find.byKey(const ValueKey<String>('close_gig_set_button')),
+      findsNothing,
+    );
+    // Dedicated top toolbar sits above the Songs panel.
+    expect(
+      tester.getRect(find.byKey(const ValueKey<String>('main_top_toolbar'))).bottom,
+      lessThanOrEqualTo(tester.getRect(rootLabel).top),
     );
     expect(
       tester.getRect(find.byTooltip('Preferences')).center.dy,
@@ -243,27 +252,27 @@ void main() {
     expect(find.text('Sample song lyrics'), findsOneWidget);
 
     final transposeDownButton = find.widgetWithIcon(
-      ElevatedButton,
+      FilledButton,
       Icons.remove_circle_outline,
     );
     final transposeResetButton = find.widgetWithIcon(
-      ElevatedButton,
+      FilledButton,
       Icons.restart_alt,
     );
     final transposeUpButton = find.widgetWithIcon(
-      ElevatedButton,
+      FilledButton,
       Icons.add_circle_outline,
     );
 
     expect(
-      tester.widget<ElevatedButton>(transposeDownButton).onPressed,
+      tester.widget<FilledButton>(transposeDownButton).onPressed,
       isNull,
     );
     expect(
-      tester.widget<ElevatedButton>(transposeResetButton).onPressed,
+      tester.widget<FilledButton>(transposeResetButton).onPressed,
       isNull,
     );
-    expect(tester.widget<ElevatedButton>(transposeUpButton).onPressed, isNull);
+    expect(tester.widget<FilledButton>(transposeUpButton).onPressed, isNull);
 
     await tester.tap(find.text('Songs'));
     await tester.pumpAndSettle();
@@ -368,7 +377,10 @@ void main() {
     expect(find.text('song.txt'), findsOneWidget);
     expect(find.text('Selected song content'), findsOneWidget);
     expect(
-      tester.getRect(find.text('Root: ${library.path}')).center.dx,
+      tester
+          .getRect(find.byKey(const ValueKey<String>('songs_panel_root_label')))
+          .center
+          .dx,
       lessThan(tester.getRect(find.text('Selected song content')).center.dx),
     );
   });
@@ -432,27 +444,27 @@ void main() {
     expect(find.text('0', skipOffstage: false), findsOneWidget);
 
     final transposeDownButton = find.widgetWithIcon(
-      ElevatedButton,
+      FilledButton,
       Icons.remove_circle_outline,
     );
     final transposeResetButton = find.widgetWithIcon(
-      ElevatedButton,
+      FilledButton,
       Icons.restart_alt,
     );
     final transposeUpButton = find.widgetWithIcon(
-      ElevatedButton,
+      FilledButton,
       Icons.add_circle_outline,
     );
 
     expect(
-      tester.widget<ElevatedButton>(transposeDownButton).onPressed,
+      tester.widget<FilledButton>(transposeDownButton).onPressed,
       isNull,
     );
     expect(
-      tester.widget<ElevatedButton>(transposeResetButton).onPressed,
+      tester.widget<FilledButton>(transposeResetButton).onPressed,
       isNull,
     );
-    expect(tester.widget<ElevatedButton>(transposeUpButton).onPressed, isNull);
+    expect(tester.widget<FilledButton>(transposeUpButton).onPressed, isNull);
   });
 
   testWidgets('MyApp enables transpose controls for ChordPro files', (
@@ -488,28 +500,28 @@ void main() {
     await tester.pumpAndSettle();
 
     final transposeDownButton = find.widgetWithIcon(
-      ElevatedButton,
+      FilledButton,
       Icons.remove_circle_outline,
     );
     final transposeResetButton = find.widgetWithIcon(
-      ElevatedButton,
+      FilledButton,
       Icons.restart_alt,
     );
     final transposeUpButton = find.widgetWithIcon(
-      ElevatedButton,
+      FilledButton,
       Icons.add_circle_outline,
     );
 
     expect(
-      tester.widget<ElevatedButton>(transposeDownButton).onPressed,
+      tester.widget<FilledButton>(transposeDownButton).onPressed,
       isNotNull,
     );
     expect(
-      tester.widget<ElevatedButton>(transposeResetButton).onPressed,
+      tester.widget<FilledButton>(transposeResetButton).onPressed,
       isNull,
     );
     expect(
-      tester.widget<ElevatedButton>(transposeUpButton).onPressed,
+      tester.widget<FilledButton>(transposeUpButton).onPressed,
       isNotNull,
     );
   });
@@ -520,7 +532,7 @@ void main() {
     await tester.pumpWidget(const ProviderScope(child: MyApp()));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byIcon(Icons.settings));
+    await tester.tap(find.byTooltip('Preferences'));
     await tester.pumpAndSettle();
 
     expect(find.byType(PreferenceView), findsOneWidget);
@@ -540,7 +552,10 @@ void main() {
     await tester.tap(find.byTooltip('Choose song library folder'));
     await tester.pumpAndSettle();
 
-    expect(find.text('No songs found.'), findsOneWidget);
+    expect(
+      find.text('Choose a folder containing your ChordPro or lyric files.'),
+      findsOneWidget,
+    );
     expect(find.text('Open song'), findsNothing);
   });
 
@@ -739,7 +754,7 @@ void main() {
     final closeSetFinder = find.byKey(
       const ValueKey<String>('close_gig_set_button'),
     );
-    expect(tester.widget<TextButton>(closeSetFinder).onPressed, isNotNull);
+    expect(closeSetFinder, findsOneWidget);
     final tabGuard = find.byKey(const ValueKey<String>('panel_tabs_guard'));
     expect(tester.widget<AbsorbPointer>(tabGuard).absorbing, isTrue);
     expect(
@@ -758,7 +773,7 @@ void main() {
     expect(container.read(gigsControllerProvider).activeSong, isNull);
     expect(tester.widget<TabBar>(find.byType(TabBar)).controller!.index, 0);
     expect(tester.widget<AbsorbPointer>(tabGuard).absorbing, isFalse);
-    expect(tester.widget<TextButton>(closeSetFinder).onPressed, isNull);
+    expect(closeSetFinder, findsNothing);
 
     await tester.tap(find.byKey(const ValueKey<String>('gigs_tab')));
     await tester.pump(const Duration(milliseconds: 500));
@@ -1013,6 +1028,135 @@ void main() {
       expect(find.textContaining('Updated from backup'), findsOneWidget);
       final refreshedGig = container.read(gigsControllerProvider).gigs.single;
       expect(refreshedGig.sets.single.songs.single.isBroken, isFalse);
+    },
+  );
+
+  testWidgets(
+    'Top toolbar toggles Light/Dark mode and provides narrow overflow menu',
+    (WidgetTester tester) async {
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.binding.setSurfaceSize(const Size(1200, 800));
+
+      await tester.pumpWidget(const ProviderScope(child: MyApp()));
+      await tester.pumpAndSettle();
+
+      // Starts in dark mode with switch-to-light tooltip on top toolbar.
+      final themeToggle = find.byKey(
+        const ValueKey<String>('toolbar_theme_toggle_button'),
+      );
+      expect(themeToggle, findsOneWidget);
+      expect(find.byTooltip('Switch to light mode'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey<String>('close_gig_set_button')),
+        findsNothing,
+      );
+
+      await tester.tap(themeToggle);
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Switch to dark mode'), findsOneWidget);
+
+      await tester.tap(themeToggle);
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Switch to light mode'), findsOneWidget);
+
+      // Narrow width collapses song/app actions into the toolbar overflow menu.
+      await tester.binding.setSurfaceSize(const Size(420, 800));
+      await tester.pumpAndSettle();
+      final overflowMenu = find.byKey(
+        const ValueKey<String>('main_toolbar_overflow_menu'),
+      );
+      expect(overflowMenu, findsOneWidget);
+      await tester.tap(overflowMenu);
+      await tester.pumpAndSettle();
+      expect(find.text('Preferences'), findsOneWidget);
+      expect(find.text('Backup & Restore'), findsOneWidget);
+
+      await tester.tap(find.text('Preferences'));
+      await tester.pumpAndSettle();
+      expect(find.byType(PreferenceView), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'MainView shows unavailable library guidance when persisted folder is missing and recovers on re-selection',
+    (WidgetTester tester) async {
+      final missingPath =
+          '${Directory.systemTemp.path}${Platform.pathSeparator}bandmole_deleted_root_${DateTime.now().microsecondsSinceEpoch}';
+      final validLibrary = (await tester.runAsync(() async {
+        final dir = await Directory.systemTemp.createTemp(
+          'bandmole_recovered_library_test',
+        );
+        await File('${dir.path}${Platform.pathSeparator}recovered.chopro')
+            .writeAsString('{title: Recovered}\n[C]Hello');
+        return dir;
+      }))!;
+      addTearDown(
+        () => tester.runAsync(() => validLibrary.delete(recursive: true)),
+      );
+
+      SharedPreferences.setMockInitialValues({
+        'song_root_directory': missingPath,
+      });
+
+      await tester.pumpWidget(
+        ProviderScope(
+          child: MaterialApp(
+            home: MainView(directoryPicker: () async => validLibrary.path),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Unavailable persisted folder is remembered and surfaced clearly.
+      expect(
+        find.text('The song library is unavailable. Choose it again.'),
+        findsOneWidget,
+      );
+      expect(find.byIcon(Icons.folder_off_outlined), findsWidgets);
+      final recoverButton = find.byKey(
+        const ValueKey<String>('empty_choose_folder_button'),
+      );
+      expect(recoverButton, findsOneWidget);
+
+      // Re-selecting a valid folder recovers immediately and lists songs.
+      await tester.tap(recoverButton);
+      await tester.pumpAndSettle();
+
+      expect(find.text('recovered.chopro'), findsOneWidget);
+      expect(
+        find.text('The song library is unavailable. Choose it again.'),
+        findsNothing,
+      );
+      final preferences = await SharedPreferences.getInstance();
+      expect(preferences.getString('song_root_directory'), validLibrary.path);
+    },
+  );
+
+  testWidgets(
+    'MainView handles folder picker exceptions gracefully with a SnackBar',
+    (WidgetTester tester) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          child: MaterialApp(
+            home: MainView(
+              directoryPicker: () async {
+                throw StateError('WindowsException HRESULT(0x80070002)');
+              },
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(
+        find.byKey(const ValueKey<String>('toolbar_choose_folder_button')),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('The song library is unavailable. Choose it again.'),
+        findsOneWidget,
+      );
     },
   );
 }

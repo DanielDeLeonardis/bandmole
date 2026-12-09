@@ -12,6 +12,7 @@ void main() {
     final missing = await scanner.scan('Z:/non_existent_bandmole_dir_xyz');
     expect(missing.songs, isEmpty);
     expect(missing.warnings, isEmpty);
+    expect(missing.rootUnavailable, isTrue);
 
     final dir = await Directory.systemTemp.createTemp('bandmole_scanner_test');
     addTearDown(() => dir.delete(recursive: true));
@@ -23,6 +24,7 @@ void main() {
 
     final result = await scanner.scan(dir.path);
     expect(result.warnings, isEmpty);
+    expect(result.rootUnavailable, isFalse);
     expect(result.songs.length, 2);
     expect(
       result.songs.map((s) => SongPathUtils.relativePath(s, dir.path)),

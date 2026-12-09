@@ -1044,4 +1044,52 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get dataTransferErrorUnsafePath =>
       'The backup archive contains an invalid or unsafe song path.';
+
+  @override
+  String get switchToLightMode => 'Switch to light mode';
+
+  @override
+  String get switchToDarkMode => 'Switch to dark mode';
+
+  @override
+  String get themeLight => 'Light';
+
+  @override
+  String get themeDark => 'Dark';
+
+  @override
+  String get prefDarkModeTitle => 'Dark mode';
+
+  @override
+  String get prefDarkModeSubtitle => 'Low-glare dark appearance for stage use.';
+
+  @override
+  String get moreActions => 'More actions';
+
+  @override
+  String songCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count songs',
+      one: '1 song',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get noLibraryEmptyGuidance =>
+      'Choose a folder containing your ChordPro or lyric files.';
+
+  @override
+  String get songControlsText => 'TEXT';
+
+  @override
+  String get songControlsKey => 'KEY';
+
+  @override
+  String get songControlsScroll => 'SCROLL';
+
+  @override
+  String get songControlsSpeed => 'SPEED';
 }

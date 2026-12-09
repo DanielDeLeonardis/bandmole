@@ -8,6 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **UI Polish & Simplification (`docs/user_interface_polish.md`)**:
+  - Added a dedicated top application `AppBar` toolbar in `MainView` (separate from the Songs panel) housing song/library actions (collapsing cleanly into a `More actions` overflow menu on narrow screens `< 600 px`), a one-tap **Light / Dark mode** toggle button usable even during Set Mode, **Preferences**, and a contextual **Close set** button rendered **only** while working on an active set (removing the permanent disabled top strip).
+  - Simplified appearance theming to a cohesive Material 3 `ColorScheme.fromSeed` **Light** / **Dark** pair (`AppTheme.light`, `AppTheme.dark`, default `dark`) with automatic backwards-compatible migration of legacy stored/imported values (`blueDark`/`greenDark` → `dark`, `blueLight`/`greenLight` → `light`) and `AppThemeNotifier.toggleTheme()`.
+  - Streamlined `PreferenceView` into centered `maxWidth: 720` grouped cards (single **Dark mode** switch synced with the toolbar toggle, promoted **Backup & Restore** card, and compact responsive **Metadata Lookup** card).
+  - Simplified the Songs panel header (folder basename with full-path tooltip, song count badge, tonal `aA` search toggle, and helpful empty states), upgraded `SongView` to cohesive Material 3 `ColorScheme` buttons with section labels (`TEXT`, `KEY`, `SCROLL`, `SPEED`) and a full-width responsive bottom control bar on narrow screens (`< 600 px`), outlined the `GigsPanelView` gig selector, and removed unused legacy `ToolTipRaisedButton` / `ToolTipRoundedText` widgets.
 - **Release 6: Data Import and Export**:
   - Added full and granular `.zip` archive export and restore (`BandMoleArchiveCodec`, `ArchiveMigrator`, `ArchivePathValidator`, `DataTransferService`) packaging `manifest.json` (schema version, entity types, timestamp), JSON data payloads under `data/` (gigs/sets, favorite chord charts, global custom directives, portable app settings excluding machine-local paths), and song files strictly stored with relative paths under `songs/`.
   - Added pre-import validation rejecting corrupted ZIP archives, missing/invalid manifests, unsupported/unmigratable schema versions, invalid JSON schemas, and unsafe traversal or absolute song paths, while surfacing missing/broken gig song references as non-fatal warnings.
@@ -51,6 +56,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Added lifecycle-safe state handling for snackbars, route transitions, and scroll cleanup through post-frame callbacks so provider updates do not run against a deactivated widget tree.
 
 ### Fixed
+- **Windows Song Library Folder Selection & Unavailable Root Handling**:
+  - Added `SongLibraryDirectoryPickerHelper` (`lib/src/features/song_loader/data/song_library_directory_picker.dart`) to normalize and validate `initialDirectory` (walking up to the nearest existing ancestor, falling back safely, or omitting `initialDirectory`) and retry without `initialDirectory` if `DirectoryPicker.getDirectory()` throws a Win32 `SHCreateItemFromParsingName` error (such as `WindowsException HRESULT(0x80070002)` on deleted, moved, or disconnected folders).
+  - Updated `SongLibraryScanResult` / `IoSongLibraryScanner` to report `rootUnavailable` when a remembered song library directory does not exist, and updated `MainView` to surface the unavailable-library state with an inline **Choose song library folder** recovery button and graceful picker error handling while keeping the remembered path intact until changed.
 - **Windows Accessibility Bridge (`ui::AXTree`)**:
   - Wrapped `MaterialApp.router` in `ExcludeSemantics` on Windows (`lib/src/app.dart`) to prevent Flutter `3.47.1` Windows `accessibility_bridge.cc` `Failed to update ui::AXTree` runtime errors while screen-reader support remains deferred and keyboard-only navigation stays intact.
 - **Release 2 set mode**: Blocked Songs library selection and panel tab switching while a gig song is active; **Close set** restores access and clears active navigation state. The song header now uses readable gig/set/position separators.
