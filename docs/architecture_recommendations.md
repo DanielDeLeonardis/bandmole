@@ -198,12 +198,13 @@ MyApp
           -> GoRoute(name: editor, path: editor)
           -> GoRoute(name: charts, path: charts)
           -> GoRoute(name: metadata, path: metadata)
+          -> GoRoute(name: data-transfer, path: data-transfer)
 ```
 
 Navigation now uses declarative named routes consistently:
-- `MainView` opens preferences with `context.pushNamed(AppRoutes.preferences)`, the ChordPro editor with `context.pushNamed(AppRoutes.editor, extra: ChordProEditorRequest(...))`, and metadata import/review with `context.pushNamed(AppRoutes.metadata, extra: MetadataReviewRequest(...))`.
+- `MainView` opens preferences with `context.pushNamed(AppRoutes.preferences)`, the ChordPro editor with `context.pushNamed(AppRoutes.editor, extra: ChordProEditorRequest(...))`, metadata import/review with `context.pushNamed(AppRoutes.metadata, extra: MetadataReviewRequest(...))`, and backup/restore with `context.pushNamed(AppRoutes.dataTransfer)` (also reachable from `PreferenceView`).
 - `MainView` embeds `SongView` for the active song and `ChartsPanelView` in the Charts tab; standalone guarded lyrics and `/charts` routes remain available.
-- `GoRouter` builds `MainView`, `SongView`, `PreferenceView`, `ChordProEditorView`, `ChartsPanelView`, and `MetadataReviewView` from one central route tree, with payload guards on `lyrics` (`Song`), `editor` (`ChordProEditorRequest`), and `metadata` (`MetadataReviewRequest`).
+- `GoRouter` builds `MainView`, `SongView`, `PreferenceView`, `ChordProEditorView`, `ChartsPanelView`, `MetadataReviewView`, and `DataTransferView` from one central route tree, with payload guards on `lyrics` (`Song`), `editor` (`ChordProEditorRequest`), and `metadata` (`MetadataReviewRequest`).
 
 ---
 
@@ -269,6 +270,8 @@ GoRoute(path: '/')
   -> GoRoute(path: 'metadata')
       -> requires MetadataReviewRequest extra
       -> MetadataReviewView
+  -> GoRoute(path: 'data-transfer')
+      -> DataTransferView
 ```
 
 This keeps route ownership clearer, gives payload-backed routes basic guards, and leaves room for future shells or redirects without changing the public navigation API.
@@ -293,3 +296,5 @@ This keeps route ownership clearer, gives payload-backed routes basic guards, an
 | **Completed** | Unify `FretboardDiagramPainter` (with left-handed mode), decouple `SongLibraryScanner`/`SongPathUtils`, add ChordPro instrument-profile filtering, editor `{define}` picker, and performance chord popovers | Medium | High | Low |
 | **Completed** | Implement layered `metadata` feature (rate-limited MusicBrainz client, SQLite offline cache, filename parser, safe ChordPro merger with repeated directives, `MetadataReviewView`, `/metadata` route, and metadata preferences) | Medium | High | Low |
 | **Completed** | Consolidate native SQLite into unified `BandMoleDatabase` (`bandmole.db` + `AppSettingsRepository` + seeded lookup tables), extract `MetadataReviewController`, harden MusicBrainz `Retry-After`/LRU cache/BOM merger, and localize theme names | Medium | High | Low |
+| **Completed** | Implement layered `data_transfer` feature (versioned `.zip` codec, `ArchiveMigrator`, `ArchivePathValidator`, `DataTransferService`, `IoDataTransferFileGateway` desktop/SAF staging + atomic SQLite rollback, `DataTransferView`, `ConflictResolutionDialog`, `/data-transfer` route) | High | High | Low |
+| **Completed** | Polish and simplify UI (`MainView` dedicated top `AppBar` toolbar, contextual `Close set`, Material 3 Light/Dark `ColorScheme.fromSeed` theme with toolbar toggle & legacy migration, streamlined `PreferenceView`, responsive `SongView` controls, dead tooltip widget cleanup) and harden Windows folder picker + unavailable-root recovery | Medium | High | Low |

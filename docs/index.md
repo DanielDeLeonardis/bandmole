@@ -11,8 +11,8 @@ Start here if you want the quickest path into the plan:
 7. [Release 3 Technical Debt](./release_3_tech_debt.md) for the Release 3 final review, resolved fixes, and remaining technical debt.
 8. [Release 4 Technical Debt](./release_4_tech_debt.md) for the Release 4 review, resolved fixes, implemented improvements, verification baseline, and remaining items.
 9. [Release 5 Technical Debt](./release_5_tech_debt.md) for the Release 5 review, unified SQLite consolidation, resolved fixes, hard-coded values DB audit, and verification baseline.
-10. [Release 6 Technical Debt](./release_6_tech_debt.md) for the Release 6 code review, actionable findings, and final-release completion checklist.
-11. [User Interface Polish](./user_interface_polish.md) for the UI simplification and visual polish proposal (dedicated top toolbar, Light/Dark mode toggle, simplified Preferences, and contextual Set Mode controls).
+10. [Release 6 Technical Debt](./release_6_tech_debt.md) for the Release 6 code review, resolved findings, and remaining final-release sign-off items.
+11. [User Interface Polish](./user_interface_polish.md) for the implemented UI simplification and visual polish (dedicated top toolbar, Light/Dark mode toggle, simplified Preferences, and contextual Set Mode controls).
 
 ## Current Project Status
 
@@ -32,7 +32,7 @@ This repository implements Release 1 (Songs Panel and lyrics performance), Relea
 | [Release 3 Technical Debt](./release_3_tech_debt.md) | Release 3 final review, verification baseline, and open technical debt. |
 | [Release 4 Technical Debt](./release_4_tech_debt.md) | Release 4 review, resolved fixes, implemented improvements, verification baseline, and remaining items. |
 | [Release 5 Technical Debt](./release_5_tech_debt.md) | Release 5 review, unified SQLite consolidation, resolved fixes, hard-coded values DB audit, and verification baseline. |
-| [Release 6 Technical Debt](./release_6_tech_debt.md) | Release 6 review, actionable findings, recommendations, and final-release completion checklist. |
-| [User Interface Polish](./user_interface_polish.md) | Proposal and success criteria for UI simplification, top application toolbar, Light/Dark mode toggle, and contextual controls. |
+| [Release 6 Technical Debt](./release_6_tech_debt.md) | Release 6 review, resolved fixes, verification baseline, and remaining final-release sign-off items. |
+| [User Interface Polish](./user_interface_polish.md) | Implemented UI simplification, top application toolbar, Light/Dark mode toggle, and contextual controls. |
 
 Last updated: 2026-12-09

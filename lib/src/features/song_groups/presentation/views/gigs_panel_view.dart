@@ -251,25 +251,36 @@ class _GigsPanelViewState extends ConsumerState<GigsPanelView> {
   Widget _buildGigSelector(GigsState state) {
     final l10n = _l10n;
     final selectedGig = state.selectedGig;
+    final colorScheme = Theme.of(context).colorScheme;
 
     return Row(
       children: [
         Expanded(
-          child: DropdownButtonHideUnderline(
-            child: DropdownButton<String>(
-              key: const ValueKey<String>('gig_selector_dropdown'),
-              isExpanded: true,
-              value: selectedGig?.id,
-              hint: Text(l10n.selectGig),
-              items: state.gigs.map((gig) {
-                return DropdownMenuItem<String>(
-                  value: gig.id,
-                  child: Text(gig.title, overflow: TextOverflow.ellipsis),
-                );
-              }).toList(),
-              onChanged: (id) {
-                ref.read(gigsControllerProvider.notifier).selectGig(id);
-              },
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            decoration: BoxDecoration(
+              color: colorScheme.surfaceContainerLow,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(
+                color: colorScheme.outlineVariant.withValues(alpha: 0.8),
+              ),
+            ),
+            child: DropdownButtonHideUnderline(
+              child: DropdownButton<String>(
+                key: const ValueKey<String>('gig_selector_dropdown'),
+                isExpanded: true,
+                value: selectedGig?.id,
+                hint: Text(l10n.selectGig),
+                items: state.gigs.map((gig) {
+                  return DropdownMenuItem<String>(
+                    value: gig.id,
+                    child: Text(gig.title, overflow: TextOverflow.ellipsis),
+                  );
+                }).toList(),
+                onChanged: (id) {
+                  ref.read(gigsControllerProvider.notifier).selectGig(id);
+                },
+              ),
             ),
           ),
         ),

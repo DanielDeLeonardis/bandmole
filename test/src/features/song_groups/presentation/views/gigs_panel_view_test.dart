@@ -232,6 +232,11 @@ void main() {
     );
     expect(tester.widget<ListTile>(librarySong).onTap, isNotNull);
 
+    expect(
+      find.byKey(const ValueKey<String>('close_gig_set_button')),
+      findsNothing,
+    );
+
     await tester.tap(find.byKey(const ValueKey<String>('gig_song_song-1')));
     await tester.pumpAndSettle();
 
@@ -248,12 +253,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-      tester
-          .widget<TextButton>(
-            find.byKey(const ValueKey<String>('close_gig_set_button')),
-          )
-          .onPressed,
-      isNull,
+      find.byKey(const ValueKey<String>('close_gig_set_button')),
+      findsNothing,
     );
     expect(tester.widget<ListTile>(librarySong).onTap, isNotNull);
   });

@@ -187,7 +187,7 @@ void main() {
   testWidgets('SongView control buttons use the selected primary theme color', (
     WidgetTester tester,
   ) async {
-    final theme = appThemeData[AppTheme.greenLight]!;
+    final theme = appThemeData[AppTheme.light]!;
     await tester.pumpWidget(
       ProviderScope(
         child: MaterialApp(
@@ -197,12 +197,44 @@ void main() {
       ),
     );
 
-    final playButton = tester.widget<ElevatedButton>(
-      find.widgetWithIcon(ElevatedButton, Icons.play_arrow),
+    final playButton = tester.widget<FilledButton>(
+      find.widgetWithIcon(FilledButton, Icons.play_arrow),
     );
     expect(
       playButton.style?.backgroundColor?.resolve(<WidgetState>{}),
-      theme.primaryColor,
+      theme.colorScheme.primary,
+    );
+  });
+
+  testWidgets('SongView adapts to narrow and wide viewports cleanly', (
+    WidgetTester tester,
+  ) async {
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.binding.setSurfaceSize(const Size(420, 700));
+    await tester.pumpWidget(
+      const ProviderScope(
+        child: MaterialApp(home: SongView(text: 'Line 1\nLine 2')),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey<String>('song_controls_bottom_bar')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey<String>('song_controls_rail')),
+      findsNothing,
+    );
+
+    await tester.binding.setSurfaceSize(const Size(800, 700));
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey<String>('song_controls_rail')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey<String>('song_controls_bottom_bar')),
+      findsNothing,
     );
   });
 
@@ -222,27 +254,27 @@ void main() {
     await tester.pumpAndSettle();
 
     final transposeDownButton = find.widgetWithIcon(
-      ElevatedButton,
+      FilledButton,
       Icons.remove_circle_outline,
     );
     final transposeResetButton = find.widgetWithIcon(
-      ElevatedButton,
+      FilledButton,
       Icons.restart_alt,
     );
     final transposeUpButton = find.widgetWithIcon(
-      ElevatedButton,
+      FilledButton,
       Icons.add_circle_outline,
     );
 
     expect(
-      tester.widget<ElevatedButton>(transposeDownButton).onPressed,
+      tester.widget<FilledButton>(transposeDownButton).onPressed,
       isNull,
     );
     expect(
-      tester.widget<ElevatedButton>(transposeResetButton).onPressed,
+      tester.widget<FilledButton>(transposeResetButton).onPressed,
       isNull,
     );
-    expect(tester.widget<ElevatedButton>(transposeUpButton).onPressed, isNull);
+    expect(tester.widget<FilledButton>(transposeUpButton).onPressed, isNull);
   });
 
   testWidgets(
@@ -322,20 +354,20 @@ void main() {
       await tester.pumpAndSettle();
 
       final increaseScrollSpeedButton = find.widgetWithIcon(
-        ElevatedButton,
+        FilledButton,
         Icons.fast_forward,
       );
       final decreaseScrollSpeedButton = find.widgetWithIcon(
-        ElevatedButton,
+        FilledButton,
         Icons.fast_rewind,
       );
 
       expect(
-        tester.widget<ElevatedButton>(increaseScrollSpeedButton).onPressed,
+        tester.widget<FilledButton>(increaseScrollSpeedButton).onPressed,
         isNull,
       );
       expect(
-        tester.widget<ElevatedButton>(decreaseScrollSpeedButton).onPressed,
+        tester.widget<FilledButton>(decreaseScrollSpeedButton).onPressed,
         isNull,
       );
     },
@@ -357,20 +389,20 @@ void main() {
       await tester.pumpAndSettle();
 
       final increaseScrollSpeedButton = find.widgetWithIcon(
-        ElevatedButton,
+        FilledButton,
         Icons.fast_forward,
       );
       final decreaseScrollSpeedButton = find.widgetWithIcon(
-        ElevatedButton,
+        FilledButton,
         Icons.fast_rewind,
       );
 
       expect(
-        tester.widget<ElevatedButton>(increaseScrollSpeedButton).onPressed,
+        tester.widget<FilledButton>(increaseScrollSpeedButton).onPressed,
         isNotNull,
       );
       expect(
-        tester.widget<ElevatedButton>(decreaseScrollSpeedButton).onPressed,
+        tester.widget<FilledButton>(decreaseScrollSpeedButton).onPressed,
         isNotNull,
       );
 
@@ -378,11 +410,11 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(
-        tester.widget<ElevatedButton>(increaseScrollSpeedButton).onPressed,
+        tester.widget<FilledButton>(increaseScrollSpeedButton).onPressed,
         isNull,
       );
       expect(
-        tester.widget<ElevatedButton>(decreaseScrollSpeedButton).onPressed,
+        tester.widget<FilledButton>(decreaseScrollSpeedButton).onPressed,
         isNull,
       );
 
@@ -390,11 +422,11 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(
-        tester.widget<ElevatedButton>(increaseScrollSpeedButton).onPressed,
+        tester.widget<FilledButton>(increaseScrollSpeedButton).onPressed,
         isNotNull,
       );
       expect(
-        tester.widget<ElevatedButton>(decreaseScrollSpeedButton).onPressed,
+        tester.widget<FilledButton>(decreaseScrollSpeedButton).onPressed,
         isNotNull,
       );
     },
@@ -473,15 +505,15 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    final goToEndFinder = find.widgetWithIcon(ElevatedButton, Icons.skip_next);
+    final goToEndFinder = find.widgetWithIcon(FilledButton, Icons.skip_next);
     final goToStartFinder = find.widgetWithIcon(
-      ElevatedButton,
+      FilledButton,
       Icons.skip_previous,
     );
 
     // Initially at start: "Go to start" should be disabled, "Go to end" enabled
-    expect(tester.widget<ElevatedButton>(goToStartFinder).onPressed, isNull);
-    expect(tester.widget<ElevatedButton>(goToEndFinder).onPressed, isNotNull);
+    expect(tester.widget<FilledButton>(goToStartFinder).onPressed, isNull);
+    expect(tester.widget<FilledButton>(goToEndFinder).onPressed, isNotNull);
 
     // Tap "Go to end"
     await tester.ensureVisible(goToEndFinder);
@@ -489,8 +521,8 @@ void main() {
     await _pumpScrollAnimation(tester);
 
     // Now at end: "Go to end" should be disabled, "Go to start" enabled
-    expect(tester.widget<ElevatedButton>(goToEndFinder).onPressed, isNull);
-    expect(tester.widget<ElevatedButton>(goToStartFinder).onPressed, isNotNull);
+    expect(tester.widget<FilledButton>(goToEndFinder).onPressed, isNull);
+    expect(tester.widget<FilledButton>(goToStartFinder).onPressed, isNotNull);
 
     // Tap "Go to start"
     await tester.ensureVisible(goToStartFinder);
@@ -498,8 +530,8 @@ void main() {
     await _pumpScrollAnimation(tester);
 
     // Back at start: "Go to start" disabled, "Go to end" enabled
-    expect(tester.widget<ElevatedButton>(goToStartFinder).onPressed, isNull);
-    expect(tester.widget<ElevatedButton>(goToEndFinder).onPressed, isNotNull);
+    expect(tester.widget<FilledButton>(goToStartFinder).onPressed, isNull);
+    expect(tester.widget<FilledButton>(goToEndFinder).onPressed, isNotNull);
   });
 
   testWidgets('SongView go to start stops active scrolling', (
@@ -527,10 +559,10 @@ void main() {
     await tester.pump();
 
     final goToStartFinder = find.widgetWithIcon(
-      ElevatedButton,
+      FilledButton,
       Icons.skip_previous,
     );
-    expect(tester.widget<ElevatedButton>(goToStartFinder).onPressed, isNotNull);
+    expect(tester.widget<FilledButton>(goToStartFinder).onPressed, isNotNull);
 
     // Tap "Go to start"
     await tester.ensureVisible(goToStartFinder);
@@ -539,7 +571,7 @@ void main() {
 
     // Scrolling should be stopped (play_arrow icon) and at start
     expect(find.byIcon(Icons.play_arrow), findsOneWidget);
-    expect(tester.widget<ElevatedButton>(goToStartFinder).onPressed, isNull);
+    expect(tester.widget<FilledButton>(goToStartFinder).onPressed, isNull);
   });
 
   testWidgets('SongView transposes chord charts through the formatter', (
@@ -569,7 +601,7 @@ void main() {
     expect(find.text('Bb'), findsNothing);
   });
 
-  testWidgets('PreferenceView displays theme choices', (
+  testWidgets('PreferenceView displays simplified dark mode toggle and sections', (
     WidgetTester tester,
   ) async {
     await tester.pumpWidget(
@@ -578,6 +610,14 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Preferences'), findsOneWidget);
-    expect(find.byType(Card), findsWidgets);
+    final darkSwitch = find.byKey(
+      const ValueKey<String>('pref_dark_mode_switch'),
+    );
+    expect(darkSwitch, findsOneWidget);
+    expect(tester.widget<SwitchListTile>(darkSwitch).value, isTrue);
+
+    await tester.tap(darkSwitch);
+    await tester.pumpAndSettle();
+    expect(tester.widget<SwitchListTile>(darkSwitch).value, isFalse);
   });
 }

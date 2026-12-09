@@ -10,11 +10,7 @@ Future<AppTheme> getThemePreference({
   final raw = settingsRepository != null
       ? await settingsRepository.getString(themePreferenceKey)
       : (await SharedPreferences.getInstance()).getString(themePreferenceKey);
-  final themePref = raw ?? AppTheme.blueDark.name;
-  for (final theme in AppTheme.values) {
-    if (theme.name == themePref) return theme;
-  }
-  return AppTheme.blueDark;
+  return AppTheme.fromStorageValue(raw);
 }
 
 Future<void> setThemePreference(

@@ -8,21 +8,23 @@ Start here: [Docs index](docs/index.md)
 
 BandMole helps solo musicians and bands organize local lyric and chord sheets, build gig setlists, edit ChordPro songs, look up chord diagrams, import song metadata, back up and transfer their library between devices, and read hands-free with smooth auto-scrolling during rehearsal and live performance.
 
+![BandMole — Songs Panel and Song Performance View in Dark Mode](docs/screenshots/song_performance_dark.png)
+
 ---
 
 ## Using BandMole (User Interface Guide)
 
-BandMole adapts automatically to your screen size: on wide desktop or tablet screens, your song library sits side-by-side next to the active panel; on narrower screens, everything switches cleanly into selectable tabs (**Songs**, **Song**, **Gigs**, and **Charts**).
+BandMole adapts automatically to your screen size: a dedicated top toolbar keeps app-wide actions one click away (collapsing secondary actions into a **More** menu on narrow screens), while your song library sits side-by-side next to the active panel on wide screens or switches cleanly into selectable tabs (**Songs**, **Song**, **Gigs**, and **Charts**) on narrower screens.
 
-### 1. Songs Panel (Your Library)
-- **Pick your song folder once**: Click the folder icon at the top of the Songs panel to choose the folder where your songs live. BandMole scans nested subfolders automatically, remembers your folder and which subfolders you had expanded, and warns you if any files cannot be read.
+### 1. Top Toolbar & Songs Panel (Your Library)
+- **Dedicated top toolbar**: Choose your song folder, create a brand-new ChordPro song, edit or convert the open song, import metadata from MusicBrainz, toggle **Light / Dark mode** with a single click (even during a gig), or open **Preferences** right from the top bar. When you are performing a gig set, a highlighted **Close set** button appears in the toolbar and hides automatically once you finish.
+- **Pick your song folder once**: Click the folder icon in the top toolbar (or the button in the empty Songs panel) to choose where your songs live. BandMole scans nested subfolders automatically, displays your folder name and song count, remembers expanded subfolders, and warns you if any files cannot be read. If a remembered folder is moved, deleted, or on a disconnected drive, BandMole remembers it for later restoration while clearly indicating it is unavailable and offering an inline **Choose song library folder** button to pick a new location without errors.
 - **Find songs fast**: Type in the search box to filter by song or folder name. Tap the **`aA`** button if you want case-sensitive matching.
 - **Supported files**: Open ChordPro files (`.cho`, `.crd`, `.chopro`, `.chordpro`, `.pro`) and plain-text lyric sheets (`.txt`).
-- **Quick actions**: From the library toolbar, you can create a brand-new ChordPro song, edit the selected song (or convert a plain-text song to ChordPro), import song metadata from MusicBrainz, or open **Preferences**.
 
 ### 2. Song Performance View
 - **Hands-free auto-scrolling**: Tap **Play** to start smooth, steady vertical scrolling, and tap **Stop** (or simply touch/drag the lyrics) to pause immediately.
-- **Adjust on the fly**: Use the on-screen controls to change **scroll speed** (`1` to `99`), adjust **text size** (your preferred default size is remembered across sessions), or jump straight to the **Start** or **End** of the song. Scroll controls automatically disable when a song already fits on one screen.
+- **Adjust on the fly**: Use the labelled control rail on wide screens—or the compact bottom control bar on narrow screens so lyrics span the full width—to change **scroll speed** (`1` to `99`), adjust **text size** (your preferred default size is remembered across sessions), or jump straight to the **Start** or **End** of the song. Scroll controls automatically disable when a song already fits on one screen.
 - **Transpose chords**: For ChordPro songs, step the key up or down by semitones at any time (plain-text songs keep transposition disabled).
 - **Tap any chord to inspect**: While scrolling is paused, tap any chord name above the lyrics to pop up its fretboard diagram for your active instrument—preferring your saved favorite shape—and star or unstar it right from the popover.
 
@@ -32,6 +34,10 @@ BandMole adapts automatically to your screen size: on wide desktop or tablet scr
 - **Handle missing files gracefully**: If a song file is moved or deleted from disk, it stays visible in your gig highlighted in red so you can remove it or relink it to another file without losing the rest of your setlist.
 - **Performance set mode**: Tap any song inside a gig to enter set mode. Your current gig, set, and song position appear in the header, **Previous / Next** buttons step cleanly from song to song across set boundaries, and the Songs library and panel tabs lock to prevent accidental taps on stage. Tap **Close set** to unlock normal browsing.
 
+![BandMole — Gigs and Setlist Planner](docs/screenshots/gigs_setlist.png)
+
+![BandMole — Active Set Mode and Light Mode with Contextual Close Set Button](docs/screenshots/set_mode_light.png)
+
 ### 4. ChordPro Editor
 - **Write with live preview and outline**: Edit ChordPro source text alongside a live formatted preview and a clickable **Outline** of verses, choruses, bridges, and directives (reorder sections by dragging or using keyboard-accessible move buttons).
 - **Chord & directive palettes**: Tap or drag chords and ChordPro directives straight into your lyrics. Any custom chords or global custom directives you create are saved for future songs.
@@ -39,11 +45,15 @@ BandMole adapts automatically to your screen size: on wide desktop or tablet scr
 - **Safe plain-text conversion**: Plain-text `.txt` files open read-only until you explicitly click **Convert to ChordPro**. Saving writes a separate `.chopro` file (asking for confirmation before overwriting an existing file) while leaving your original `.txt` file untouched.
 - **Unsaved-change protection & shortcuts**: BandMole prompts you to **Save**, **Discard**, or **Cancel** if you leave with unsaved edits, and supports desktop shortcuts (`Ctrl+S` to save, `Esc` to close).
 
+![BandMole — ChordPro Editor with Palettes, Live Preview, and Outline](docs/screenshots/chordpro_editor.png)
+
 ### 5. Chord Charts
 - **Search across three instruments**: Open the **Charts** tab (or the editor picker) and choose **Guitar**, **Bass Guitar**, or **Ukulele**. Search simple or complex chord names—including sharps, flats, slash chords, extensions, and altered chords (such as `F#m7`, `D/F#`, or `G7#9`).
 - **Choose what you want to see**: View **Diagrams**, **Voicings** (notes and intervals), and **Fingerings** (frets, fingers, barres, and fret span) together or filter to a single view. Results combine curated built-in shapes and dynamically generated voicings ranked by playability, with difficulty and match badges.
 - **Left-handed mode & Favorites**: Toggle **Left-handed** to mirror fretboard diagrams across Charts, Editor preview, and Song view. Star your preferred shapes to save them to **Favorites**, browse favorites for the active instrument or across **All instruments**, jump from any favorite to **All voicings**, or copy a ChordPro `{define}` line.
 - **Keyboard shortcuts**: On desktop, use `Ctrl+F` to focus search, `Esc` to clear search, and `Alt+1` / `Alt+2` / `Alt+3` to switch instruments.
+
+![BandMole — Chord Charts for Guitar, Bass Guitar, and Ukulele](docs/screenshots/chord_charts.png)
 
 ### 6. Metadata Import (MusicBrainz)
 - **Look up song details**: Open **Import metadata** from the Songs toolbar or the ChordPro Editor to search MusicBrainz for `title`, `artist`, `album`, `year`, `duration`, `composer`, and `lyricist`. BandMole can pre-fill search terms from your filename or let you search manually.
@@ -51,9 +61,13 @@ BandMole adapts automatically to your screen size: on wide desktop or tablet scr
 - **Flexible editing & offline cache**: Switch between multiple releases without losing your manual edits, enter multiple composers or lyricists (saved as repeated directives), and keep working even offline—previous lookups are cached locally and manual editing stays available. Cancelling leaves your song completely untouched.
 
 ### 7. Preferences & Backup / Restore
-- **Appearance themes**: Choose between **Green Light**, **Green Dark**, **Blue Light**, and **Blue Dark** themes (dark themes are designed for low-light stage use).
+- **Light & Dark mode**: Flip the **Dark mode** switch in Preferences (or use the sun/moon toggle directly on the top toolbar) to switch between a crisp Light appearance for bright rehearsal rooms and a low-glare Dark appearance for stage use.
+- **Backup & Restore (Import / Export)**: Open **Backup & Restore** from Preferences (or the narrow toolbar overflow menu) to save a standard `.zip` backup of your whole library or pick individual gigs, favorite chord charts, global custom directives, portable app preferences, and song files. When importing on another device, BandMole validates the archive first, skips identical local songs automatically, warns you before overwriting any conflicting item (**Overwrite**, **Skip**, **Overwrite All**, **Skip All**, or **Cancel**), surfaces missing song link warnings, and rolls back both database and file changes if anything is cancelled or fails.
 - **Metadata lookup settings**: Configure filename matching, automatic lookup on open, multiple-release selection (**Ask me**, earliest release, or best official match), no-match behavior (allow manual editing or show message only), and clear the local metadata cache.
-- **Backup & Restore (Import / Export)**: Open **Backup & Restore** from Preferences to save a standard `.zip` backup of your whole library or pick individual gigs, favorite chord charts, global custom directives, portable app preferences, and song files. When importing on another device, BandMole validates the archive first, skips identical local songs automatically, warns you before overwriting any conflicting item (**Overwrite**, **Skip**, **Overwrite All**, **Skip All**, or **Cancel**), surfaces missing song link warnings, and rolls back both database and file changes if anything is cancelled or fails.
+
+![BandMole — Preferences](docs/screenshots/preferences.png)
+
+![BandMole — Backup and Restore (ZIP Export / Import)](docs/screenshots/data_transfer.png)
 
 ---
 
@@ -93,6 +107,7 @@ lib/
 `-- src/
     |-- app.dart               # MaterialApp.router configuration and Windows semantics guard
     |-- core/
+    |   |-- app_version.dart
     |   |-- data/
     |   |   |-- bandmole_database.dart
     |   |   `-- sqlite_app_settings_repository.dart
@@ -104,9 +119,7 @@ lib/
     |   |   |-- bandmole_database_provider_io.dart
     |   |   `-- bandmole_database_provider_stub.dart
     |   `-- widgets/
-    |       |-- fretboard_diagram_painter.dart
-    |       |-- tool_tip_raised_button_widget.dart
-    |       `-- tool_tip_rounded_text_widget.dart
+    |       `-- fretboard_diagram_painter.dart
     |-- features/
     |   |-- chordpro_editor/
     |   |   |-- data/             # Io/unsupported song stores, SQLite directives & chord palette
@@ -136,7 +149,7 @@ lib/
     |   |   |-- domain/           # Gig, set, song assignment, repository contract
     |   |   `-- presentation/     # Gigs controller, panel, dialogs, localization
     |   `-- song_loader/
-    |       |-- data/             # SAF library, IO/unsupported scanners, readers, pickers
+    |       |-- data/             # SAF library, IO/unsupported scanners, safe Windows folder picker helper, readers, pickers
     |       |-- domain/           # Song, SongFile, SongLibrary, SongLibraryScanner, SongPathUtils
     |       `-- presentation/     # MainView, SongLoaderController, SongLoaderEffectsListener, providers
     `-- navigation/
@@ -243,3 +256,4 @@ Comprehensive product and technical documentation is maintained in the [`docs/`]
 - [Release 4 Technical Debt](docs/release_4_tech_debt.md) — Release 4 review, resolved findings, implemented improvements, verification baseline, and remaining items
 - [Release 5 Technical Debt](docs/release_5_tech_debt.md) — Release 5 review, unified SQLite consolidation, resolved findings, hard-coded values DB audit, and verification baseline
 - [Release 6 Technical Debt](docs/release_6_tech_debt.md) — Release 6 review, resolved fixes, verification baseline, and final-release sign-off items
+- [User Interface Polish](docs/user_interface_polish.md) — Implemented UI simplification, top application toolbar, Light/Dark mode toggle, and contextual controls

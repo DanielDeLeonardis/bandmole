@@ -15,19 +15,6 @@ import 'package:go_router/go_router.dart';
 class PreferenceView extends ConsumerWidget {
   const PreferenceView({super.key});
 
-  String _localizedThemeLabel(AppTheme theme, AppLocalizations l10n) {
-    switch (theme) {
-      case AppTheme.greenLight:
-        return l10n.themeGreenLight;
-      case AppTheme.greenDark:
-        return l10n.themeGreenDark;
-      case AppTheme.blueLight:
-        return l10n.themeBlueLight;
-      case AppTheme.blueDark:
-        return l10n.themeBlueDark;
-    }
-  }
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n =
@@ -37,7 +24,80 @@ class PreferenceView extends ConsumerWidget {
     final metadataController = ref.read(
       metadataPreferencesControllerProvider.notifier,
     );
+    final themeState = ref.watch(appThemeProvider);
+    final isDarkMode =
+        (themeState.value?.brightness ?? Theme.of(context).brightness) ==
+        Brightness.dark;
     final theme = Theme.of(context);
+
+    final releaseDropdown = DropdownButtonFormField<MetadataReleaseSelectionMode>(
+      key: const ValueKey<String>('pref_metadata_release_selection'),
+      initialValue: metadataPrefs.releaseSelectionMode,
+      isExpanded: true,
+      decoration: InputDecoration(
+        labelText: l10n.metadataPrefsReleaseSelection,
+        border: const OutlineInputBorder(),
+      ),
+      items: <DropdownMenuItem<MetadataReleaseSelectionMode>>[
+        DropdownMenuItem(
+          value: MetadataReleaseSelectionMode.ask,
+          child: Text(
+            l10n.metadataPrefsReleaseAsk,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+        DropdownMenuItem(
+          value: MetadataReleaseSelectionMode.autoEarliest,
+          child: Text(
+            l10n.metadataPrefsReleaseEarliest,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+        DropdownMenuItem(
+          value: MetadataReleaseSelectionMode.autoBestMatch,
+          child: Text(
+            l10n.metadataPrefsReleaseBest,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+      ],
+      onChanged: (mode) {
+        if (mode != null) {
+          metadataController.setReleaseSelectionMode(mode);
+        }
+      },
+    );
+
+    final noMatchDropdown = DropdownButtonFormField<MetadataNoMatchBehavior>(
+      key: const ValueKey<String>('pref_metadata_no_match_behavior'),
+      initialValue: metadataPrefs.noMatchBehavior,
+      isExpanded: true,
+      decoration: InputDecoration(
+        labelText: l10n.metadataPrefsNoMatchBehavior,
+        border: const OutlineInputBorder(),
+      ),
+      items: <DropdownMenuItem<MetadataNoMatchBehavior>>[
+        DropdownMenuItem(
+          value: MetadataNoMatchBehavior.allowManualEdit,
+          child: Text(
+            l10n.metadataPrefsNoMatchManual,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+        DropdownMenuItem(
+          value: MetadataNoMatchBehavior.showMessageOnly,
+          child: Text(
+            l10n.metadataPrefsNoMatchMessageOnly,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+      ],
+      onChanged: (behavior) {
+        if (behavior != null) {
+          metadataController.setNoMatchBehavior(behavior);
+        }
+      },
+    );
 
     return CallbackShortcuts(
       bindings: <ShortcutActivator, VoidCallback>{
@@ -48,150 +108,178 @@ class PreferenceView extends ConsumerWidget {
       child: Focus(
         autofocus: true,
         child: Scaffold(
-          appBar: AppBar(title: Text(l10n.preferences)),
-          body: ListView(
-        padding: const EdgeInsets.all(12),
-        children: [
-          Text(
-            l10n.themePreferencesHeading,
-            style: theme.textTheme.titleMedium,
-          ),
-          const SizedBox(height: 8),
-          ...AppTheme.values.map(
-            (itemAppTheme) => Card(
-              color: appThemeData[itemAppTheme]!.primaryColor,
-              child: ListTile(
-                title: Text(
-                  _localizedThemeLabel(itemAppTheme, l10n),
-                  style: appThemeData[itemAppTheme]!.textTheme.bodyLarge,
-                ),
-                onTap: () {
-                  ref
-                      .read(appThemeProvider.notifier)
-                      .setAppTheme(itemAppTheme);
-                },
+          appBar: AppBar(
+            title: Text(l10n.preferences),
+            bottom: PreferredSize(
+              preferredSize: const Size.fromHeight(1),
+              child: Divider(
+                height: 1,
+                color: theme.colorScheme.outlineVariant.withValues(alpha: 0.6),
               ),
             ),
           ),
-          const Divider(height: 32),
-          Text(
-            l10n.metadataPrefsHeading,
-            style: theme.textTheme.titleMedium,
-          ),
-          const SizedBox(height: 8),
-          SwitchListTile(
-            key: const ValueKey<String>('pref_metadata_filename_matching'),
-            title: Text(l10n.metadataPrefsFilenameMatching),
-            subtitle: Text(l10n.metadataPrefsFilenameMatchingSubtitle),
-            value: metadataPrefs.enableFilenameMatching,
-            onChanged: metadataController.setEnableFilenameMatching,
-          ),
-          SwitchListTile(
-            key: const ValueKey<String>('pref_metadata_auto_lookup'),
-            title: Text(l10n.metadataPrefsAutomaticLookup),
-            subtitle: Text(l10n.metadataPrefsAutomaticLookupSubtitle),
-            value: metadataPrefs.enableAutomaticLookup,
-            onChanged: metadataController.setEnableAutomaticLookup,
-          ),
-          const SizedBox(height: 8),
-          DropdownButtonFormField<MetadataReleaseSelectionMode>(
-            key: const ValueKey<String>('pref_metadata_release_selection'),
-            initialValue: metadataPrefs.releaseSelectionMode,
-            decoration: InputDecoration(
-              labelText: l10n.metadataPrefsReleaseSelection,
-              border: const OutlineInputBorder(),
-            ),
-            items: <DropdownMenuItem<MetadataReleaseSelectionMode>>[
-              DropdownMenuItem(
-                value: MetadataReleaseSelectionMode.ask,
-                child: Text(l10n.metadataPrefsReleaseAsk),
-              ),
-              DropdownMenuItem(
-                value: MetadataReleaseSelectionMode.autoEarliest,
-                child: Text(l10n.metadataPrefsReleaseEarliest),
-              ),
-              DropdownMenuItem(
-                value: MetadataReleaseSelectionMode.autoBestMatch,
-                child: Text(l10n.metadataPrefsReleaseBest),
-              ),
-            ],
-            onChanged: (mode) {
-              if (mode != null) {
-                metadataController.setReleaseSelectionMode(mode);
-              }
-            },
-          ),
-          const SizedBox(height: 12),
-          DropdownButtonFormField<MetadataNoMatchBehavior>(
-            key: const ValueKey<String>('pref_metadata_no_match_behavior'),
-            initialValue: metadataPrefs.noMatchBehavior,
-            decoration: InputDecoration(
-              labelText: l10n.metadataPrefsNoMatchBehavior,
-              border: const OutlineInputBorder(),
-            ),
-            items: <DropdownMenuItem<MetadataNoMatchBehavior>>[
-              DropdownMenuItem(
-                value: MetadataNoMatchBehavior.allowManualEdit,
-                child: Text(l10n.metadataPrefsNoMatchManual),
-              ),
-              DropdownMenuItem(
-                value: MetadataNoMatchBehavior.showMessageOnly,
-                child: Text(l10n.metadataPrefsNoMatchMessageOnly),
-              ),
-            ],
-            onChanged: (behavior) {
-              if (behavior != null) {
-                metadataController.setNoMatchBehavior(behavior);
-              }
-            },
-          ),
-          const SizedBox(height: 12),
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: OutlinedButton.icon(
-              key: const ValueKey<String>('pref_metadata_clear_cache'),
-              onPressed: () async {
-                await ref.read(metadataCacheRepositoryProvider).clear();
-                if (!context.mounted) return;
-                ScaffoldMessenger.of(context)
-                  ..clearSnackBars()
-                  ..showSnackBar(
-                    SnackBar(content: Text(l10n.metadataPrefsCacheCleared)),
-                  );
-              },
-              icon: const Icon(Icons.delete_sweep_outlined),
-              label: Text(l10n.metadataPrefsClearCache),
-            ),
-          ),
-          const Divider(height: 32),
-          Text(
-            l10n.dataTransferPrefsHeading,
-            style: theme.textTheme.titleMedium,
-          ),
-          const SizedBox(height: 8),
-          Card(
-            child: ListTile(
-              key: const ValueKey<String>('pref_open_data_transfer'),
-              leading: const Icon(Icons.import_export),
-              title: Text(l10n.dataTransferOpenButton),
-              subtitle: Text(l10n.dataTransferOpenSubtitle),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () {
-                final router = GoRouter.maybeOf(context);
-                if (router != null) {
-                  context.pushNamed(AppRoutes.dataTransfer);
-                } else {
-                  Navigator.of(context).push<void>(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const DataTransferView(),
+          body: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 720),
+              child: ListView(
+                padding: const EdgeInsets.all(16),
+                children: [
+                  Text(
+                    l10n.themePreferencesHeading,
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      color: theme.colorScheme.primary,
+                      fontWeight: FontWeight.w600,
                     ),
-                  );
-                }
-              },
+                  ),
+                  const SizedBox(height: 8),
+                  Card(
+                    child: SwitchListTile(
+                      key: const ValueKey<String>('pref_dark_mode_switch'),
+                      secondary: Icon(
+                        isDarkMode
+                            ? Icons.dark_mode_outlined
+                            : Icons.light_mode_outlined,
+                      ),
+                      title: Text(l10n.prefDarkModeTitle),
+                      subtitle: Text(l10n.prefDarkModeSubtitle),
+                      value: isDarkMode,
+                      onChanged: (dark) {
+                        ref
+                            .read(appThemeProvider.notifier)
+                            .setAppTheme(dark ? AppTheme.dark : AppTheme.light);
+                      },
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  Text(
+                    l10n.dataTransferPrefsHeading,
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      color: theme.colorScheme.primary,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Card(
+                    child: ListTile(
+                      key: const ValueKey<String>('pref_open_data_transfer'),
+                      leading: const Icon(Icons.import_export),
+                      title: Text(l10n.dataTransferOpenButton),
+                      subtitle: Text(l10n.dataTransferOpenSubtitle),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () {
+                        final router = GoRouter.maybeOf(context);
+                        if (router != null) {
+                          context.pushNamed(AppRoutes.dataTransfer);
+                        } else {
+                          Navigator.of(context).push<void>(
+                            MaterialPageRoute<void>(
+                              builder: (_) => const DataTransferView(),
+                            ),
+                          );
+                        }
+                      },
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  Text(
+                    l10n.metadataPrefsHeading,
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      color: theme.colorScheme.primary,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          SwitchListTile(
+                            key: const ValueKey<String>(
+                              'pref_metadata_filename_matching',
+                            ),
+                            title: Text(l10n.metadataPrefsFilenameMatching),
+                            subtitle: Text(
+                              l10n.metadataPrefsFilenameMatchingSubtitle,
+                            ),
+                            value: metadataPrefs.enableFilenameMatching,
+                            onChanged:
+                                metadataController.setEnableFilenameMatching,
+                          ),
+                          SwitchListTile(
+                            key: const ValueKey<String>(
+                              'pref_metadata_auto_lookup',
+                            ),
+                            title: Text(l10n.metadataPrefsAutomaticLookup),
+                            subtitle: Text(
+                              l10n.metadataPrefsAutomaticLookupSubtitle,
+                            ),
+                            value: metadataPrefs.enableAutomaticLookup,
+                            onChanged:
+                                metadataController.setEnableAutomaticLookup,
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                            child: LayoutBuilder(
+                              builder: (context, constraints) {
+                                if (constraints.maxWidth >= 560) {
+                                  return Row(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Expanded(child: releaseDropdown),
+                                      const SizedBox(width: 12),
+                                      Expanded(child: noMatchDropdown),
+                                    ],
+                                  );
+                                }
+                                return Column(
+                                  children: [
+                                    releaseDropdown,
+                                    const SizedBox(height: 12),
+                                    noMatchDropdown,
+                                  ],
+                                );
+                              },
+                            ),
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                            child: Align(
+                              alignment: AlignmentDirectional.centerStart,
+                              child: OutlinedButton.icon(
+                                key: const ValueKey<String>(
+                                  'pref_metadata_clear_cache',
+                                ),
+                                onPressed: () async {
+                                  await ref
+                                      .read(metadataCacheRepositoryProvider)
+                                      .clear();
+                                  if (!context.mounted) return;
+                                  ScaffoldMessenger.of(context)
+                                    ..clearSnackBars()
+                                    ..showSnackBar(
+                                      SnackBar(
+                                        content: Text(
+                                          l10n.metadataPrefsCacheCleared,
+                                        ),
+                                      ),
+                                    );
+                                },
+                                icon: const Icon(Icons.delete_sweep_outlined),
+                                label: Text(l10n.metadataPrefsClearCache),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
-        ],
-      ),
         ),
       ),
     );

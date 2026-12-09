@@ -403,10 +403,13 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // Verify localized theme labels are displayed (not raw enum names).
-    expect(find.text('Green Light'), findsOneWidget);
-    expect(find.text('Blue Dark'), findsOneWidget);
-    expect(find.text('AppTheme.greenLight'), findsNothing);
+    // Verify simplified dark mode switch is displayed (not raw enum names).
+    expect(
+      find.byKey(const ValueKey<String>('pref_dark_mode_switch')),
+      findsOneWidget,
+    );
+    expect(find.text('Dark mode'), findsOneWidget);
+    expect(find.text('AppTheme.dark'), findsNothing);
 
     // Toggle metadata preferences and clear cache.
     await tester.scrollUntilVisible(

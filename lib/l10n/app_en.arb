@@ -344,5 +344,19 @@
   "dataTransferErrorMissingManifest": "The backup archive is missing manifest.json.",
   "dataTransferErrorUnsupportedVersion": "This backup archive uses an unsupported schema version.",
   "dataTransferErrorInvalidSchema": "The backup archive contains invalid or incomplete data.",
-  "dataTransferErrorUnsafePath": "The backup archive contains an invalid or unsafe song path."
+  "dataTransferErrorUnsafePath": "The backup archive contains an invalid or unsafe song path.",
+  "switchToLightMode": "Switch to light mode",
+  "switchToDarkMode": "Switch to dark mode",
+  "themeLight": "Light",
+  "themeDark": "Dark",
+  "prefDarkModeTitle": "Dark mode",
+  "prefDarkModeSubtitle": "Low-glare dark appearance for stage use.",
+  "moreActions": "More actions",
+  "songCount": "{count, plural, =1{1 song} other{{count} songs}}",
+  "@songCount": {"placeholders": {"count": {"type": "int"}}},
+  "noLibraryEmptyGuidance": "Choose a folder containing your ChordPro or lyric files.",
+  "songControlsText": "TEXT",
+  "songControlsKey": "KEY",
+  "songControlsScroll": "SCROLL",
+  "songControlsSpeed": "SPEED"
 }

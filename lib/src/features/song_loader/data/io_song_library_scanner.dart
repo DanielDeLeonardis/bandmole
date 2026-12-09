@@ -21,8 +21,17 @@ class IoSongLibraryScanner implements SongLibraryScanner {
     }
 
     final rootDirectory = Directory(rootPath);
-    if (!rootDirectory.existsSync()) {
-      return const SongLibraryScanResult(songs: <SongFile>[]);
+    var rootExists = false;
+    try {
+      rootExists = rootDirectory.existsSync();
+    } on FileSystemException {
+      rootExists = false;
+    }
+    if (!rootExists) {
+      return const SongLibraryScanResult(
+        songs: <SongFile>[],
+        rootUnavailable: true,
+      );
     }
 
     final files = <SongFile>[];

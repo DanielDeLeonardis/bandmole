@@ -12,7 +12,7 @@ class MyApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final themeAsync = ref.watch(appThemeProvider);
-    final themeData = themeAsync.value ?? appThemeData[AppTheme.blueDark]!;
+    final themeData = themeAsync.value ?? appThemeData[AppTheme.dark]!;
 
     final app = MaterialApp.router(
       onGenerateTitle: (context) => AppLocalizations.of(context).appTitle,
