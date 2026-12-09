@@ -841,4 +841,207 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get metadataDirectivePreview => 'ChordPro directives to write';
+
+  @override
+  String get dataTransferTitle => 'Backup & Restore';
+
+  @override
+  String get dataTransferPrefsHeading => 'Backup & Restore (Import / Export)';
+
+  @override
+  String get dataTransferOpenButton => 'Import or Export Data';
+
+  @override
+  String get dataTransferOpenSubtitle =>
+      'Export or restore gigs, favorites, custom directives, settings, and songs as a portable ZIP archive.';
+
+  @override
+  String get dataTransferExportTab => 'Export';
+
+  @override
+  String get dataTransferImportTab => 'Import';
+
+  @override
+  String get dataTransferSelectAll => 'Select all';
+
+  @override
+  String get dataTransferClearAll => 'Clear all';
+
+  @override
+  String get dataTransferCategoryGigs => 'Gigs & Sets';
+
+  @override
+  String get dataTransferCategoryFavorites => 'Favorite Chord Charts';
+
+  @override
+  String get dataTransferCategoryDirectives => 'Custom Directives';
+
+  @override
+  String get dataTransferCategorySettings => 'Settings & Preferences';
+
+  @override
+  String get dataTransferCategorySongs => 'Song Files';
+
+  @override
+  String get dataTransferNoItems => 'No items available.';
+
+  @override
+  String get dataTransferExportButton => 'Export to ZIP';
+
+  @override
+  String dataTransferExportSuccess(String path) {
+    return 'Backup exported to $path.';
+  }
+
+  @override
+  String dataTransferExportFailed(String error) {
+    return 'Export failed: $error';
+  }
+
+  @override
+  String get dataTransferPickArchiveButton => 'Choose ZIP Archive';
+
+  @override
+  String get dataTransferImportButton => 'Import Selected';
+
+  @override
+  String dataTransferArchiveLoaded(String fileName, int version) {
+    return 'Loaded $fileName (schema v$version).';
+  }
+
+  @override
+  String dataTransferArchiveInvalid(String error) {
+    return 'Invalid backup archive: $error';
+  }
+
+  @override
+  String dataTransferImportFailed(String error) {
+    return 'Import failed and all changes were rolled back: $error';
+  }
+
+  @override
+  String get dataTransferImportCancelled =>
+      'Import cancelled. No changes were made.';
+
+  @override
+  String get dataTransferConflictTitle => 'Overwrite existing item?';
+
+  @override
+  String dataTransferConflictBody(String label) {
+    return '\"$label\" already exists locally and differs from the archive.';
+  }
+
+  @override
+  String dataTransferConflictExisting(String summary) {
+    return 'Local: $summary';
+  }
+
+  @override
+  String dataTransferConflictIncoming(String summary) {
+    return 'Archive: $summary';
+  }
+
+  @override
+  String get dataTransferActionOverwrite => 'Overwrite';
+
+  @override
+  String get dataTransferActionSkip => 'Skip';
+
+  @override
+  String get dataTransferActionOverwriteAll => 'Overwrite All';
+
+  @override
+  String get dataTransferActionSkipAll => 'Skip All';
+
+  @override
+  String get dataTransferSummaryTitle => 'Import Complete';
+
+  @override
+  String dataTransferSummaryCounts(int imported, int overwritten, int skipped) {
+    return 'Imported: $imported · Overwritten: $overwritten · Skipped: $skipped';
+  }
+
+  @override
+  String dataTransferSummaryIdenticalSongs(int count) {
+    return 'Identical local songs retained without prompting: $count';
+  }
+
+  @override
+  String dataTransferWarningsHeading(int count) {
+    return 'Archive warnings ($count)';
+  }
+
+  @override
+  String get dataTransferNoLibraryWarning =>
+      'No song library folder is configured; song files cannot be exported or extracted until a folder is chosen.';
+
+  @override
+  String get dataTransferExportDialogTitle => 'Export BandMole Backup';
+
+  @override
+  String dataTransferSetCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sets',
+      one: '1 set',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String dataTransferByteCount(int count) {
+    return '$count bytes';
+  }
+
+  @override
+  String get dataTransferSettingTheme => 'Appearance theme';
+
+  @override
+  String get dataTransferSettingChartInstrument => 'Active chart instrument';
+
+  @override
+  String get dataTransferSettingLeftHanded => 'Left-handed chord diagrams';
+
+  @override
+  String get dataTransferSettingDefaultFontSize => 'Default lyrics font size';
+
+  @override
+  String get dataTransferSettingEditorHintDismissed =>
+      'ChordPro editor hint dismissed';
+
+  @override
+  String get dataTransferSettingMetadataPrefs => 'Metadata lookup preferences';
+
+  @override
+  String get dataTransferSettingEditorChords => 'Custom editor chord palette';
+
+  @override
+  String get dataTransferValueEnabled => 'Enabled';
+
+  @override
+  String get dataTransferValueDisabled => 'Disabled';
+
+  @override
+  String get dataTransferValueCustomConfig => 'Custom configuration';
+
+  @override
+  String get dataTransferErrorCorruptedZip =>
+      'The selected file is not a valid or readable BandMole ZIP archive.';
+
+  @override
+  String get dataTransferErrorMissingManifest =>
+      'The backup archive is missing manifest.json.';
+
+  @override
+  String get dataTransferErrorUnsupportedVersion =>
+      'This backup archive uses an unsupported schema version.';
+
+  @override
+  String get dataTransferErrorInvalidSchema =>
+      'The backup archive contains invalid or incomplete data.';
+
+  @override
+  String get dataTransferErrorUnsafePath =>
+      'The backup archive contains an invalid or unsafe song path.';
 }

@@ -1,6 +1,7 @@
 import 'dart:io';
 
 const featureRoots = <String, String>{
+  'core': 'lib/src/core/',
   'song_loader': 'lib/src/features/song_loader/',
   'lyrics_scroller': 'lib/src/features/lyrics_scroller/',
   'preferences': 'lib/src/features/preferences/',
@@ -8,6 +9,7 @@ const featureRoots = <String, String>{
   'chordpro_editor': 'lib/src/features/chordpro_editor/',
   'song_charts': 'lib/src/features/song_charts/',
   'metadata': 'lib/src/features/metadata/',
+  'data_transfer': 'lib/src/features/data_transfer/',
   'navigation': 'lib/src/navigation/',
 };
 

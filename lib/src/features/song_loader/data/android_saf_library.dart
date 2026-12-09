@@ -40,6 +40,7 @@ class AndroidSafLibrary {
     String? relativePath,
     required String text,
     bool overwrite = false,
+    bool createSubfolders = false,
   }) async {
     final savedUri = await _channel.invokeMethod<String>('writeSong', {
       'uri': uri,
@@ -47,10 +48,18 @@ class AndroidSafLibrary {
       'relativePath': relativePath,
       'text': text,
       'overwrite': overwrite,
+      'createSubfolders': createSubfolders,
     });
     if (savedUri == null) {
       throw StateError('Android did not return the saved song URI.');
     }
     return savedUri;
+  }
+
+  Future<bool> deleteDocument(String documentUri) async {
+    final deleted = await _channel.invokeMethod<bool>('deleteDocument', {
+      'uri': documentUri,
+    });
+    return deleted ?? false;
   }
 }

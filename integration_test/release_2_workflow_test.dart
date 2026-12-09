@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:bandmole/src/core/providers/bandmole_database_provider.dart';
 import 'package:bandmole/src/features/song_groups/data/sqlite_gig_repository.dart';
 import 'package:bandmole/src/features/song_groups/domain/gig.dart';
 import 'package:bandmole/src/features/song_groups/presentation/providers/gig_repository_provider.dart';
@@ -52,6 +53,7 @@ void main() {
         await tester.pumpWidget(
           ProviderScope(
             overrides: [
+              bandMoleDatabaseProvider.overrideWithValue(null),
               gigRepositoryProvider.overrideWithValue(gigRepository),
             ],
             child: MaterialApp(
@@ -65,6 +67,7 @@ void main() {
       await pumpApp(repository);
       await tester.tap(find.byTooltip('Choose song library folder'));
       await tester.pumpAndSettle();
+      await _waitForFinder(tester, find.text('opening.txt'));
       await tester.tap(find.byKey(const ValueKey<String>('gigs_tab')));
       await tester.pumpAndSettle();
 
@@ -88,18 +91,35 @@ void main() {
         tester,
         (gig) => gig.sets.any((set) => set.title == 'Encore'),
       );
+      await tester.pumpAndSettle();
+
+      // On narrow viewports (< 960 px), Songs is a separate tab from Gigs.
+      final songsTabFinder = find.descendant(
+        of: find.byType(TabBar),
+        matching: find.text('Songs'),
+      );
+      final isNarrowLayout = songsTabFinder.evaluate().isNotEmpty;
+      if (isNarrowLayout) {
+        await tester.tap(songsTabFinder);
+        await tester.pumpAndSettle();
+      }
 
       for (final name in ['opening.txt', 'encore.txt']) {
         final songPath = '${library.path}${Platform.pathSeparator}$name';
-        await tester.tap(
-          find.byKey(ValueKey<String>('add_song_btn_$songPath')),
-        );
+        final addButton = find.byKey(ValueKey<String>('add_song_btn_$songPath'));
+        await _waitForFinder(tester, addButton);
+        await tester.tap(addButton);
         await tester.pumpAndSettle();
         gig = await _waitForGig(
           repository,
           tester,
           (gig) => gig.allSongs.any((song) => song.displayName == name),
         );
+      }
+
+      if (isNarrowLayout) {
+        await tester.tap(find.byKey(const ValueKey<String>('gigs_tab')));
+        await tester.pumpAndSettle();
       }
 
       final encoreSet = gig.sets.singleWhere((set) => set.title == 'Encore');
@@ -206,7 +226,10 @@ void main() {
 
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [gigRepositoryProvider.overrideWithValue(repository)],
+        overrides: [
+          bandMoleDatabaseProvider.overrideWithValue(null),
+          gigRepositoryProvider.overrideWithValue(repository),
+        ],
         child: const MaterialApp(home: MainView()),
       ),
     );
@@ -274,9 +297,18 @@ Future<Gig> _waitForGig(
   throw TestFailure('The requested gig state was not persisted.');
 }
 
+Future<void> _waitForFinder(WidgetTester tester, Finder finder) async {
+  for (var attempt = 0; attempt < 100; attempt++) {
+    if (finder.evaluate().isNotEmpty) return;
+    await tester.pump(const Duration(milliseconds: 25));
+  }
+  throw TestFailure('Timed out waiting for widget matching $finder.');
+}
+
 Future<void> _tabUntilGigsSelected(WidgetTester tester) async {
   final tabBarFinder = find.byType(TabBar);
   final tabBar = tester.widget<TabBar>(tabBarFinder);
+  final gigsTabFinder = find.byKey(const ValueKey<String>('gigs_tab'));
   final gigsIndex = tabBar.tabs.indexWhere(
     (tab) => tab.key == const ValueKey<String>('gigs_tab'),
   );
@@ -284,12 +316,19 @@ Future<void> _tabUntilGigsSelected(WidgetTester tester) async {
     throw TestFailure('The Gigs tab is not present in the current layout.');
   }
 
-  for (var attempt = 0; attempt < 24; attempt++) {
-    if (tester.widget<TabBar>(tabBarFinder).controller!.index == gigsIndex) {
-      return;
-    }
-    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
-    await tester.pumpAndSettle();
+  final gigsTabInkWell = find
+      .ancestor(of: gigsTabFinder, matching: find.byType(InkWell))
+      .first;
+  await _tabUntilFocused(tester, gigsTabInkWell);
+  await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+  await tester.pumpAndSettle();
+  if (tester.widget<TabBar>(tabBarFinder).controller!.index == gigsIndex) {
+    return;
+  }
+  await tester.sendKeyEvent(LogicalKeyboardKey.space);
+  await tester.pumpAndSettle();
+  if (tester.widget<TabBar>(tabBarFinder).controller!.index == gigsIndex) {
+    return;
   }
   throw TestFailure('Tab traversal did not select the Gigs panel.');
 }
@@ -316,14 +355,16 @@ Future<void> _tabUntilFocused(WidgetTester tester, Finder finder) async {
         focusHistory.add(currentFocus);
       }
       final matchingElements = finder.evaluate().toSet();
-      var matches = false;
-      primaryContext.visitAncestorElements((ancestor) {
-        if (matchingElements.contains(ancestor)) {
-          matches = true;
-          return false;
-        }
-        return true;
-      });
+      var matches = matchingElements.contains(primaryContext);
+      if (!matches) {
+        primaryContext.visitAncestorElements((ancestor) {
+          if (matchingElements.contains(ancestor)) {
+            matches = true;
+            return false;
+          }
+          return true;
+        });
+      }
       if (matches) return;
     }
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);

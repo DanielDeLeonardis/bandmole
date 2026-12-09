@@ -318,6 +318,7 @@ class _FakeSafLibrary extends AndroidSafLibrary {
     String? relativePath,
     required String text,
     bool overwrite = false,
+    bool createSubfolders = false,
   }) async {
     lastUri = uri;
     lastTreeUri = treeUri;

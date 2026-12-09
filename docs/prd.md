@@ -4,7 +4,7 @@
 
 BandMole is an offline-first song management and performance application for solo musicians and bands, with the primary emphasis on the individual musician workflow. The product must remain useful without network access and should degrade gracefully when network-backed features are unavailable.
 
-> Current implementation status: Releases 1 (Songs Panel and lyrics performance), 2 (Song Groups), 3 (ChordPro Editor on desktop; Android SAF device verification open), 4 (Song Charts for guitar, bass guitar, and ukulele), and 5 (MusicBrainz Metadata lookup and review) are implemented. Release 6 describes planned product work; platform-specific and verification limits are recorded in [Release 2 Technical Debt](release_2_tech_debt.md), [Release 3 Technical Debt](release_3_tech_debt.md), [Release 4 Technical Debt](release_4_tech_debt.md), and [Release 5 Technical Debt](release_5_tech_debt.md).
+> Current implementation status: Releases 1 (Songs Panel and lyrics performance), 2 (Song Groups), 3 (ChordPro Editor on desktop; Android SAF device verification open), 4 (Song Charts for guitar, bass guitar, and ukulele), 5 (MusicBrainz Metadata lookup and review), and 6 (Data Import and Export on desktop; Android SAF device verification open) are implemented. Platform-specific and verification limits are recorded in [Release 2 Technical Debt](release_2_tech_debt.md), [Release 3 Technical Debt](release_3_tech_debt.md), [Release 4 Technical Debt](release_4_tech_debt.md), and [Release 5 Technical Debt](release_5_tech_debt.md).
 
 ## 2. Product Goals
 

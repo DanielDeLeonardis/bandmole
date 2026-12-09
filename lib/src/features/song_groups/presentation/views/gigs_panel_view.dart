@@ -62,12 +62,15 @@ class _GigsPanelViewState extends ConsumerState<GigsPanelView> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.rootDirectory != widget.rootDirectory ||
         oldWidget.librarySongs != widget.librarySongs) {
-      ref
-          .read(gigsControllerProvider.notifier)
-          .loadGigs(
-            rootDirectory: widget.rootDirectory,
-            availableRelativePaths: _availableRelativePaths,
-          );
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        ref
+            .read(gigsControllerProvider.notifier)
+            .loadGigs(
+              rootDirectory: widget.rootDirectory,
+              availableRelativePaths: _availableRelativePaths,
+            );
+      });
     }
   }
 

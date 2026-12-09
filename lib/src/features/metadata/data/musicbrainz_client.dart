@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:bandmole/src/core/app_version.dart';
 import 'package:bandmole/src/features/metadata/data/rate_limiter.dart';
 import 'package:bandmole/src/features/metadata/domain/metadata_lookup_models.dart';
 import 'package:bandmole/src/features/metadata/domain/metadata_remote_source.dart';
@@ -8,10 +9,7 @@ import 'package:bandmole/src/features/metadata/domain/song_metadata.dart';
 import 'package:http/http.dart' as http;
 
 class MusicBrainzClient implements MetadataRemoteSource {
-  static const String appVersion = String.fromEnvironment(
-    'BANDMOLE_VERSION',
-    defaultValue: '1.0.0',
-  );
+  static const String appVersion = kBandMoleAppVersion;
   static const String defaultUserAgent =
       'BandMole/$appVersion (https://github.com/bandmole/bandmole)';
 

@@ -6,7 +6,7 @@
 
 ## 1. Overview & Objectives
 
-BandMole implements the Release 1 Songs Panel, Release 2 Song Groups, Release 3 ChordPro Editor (desktop; Android SAF device write verification open), Release 4 Song Charts, and Release 5 Metadata (desktop verified) workflows. These recommendations record completed structural changes and guidance for the remaining release (Release 6 Data Import and Export), especially the layered Presentation / Domain / Data approach.
+BandMole implements the Release 1 Songs Panel, Release 2 Song Groups, Release 3 ChordPro Editor (desktop; Android SAF device write verification open), Release 4 Song Charts, Release 5 Metadata (desktop verified), and Release 6 Data Import and Export (desktop verified; Android SAF device verification open) workflows. These recommendations record completed structural changes and architectural conventions—especially the layered Presentation / Domain / Data approach—for ongoing maintenance and future platform expansion (Linux and Web).
 
 Key goals of these recommendations:
 1. Eliminate redundant state channels between UI components.
@@ -56,7 +56,7 @@ When `jumpToStart()` is called, the notifier sets `pendingCommand = ScrollComman
 Implemented in the current codebase.
 
 ### Result
-The implemented app lives under a feature-first tree in `lib/src/`, including the layered Release 3 `chordpro_editor`, Release 4 `song_charts`, and Release 5 `metadata` features plus shared UI primitives (`core/widgets/fretboard_diagram_painter.dart`); Release 6 extends the same structure for Data Import and Export:
+The implemented app lives under a feature-first tree in `lib/src/`, including the layered Release 3 `chordpro_editor`, Release 4 `song_charts`, Release 5 `metadata`, and Release 6 `data_transfer` features plus shared SQLite/settings infrastructure and UI primitives (`core/widgets/fretboard_diagram_painter.dart`):
 
 ```text
 lib/
@@ -69,6 +69,10 @@ lib/
 |   |   `-- widgets/
 |   |-- features/
 |   |   |-- chordpro_editor/
+|   |   |   |-- data/
+|   |   |   |-- domain/
+|   |   |   `-- presentation/
+|   |   |-- data_transfer/
 |   |   |   |-- data/
 |   |   |   |-- domain/
 |   |   |   `-- presentation/

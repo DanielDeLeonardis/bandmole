@@ -2,6 +2,7 @@ import 'package:bandmole/l10n/app_localizations_fallback.dart';
 import 'package:bandmole/l10n/generated/app_localizations.dart';
 import 'package:bandmole/src/features/chordpro_editor/domain/chordpro_document.dart';
 import 'package:bandmole/src/features/chordpro_editor/presentation/views/chordpro_editor_view.dart';
+import 'package:bandmole/src/features/data_transfer/presentation/views/data_transfer_view.dart';
 import 'package:bandmole/src/features/lyrics_scroller/presentation/providers/auto_scrollable_text_provider.dart';
 import 'package:bandmole/src/features/lyrics_scroller/presentation/views/song_view.dart';
 import 'package:bandmole/src/features/metadata/presentation/views/metadata_review_view.dart';
@@ -89,6 +90,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             builder: (context, state) => MetadataReviewView(
               request: state.extra! as MetadataReviewRequest,
             ),
+          ),
+          GoRoute(
+            name: AppRoutes.dataTransfer,
+            path: 'data-transfer',
+            builder: (context, state) => const DataTransferView(),
           ),
         ],
       ),

@@ -1593,6 +1593,330 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'ChordPro directives to write'**
   String get metadataDirectivePreview;
+
+  /// No description provided for @dataTransferTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup & Restore'**
+  String get dataTransferTitle;
+
+  /// No description provided for @dataTransferPrefsHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup & Restore (Import / Export)'**
+  String get dataTransferPrefsHeading;
+
+  /// No description provided for @dataTransferOpenButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Import or Export Data'**
+  String get dataTransferOpenButton;
+
+  /// No description provided for @dataTransferOpenSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Export or restore gigs, favorites, custom directives, settings, and songs as a portable ZIP archive.'**
+  String get dataTransferOpenSubtitle;
+
+  /// No description provided for @dataTransferExportTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Export'**
+  String get dataTransferExportTab;
+
+  /// No description provided for @dataTransferImportTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Import'**
+  String get dataTransferImportTab;
+
+  /// No description provided for @dataTransferSelectAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Select all'**
+  String get dataTransferSelectAll;
+
+  /// No description provided for @dataTransferClearAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear all'**
+  String get dataTransferClearAll;
+
+  /// No description provided for @dataTransferCategoryGigs.
+  ///
+  /// In en, this message translates to:
+  /// **'Gigs & Sets'**
+  String get dataTransferCategoryGigs;
+
+  /// No description provided for @dataTransferCategoryFavorites.
+  ///
+  /// In en, this message translates to:
+  /// **'Favorite Chord Charts'**
+  String get dataTransferCategoryFavorites;
+
+  /// No description provided for @dataTransferCategoryDirectives.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom Directives'**
+  String get dataTransferCategoryDirectives;
+
+  /// No description provided for @dataTransferCategorySettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings & Preferences'**
+  String get dataTransferCategorySettings;
+
+  /// No description provided for @dataTransferCategorySongs.
+  ///
+  /// In en, this message translates to:
+  /// **'Song Files'**
+  String get dataTransferCategorySongs;
+
+  /// No description provided for @dataTransferNoItems.
+  ///
+  /// In en, this message translates to:
+  /// **'No items available.'**
+  String get dataTransferNoItems;
+
+  /// No description provided for @dataTransferExportButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Export to ZIP'**
+  String get dataTransferExportButton;
+
+  /// No description provided for @dataTransferExportSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup exported to {path}.'**
+  String dataTransferExportSuccess(String path);
+
+  /// No description provided for @dataTransferExportFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Export failed: {error}'**
+  String dataTransferExportFailed(String error);
+
+  /// No description provided for @dataTransferPickArchiveButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose ZIP Archive'**
+  String get dataTransferPickArchiveButton;
+
+  /// No description provided for @dataTransferImportButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Import Selected'**
+  String get dataTransferImportButton;
+
+  /// No description provided for @dataTransferArchiveLoaded.
+  ///
+  /// In en, this message translates to:
+  /// **'Loaded {fileName} (schema v{version}).'**
+  String dataTransferArchiveLoaded(String fileName, int version);
+
+  /// No description provided for @dataTransferArchiveInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Invalid backup archive: {error}'**
+  String dataTransferArchiveInvalid(String error);
+
+  /// No description provided for @dataTransferImportFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Import failed and all changes were rolled back: {error}'**
+  String dataTransferImportFailed(String error);
+
+  /// No description provided for @dataTransferImportCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Import cancelled. No changes were made.'**
+  String get dataTransferImportCancelled;
+
+  /// No description provided for @dataTransferConflictTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Overwrite existing item?'**
+  String get dataTransferConflictTitle;
+
+  /// No description provided for @dataTransferConflictBody.
+  ///
+  /// In en, this message translates to:
+  /// **'\"{label}\" already exists locally and differs from the archive.'**
+  String dataTransferConflictBody(String label);
+
+  /// No description provided for @dataTransferConflictExisting.
+  ///
+  /// In en, this message translates to:
+  /// **'Local: {summary}'**
+  String dataTransferConflictExisting(String summary);
+
+  /// No description provided for @dataTransferConflictIncoming.
+  ///
+  /// In en, this message translates to:
+  /// **'Archive: {summary}'**
+  String dataTransferConflictIncoming(String summary);
+
+  /// No description provided for @dataTransferActionOverwrite.
+  ///
+  /// In en, this message translates to:
+  /// **'Overwrite'**
+  String get dataTransferActionOverwrite;
+
+  /// No description provided for @dataTransferActionSkip.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip'**
+  String get dataTransferActionSkip;
+
+  /// No description provided for @dataTransferActionOverwriteAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Overwrite All'**
+  String get dataTransferActionOverwriteAll;
+
+  /// No description provided for @dataTransferActionSkipAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip All'**
+  String get dataTransferActionSkipAll;
+
+  /// No description provided for @dataTransferSummaryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Import Complete'**
+  String get dataTransferSummaryTitle;
+
+  /// No description provided for @dataTransferSummaryCounts.
+  ///
+  /// In en, this message translates to:
+  /// **'Imported: {imported} · Overwritten: {overwritten} · Skipped: {skipped}'**
+  String dataTransferSummaryCounts(int imported, int overwritten, int skipped);
+
+  /// No description provided for @dataTransferSummaryIdenticalSongs.
+  ///
+  /// In en, this message translates to:
+  /// **'Identical local songs retained without prompting: {count}'**
+  String dataTransferSummaryIdenticalSongs(int count);
+
+  /// No description provided for @dataTransferWarningsHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'Archive warnings ({count})'**
+  String dataTransferWarningsHeading(int count);
+
+  /// No description provided for @dataTransferNoLibraryWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'No song library folder is configured; song files cannot be exported or extracted until a folder is chosen.'**
+  String get dataTransferNoLibraryWarning;
+
+  /// No description provided for @dataTransferExportDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Export BandMole Backup'**
+  String get dataTransferExportDialogTitle;
+
+  /// No description provided for @dataTransferSetCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 set} other{{count} sets}}'**
+  String dataTransferSetCount(int count);
+
+  /// No description provided for @dataTransferByteCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} bytes'**
+  String dataTransferByteCount(int count);
+
+  /// No description provided for @dataTransferSettingTheme.
+  ///
+  /// In en, this message translates to:
+  /// **'Appearance theme'**
+  String get dataTransferSettingTheme;
+
+  /// No description provided for @dataTransferSettingChartInstrument.
+  ///
+  /// In en, this message translates to:
+  /// **'Active chart instrument'**
+  String get dataTransferSettingChartInstrument;
+
+  /// No description provided for @dataTransferSettingLeftHanded.
+  ///
+  /// In en, this message translates to:
+  /// **'Left-handed chord diagrams'**
+  String get dataTransferSettingLeftHanded;
+
+  /// No description provided for @dataTransferSettingDefaultFontSize.
+  ///
+  /// In en, this message translates to:
+  /// **'Default lyrics font size'**
+  String get dataTransferSettingDefaultFontSize;
+
+  /// No description provided for @dataTransferSettingEditorHintDismissed.
+  ///
+  /// In en, this message translates to:
+  /// **'ChordPro editor hint dismissed'**
+  String get dataTransferSettingEditorHintDismissed;
+
+  /// No description provided for @dataTransferSettingMetadataPrefs.
+  ///
+  /// In en, this message translates to:
+  /// **'Metadata lookup preferences'**
+  String get dataTransferSettingMetadataPrefs;
+
+  /// No description provided for @dataTransferSettingEditorChords.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom editor chord palette'**
+  String get dataTransferSettingEditorChords;
+
+  /// No description provided for @dataTransferValueEnabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Enabled'**
+  String get dataTransferValueEnabled;
+
+  /// No description provided for @dataTransferValueDisabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Disabled'**
+  String get dataTransferValueDisabled;
+
+  /// No description provided for @dataTransferValueCustomConfig.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom configuration'**
+  String get dataTransferValueCustomConfig;
+
+  /// No description provided for @dataTransferErrorCorruptedZip.
+  ///
+  /// In en, this message translates to:
+  /// **'The selected file is not a valid or readable BandMole ZIP archive.'**
+  String get dataTransferErrorCorruptedZip;
+
+  /// No description provided for @dataTransferErrorMissingManifest.
+  ///
+  /// In en, this message translates to:
+  /// **'The backup archive is missing manifest.json.'**
+  String get dataTransferErrorMissingManifest;
+
+  /// No description provided for @dataTransferErrorUnsupportedVersion.
+  ///
+  /// In en, this message translates to:
+  /// **'This backup archive uses an unsupported schema version.'**
+  String get dataTransferErrorUnsupportedVersion;
+
+  /// No description provided for @dataTransferErrorInvalidSchema.
+  ///
+  /// In en, this message translates to:
+  /// **'The backup archive contains invalid or incomplete data.'**
+  String get dataTransferErrorInvalidSchema;
+
+  /// No description provided for @dataTransferErrorUnsafePath.
+  ///
+  /// In en, this message translates to:
+  /// **'The backup archive contains an invalid or unsafe song path.'**
+  String get dataTransferErrorUnsafePath;
 }
 
 class _AppLocalizationsDelegate

@@ -6,7 +6,7 @@ Start here: [Docs index](docs/index.md)
 
 > An offline-first song library, setlist planner, chord chart finder, and lyrics scroller for musicians.
 
-BandMole helps solo musicians and bands organize local lyric and chord sheets, build gig setlists, edit ChordPro songs, look up chord diagrams, import song metadata, and read hands-free with smooth auto-scrolling during rehearsal and live performance.
+BandMole helps solo musicians and bands organize local lyric and chord sheets, build gig setlists, edit ChordPro songs, look up chord diagrams, import song metadata, back up and transfer their library between devices, and read hands-free with smooth auto-scrolling during rehearsal and live performance.
 
 ---
 
@@ -50,9 +50,10 @@ BandMole adapts automatically to your screen size: on wide desktop or tablet scr
 - **Review before anything is saved**: Every change is shown side-by-side with your song's current values and a live preview of the ChordPro directives to be written. Missing fields are checked automatically while existing fields remain protected unless you explicitly opt in to overwrite them.
 - **Flexible editing & offline cache**: Switch between multiple releases without losing your manual edits, enter multiple composers or lyricists (saved as repeated directives), and keep working even offline—previous lookups are cached locally and manual editing stays available. Cancelling leaves your song completely untouched.
 
-### 7. Preferences
+### 7. Preferences & Backup / Restore
 - **Appearance themes**: Choose between **Green Light**, **Green Dark**, **Blue Light**, and **Blue Dark** themes (dark themes are designed for low-light stage use).
 - **Metadata lookup settings**: Configure filename matching, automatic lookup on open, multiple-release selection (**Ask me**, earliest release, or best official match), no-match behavior (allow manual editing or show message only), and clear the local metadata cache.
+- **Backup & Restore (Import / Export)**: Open **Backup & Restore** from Preferences to save a standard `.zip` backup of your whole library or pick individual gigs, favorite chord charts, global custom directives, portable app preferences, and song files. When importing on another device, BandMole validates the archive first, skips identical local songs automatically, warns you before overwriting any conflicting item (**Overwrite**, **Skip**, **Overwrite All**, **Skip All**, or **Cancel**), surfaces missing song link warnings, and rolls back both database and file changes if anything is cancelled or fails.
 
 ---
 
@@ -64,8 +65,9 @@ BandMole implements:
 - **Release 3 (ChordPro Editor)**: Full Release 3 ChordPro 6.101 authoring, live preview, outline reordering, palettes, conservative `.txt` conversion, atomic desktop writes, and SQLite custom directives/chord palette. *(Desktop implemented; Android SAF device write verification remains open.)*
 - **Release 4 (Song Charts)**: Built-in and generated chord charts for Guitar, Bass Guitar, and Ukulele, left-handed mirroring, SQLite favorites, editor `{define}` picker, instrument-profile directive filtering, and performance chord popovers.
 - **Release 5 (Metadata)**: Rate-limited MusicBrainz lookup with `Retry-After` handling, unified SQLite offline caching (with LRU/TTL pruning and work-credits cache), mandatory review UI with directive preview, configurable preferences, and attribution. *(Desktop verified; Android device verification remains open.)*
+- **Release 6 (Data Import and Export)**: Full and granular `.zip` backup and restore for gigs/sets, favorite chord charts, global custom directives, portable settings, and relative-path song files, with schema-version migration hooks, strict path validation, silent reuse of identical songs, interactive conflict resolution (`Overwrite`, `Skip`, `Overwrite All`, `Skip All`, `Cancel`), broken-link warnings, and atomic SQLite + staged file rollback. *(Desktop verified; Android SAF device verification remains open.)*
 
-**Release 6 (Data Import and Export)** remains planned. See the [roadmap](docs/roadmap.md) and the release technical debt registers under [`docs/`](docs/index.md) for details and verification limits.
+See the [roadmap](docs/roadmap.md) and the release technical debt registers under [`docs/`](docs/index.md) for details and verification limits.
 
 ---
 
@@ -73,11 +75,12 @@ BandMole implements:
 
 - **Framework**: [Flutter](https://flutter.dev/) `3.47.1` pinned by `.fvmrc`, with the project-pinned Dart SDK constraint `^3.13.1`
 - **State Management**: [Flutter Riverpod](https://riverpod.dev/) (`flutter_riverpod` + `riverpod_annotation` / `riverpod_generator`)
-- **Navigation**: [GoRouter](https://pub.dev/packages/go_router) with `MaterialApp.router` and payload-guarded nested routes (`/`, `/lyrics`, `/preferences`, `/editor`, `/charts`, `/metadata`)
+- **Navigation**: [GoRouter](https://pub.dev/packages/go_router) with `MaterialApp.router` and payload-guarded nested routes (`/`, `/lyrics`, `/preferences`, `/editor`, `/charts`, `/metadata`, `/data-transfer`)
 - **Data Modeling**: [Freezed](https://pub.dev/packages/freezed) immutable state objects
 - **Networking**: [http](https://pub.dev/packages/http) for rate-limited MusicBrainz WS/2 metadata lookups (offline-first; never blocks core workflows)
+- **Archives**: [archive](https://pub.dev/packages/archive) + [file_picker](https://pub.dev/packages/file_picker) for versioned `.zip` backup creation, validation, and selective restore
 - **Storage**: Unified native SQLite database (`bandmole.db` via `BandMoleDatabase` and `sqflite` / `sqflite_common_ffi`) storing gigs/sets, global custom ChordPro directives, editor chord palette, favorite chord charts, instrument tunings & starter chords, MusicBrainz search & work-credits caches, ignored filename tokens, and `app_settings` (`AppSettingsRepository`), with automatic migration from legacy split databases and `SharedPreferences`. [shared_preferences](https://pub.dev/packages/shared_preferences) is retained as the non-IO/Web fallback and test-isolation layer.
-- **File System**: Repository-based, platform-specific directory scanning, file reading, and atomic song writes (`SongLibraryScanner`, `SongRepository`, `ChordProSongStore`), with `filepicker_windows` used only by the Windows picker implementation.
+- **File System**: Repository-based, platform-specific directory scanning, file reading, atomic song writes, and staged ZIP file imports (`SongLibraryScanner`, `SongRepository`, `ChordProSongStore`, `DataTransferFileGateway`), with `filepicker_windows` used only by the Windows song/folder picker implementation.
 
 ---
 
@@ -109,6 +112,10 @@ lib/
     |   |   |-- data/             # Io/unsupported song stores, SQLite directives & chord palette
     |   |   |-- domain/           # ChordProDocument, store and preferences contracts
     |   |   `-- presentation/     # Editor view, palettes, outline, dialogs, providers
+    |   |-- data_transfer/
+    |   |   |-- data/             # DataTransferService, IO/SAF staged ZIP file gateway
+    |   |   |-- domain/           # Archive codec, migrator, path validator, selection/conflict models
+    |   |   `-- presentation/     # DataTransferView, ConflictResolutionDialog, providers
     |   |-- lyrics_scroller/
     |   |   |-- domain/           # AutoScrollableText (Freezed), SongFormatter
     |   |   `-- presentation/     # SongView, AutoScrollableTextWidget, SongTextRenderer, providers
@@ -207,14 +214,15 @@ flutter test integration_test/release_3_workflow_test.dart -d windows
 ```
 This exercises read-only `.txt` conversion, keyboard section reordering, SQLite custom-directive persistence, `Ctrl+S`/`Esc` shortcuts, gig broken-link refresh, `scroll_speed` reload, and explicit overwrite confirmation.
 
-Run the Release 4 (Song Charts) and Release 5 (Metadata) workflows on Windows:
+Run the Release 4 (Song Charts), Release 5 (Metadata), and Release 6 (Data Import and Export) workflows on Windows:
 ```bash
 flutter test integration_test/release_4_workflow_test.dart -d windows
 flutter test integration_test/release_5_workflow_test.dart -d windows
+flutter test integration_test/release_6_workflow_test.dart -d windows
 ```
-Release 4 exercises built-in and dynamically generated chord searches across guitar, ukulele, and bass guitar, unified aspect filtering (diagrams, voicings, fingerings), and SQLite favorites persistence across repository reopen. Release 5 exercises the unified `BandMoleDatabase`, MusicBrainz lookup/review, fill-missing-first defaults, repeated composer/lyricist directive writes, SQLite offline cache fallback, and cancel safety.
+Release 4 exercises built-in and dynamically generated chord searches across guitar, ukulele, and bass guitar, unified aspect filtering (diagrams, voicings, fingerings), and SQLite favorites persistence across repository reopen. Release 5 exercises the unified `BandMoleDatabase`, MusicBrainz lookup/review, fill-missing-first defaults, repeated composer/lyricist directive writes, SQLite offline cache fallback, and cancel safety. Release 6 exercises full ZIP backup export, local edits, selective restore with conflict resolution (`Overwrite All`), silent reuse of identical local song files, and atomic SQLite + file persistence.
 
-The 80% branch-coverage gate is a target checked by `tool/check_coverage.dart` across all 8 active feature areas and shared navigation, not a static percentage asserted by this README.
+The 80% branch-coverage gate is a target checked by `tool/check_coverage.dart` across `core`, all 8 active feature areas (`song_loader`, `lyrics_scroller`, `preferences`, `song_groups`, `chordpro_editor`, `song_charts`, `metadata`, `data_transfer`), and shared `navigation` (10 areas total), not a static percentage asserted by this README.
 
 Android library access uses a persisted Storage Access Framework tree grant. The device workflow should select a shared-storage folder, verify nested song browsing and loading, force-stop and relaunch, then verify the same root remains available. Cancelled selections and revoked grants are surfaced as recoverable warnings and can be reselected through the folder button.
 
@@ -234,3 +242,4 @@ Comprehensive product and technical documentation is maintained in the [`docs/`]
 - [Release 3 Technical Debt](docs/release_3_tech_debt.md) — Final Release 3 review, resolved findings, verification baseline, and remaining open items
 - [Release 4 Technical Debt](docs/release_4_tech_debt.md) — Release 4 review, resolved findings, implemented improvements, verification baseline, and remaining items
 - [Release 5 Technical Debt](docs/release_5_tech_debt.md) — Release 5 review, unified SQLite consolidation, resolved findings, hard-coded values DB audit, and verification baseline
+- [Release 6 Technical Debt](docs/release_6_tech_debt.md) — Release 6 review, resolved fixes, verification baseline, and final-release sign-off items

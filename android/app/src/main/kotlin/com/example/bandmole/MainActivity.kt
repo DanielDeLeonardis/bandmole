@@ -39,6 +39,11 @@ class MainActivity : FlutterActivity() {
 						call.argument<String>("relativePath"),
 						call.argument<String>("text"),
 						call.argument<Boolean>("overwrite") ?: false,
+						call.argument<Boolean>("createSubfolders") ?: false,
+						result,
+					)
+					"deleteDocument" -> deleteDocument(
+						call.argument<String>("uri"),
 						result,
 					)
 					else -> result.notImplemented()
@@ -133,6 +138,7 @@ class MainActivity : FlutterActivity() {
 		relativePath: String?,
 		text: String?,
 		overwrite: Boolean,
+		createSubfolders: Boolean,
 		result: MethodChannel.Result,
 	) {
 		if (text == null) {
@@ -150,8 +156,8 @@ class MainActivity : FlutterActivity() {
 				}
 				val components = relativePath.split("/")
 				if (components.isEmpty() || components.any { it.isEmpty() || it == "." || it == ".." } ||
-					!components.last().endsWith(".chopro", ignoreCase = true)) {
-					result.error("INVALID_PATH", "Invalid ChordPro destination", null)
+					!supported(components.last())) {
+					result.error("INVALID_PATH", "Invalid song destination", null)
 					return
 				}
 				val treeUri = Uri.parse(treeUriString)
@@ -178,7 +184,18 @@ class MainActivity : FlutterActivity() {
 							}
 						}
 					}
-					parentId = foundId ?: throw IllegalArgumentException("Song folder is unavailable")
+					parentId = foundId ?: if (createSubfolders) {
+						val parentUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, parentId)
+						val createdDir = DocumentsContract.createDocument(
+							contentResolver,
+							parentUri,
+							DocumentsContract.Document.MIME_TYPE_DIR,
+							folder,
+						) ?: throw IllegalStateException("Unable to create subfolder")
+						DocumentsContract.getDocumentId(createdDir)
+					} else {
+						throw IllegalArgumentException("Song folder is unavailable")
+					}
 				}
 				val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, parentId)
 				var existingDocumentId: String? = null
@@ -238,6 +255,19 @@ class MainActivity : FlutterActivity() {
 				try { DocumentsContract.deleteDocument(contentResolver, it) } catch (_: Exception) {}
 			}
 			result.error("WRITE", "Unable to save song", error.message)
+		}
+	}
+
+	private fun deleteDocument(uriString: String?, result: MethodChannel.Result) {
+		if (uriString == null) {
+			result.error("INVALID_URI", "Missing document URI", null)
+			return
+		}
+		try {
+			val deleted = DocumentsContract.deleteDocument(contentResolver, Uri.parse(uriString))
+			result.success(deleted)
+		} catch (error: Exception) {
+			result.error("DELETE", "Unable to delete document", error.message)
 		}
 	}
 
