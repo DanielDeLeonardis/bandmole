@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:bandmole/main.dart';
+import 'package:bandmole/src/core/providers/bandmole_database_provider.dart';
 import 'package:bandmole/src/features/chordpro_editor/data/sqlite_chordpro_preferences_repository.dart';
 import 'package:bandmole/src/features/chordpro_editor/presentation/providers/chordpro_preferences_provider.dart';
 import 'package:bandmole/src/features/song_groups/domain/gig.dart';
@@ -77,6 +78,7 @@ void main() {
         await tester.pumpWidget(
           ProviderScope(
             overrides: [
+              bandMoleDatabaseProvider.overrideWithValue(null),
               gigRepositoryProvider.overrideWithValue(gigRepository),
               chordProPreferencesRepositoryProvider.overrideWithValue(
                 firstPrefsRepo,

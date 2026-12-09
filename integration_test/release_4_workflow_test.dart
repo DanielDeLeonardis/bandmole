@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:bandmole/main.dart';
+import 'package:bandmole/src/core/providers/bandmole_database_provider.dart';
 import 'package:bandmole/src/features/song_charts/data/sqlite_chord_chart_favorites_repository.dart';
 import 'package:bandmole/src/features/song_charts/domain/chord_instrument.dart';
 import 'package:bandmole/src/features/song_charts/presentation/providers/chord_chart_favorites_provider.dart';
@@ -44,6 +45,7 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
+            bandMoleDatabaseProvider.overrideWithValue(null),
             chordChartFavoritesRepositoryProvider.overrideWithValue(firstRepo),
           ],
           child: const MyApp(),
