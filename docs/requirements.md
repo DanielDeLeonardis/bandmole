@@ -376,7 +376,7 @@ Failure cases and edge cases:
 
 - Unit, widget, and integration tests are required.
 - Coverage should be measured per feature area.
-- Each feature area should target at least 80% branch coverage.
+- Each feature area should target at least 90% branch coverage (enforced by `tool/check_coverage.dart`).
 - Integration tests should cover file browsing and persistence in addition to core UI flows.
 
 ## Notes

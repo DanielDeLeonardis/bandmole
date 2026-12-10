@@ -1,7 +1,6 @@
 import 'dart:io';
 
 import 'package:bandmole/main.dart';
-import 'package:bandmole/src/core/data/bandmole_database.dart';
 import 'package:bandmole/src/core/data/sqlite_app_settings_repository.dart';
 import 'package:bandmole/src/core/providers/bandmole_database_provider.dart';
 import 'package:bandmole/src/features/chordpro_editor/data/sqlite_chordpro_preferences_repository.dart';
@@ -20,17 +19,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+import 'helpers/integration_test_helpers.dart';
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
   testWidgets(
     'Release 6 exports full ZIP backup and selectively restores with conflict resolution and identical-song reuse',
+    skip: Platform.isAndroid || Platform.isIOS,
     (tester) async {
-      if (Platform.isAndroid || Platform.isIOS) return;
-
-      sqfliteFfiInit();
       final tempDir = await Directory.systemTemp.createTemp('bandmole_r6_it');
       addTearDown(() => tempDir.delete(recursive: true));
       final sep = Platform.pathSeparator;
@@ -43,21 +41,16 @@ void main() {
         ..writeAsStringSync('{title: Archive Song}\n[G]Archive lyrics');
       final zipFile = File('${tempDir.path}${sep}backup.zip');
 
-      SharedPreferences.setMockInitialValues({
-        'song_root_directory': songsDir.path,
-      });
+      SharedPreferences.setMockInitialValues({});
 
-      final unifiedDb = BandMoleDatabase(
-        databaseFactory: databaseFactoryFfi,
-        databasePath: () async => '${tempDir.path}${sep}bandmole.db',
-      );
+      final unifiedDb = createIsolatedBandMoleDb(tempDir);
       addTearDown(unifiedDb.close);
 
       final settings = SqliteAppSettingsRepository(
         openDatabase: () => unifiedDb.database,
       );
       await settings.setString('song_root_directory', songsDir.path);
-      await settings.setString('themeData', 'greenDark');
+      await settings.setString('themeData', 'dark');
 
       final gigRepo = SqliteGigRepository.shared(
         openDatabase: () => unifiedDb.database,
@@ -128,27 +121,22 @@ void main() {
       await tester.pumpAndSettle();
 
       // Wait for export snapshot to load.
-      for (var attempt = 0; attempt < 50; attempt++) {
-        await tester.pump(const Duration(milliseconds: 50));
-        if (find
-            .byKey(const ValueKey<String>('data_transfer_export_button'))
-            .evaluate()
-            .isNotEmpty) {
-          break;
-        }
-      }
+      await waitForFinder(
+        tester,
+        find.byKey(const ValueKey<String>('data_transfer_export_button')),
+      );
       await tester.pumpAndSettle();
 
       // Export full backup to real ZIP file on disk.
       await tester.tap(
         find.byKey(const ValueKey<String>('data_transfer_export_button')),
       );
-      for (var attempt = 0; attempt < 50; attempt++) {
-        await tester.pump(const Duration(milliseconds: 50));
-        if (zipFile.existsSync()) break;
-      }
+      await waitUntil(
+        tester,
+        () => zipFile.existsSync(),
+        reason: 'Exported ZIP backup file was not written to disk.',
+      );
       await tester.pumpAndSettle();
-      expect(zipFile.existsSync(), isTrue);
 
       // Modify local gig and diff.chopro while keeping same.chopro identical.
       await gigRepo.saveGig(
@@ -170,54 +158,34 @@ void main() {
       await tester.tap(
         find.byKey(const ValueKey<String>('data_transfer_pick_archive_button')),
       );
-      for (var attempt = 0; attempt < 50; attempt++) {
-        await tester.pump(const Duration(milliseconds: 50));
-        if (find
-            .byKey(const ValueKey<String>('data_transfer_import_button'))
-            .evaluate()
-            .isNotEmpty) {
-          break;
-        }
-      }
+      await waitForFinder(
+        tester,
+        find.byKey(const ValueKey<String>('data_transfer_import_button')),
+      );
       await tester.pumpAndSettle();
 
       await tester.tap(
         find.byKey(const ValueKey<String>('data_transfer_import_button')),
       );
-      for (var attempt = 0; attempt < 50; attempt++) {
-        await tester.pump(const Duration(milliseconds: 50));
-        if (find
-            .byKey(const ValueKey<String>('data_transfer_conflict_dialog'))
-            .evaluate()
-            .isNotEmpty) {
-          break;
-        }
-      }
+      await waitForFinder(
+        tester,
+        find.byKey(const ValueKey<String>('data_transfer_conflict_dialog')),
+      );
 
       // Conflict dialog appears -> choose Overwrite All.
-      expect(
-        find.byKey(const ValueKey<String>('data_transfer_conflict_dialog')),
-        findsOneWidget,
-      );
       await tester.tap(
         find.byKey(const ValueKey<String>('conflict_overwrite_all_button')),
       );
-      for (var attempt = 0; attempt < 50; attempt++) {
-        await tester.pump(const Duration(milliseconds: 50));
-        if (find
-            .byKey(const ValueKey<String>('data_transfer_import_summary'))
-            .evaluate()
-            .isNotEmpty) {
-          break;
-        }
-      }
+      await waitForFinder(
+        tester,
+        find.byKey(const ValueKey<String>('data_transfer_import_summary')),
+      );
       await tester.pumpAndSettle();
 
       expect(
-        find.byKey(const ValueKey<String>('data_transfer_import_summary')),
+        find.textContaining('Identical local songs retained'),
         findsOneWidget,
       );
-      expect(find.textContaining('Identical local songs retained'), findsOneWidget);
       expect((await gigRepo.loadGigs()).single.venue, 'Archive Hall');
       expect(diffSong.readAsStringSync(), contains('Archive lyrics'));
       expect(sameSong.readAsStringSync(), contains('Keep identical'));

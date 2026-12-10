@@ -91,6 +91,12 @@ void main() {
     // Scroll to end
     notifier.setPositionState(screenOffset: 100.0, screenMaxExtent: 100.0);
     expect(container.read(autoScrollableTextProvider).isAtEnd, isTrue);
+
+    // Zero scrollable extent means content fits on one screen (both at start and at end)
+    notifier.setPositionState(screenOffset: 0.0, screenMaxExtent: 0.0);
+    final fitsState = container.read(autoScrollableTextProvider);
+    expect(fitsState.isAtStart, isTrue);
+    expect(fitsState.isAtEnd, isTrue);
   });
 
   test('resetScrollState resets scroll flags while preserving user preferences', () {

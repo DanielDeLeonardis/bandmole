@@ -1,18 +1,32 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:bandmole/main.dart';
+import 'package:bandmole/src/core/domain/app_settings_repository.dart';
+import 'package:bandmole/src/core/providers/app_settings_provider.dart';
 import 'package:bandmole/src/features/chordpro_editor/data/sqlite_chordpro_preferences_repository.dart';
+import 'package:bandmole/src/features/chordpro_editor/domain/chordpro_song_store.dart';
 import 'package:bandmole/src/features/chordpro_editor/presentation/providers/chordpro_preferences_provider.dart';
+import 'package:bandmole/src/features/chordpro_editor/presentation/providers/chordpro_song_store_provider.dart';
+import 'package:bandmole/src/features/chordpro_editor/presentation/views/chordpro_editor_view.dart';
+import 'package:bandmole/src/features/data_transfer/data/unsupported_data_transfer_file_gateway.dart';
 import 'package:bandmole/src/features/data_transfer/presentation/providers/data_transfer_providers.dart';
+import 'package:bandmole/src/features/data_transfer/presentation/views/data_transfer_view.dart';
 import 'package:bandmole/src/features/lyrics_scroller/presentation/views/song_view.dart';
 import 'package:bandmole/src/features/lyrics_scroller/presentation/widgets/auto_scrollable_text_widget.dart';
+import 'package:bandmole/src/features/metadata/domain/metadata_lookup_models.dart';
+import 'package:bandmole/src/features/metadata/domain/metadata_remote_source.dart';
+import 'package:bandmole/src/features/metadata/presentation/providers/metadata_lookup_service_provider.dart';
+import 'package:bandmole/src/features/metadata/presentation/views/metadata_review_view.dart';
 import 'package:bandmole/src/features/preferences/presentation/views/preferences_view.dart';
 import 'package:bandmole/src/features/song_charts/data/sqlite_chord_chart_favorites_repository.dart';
 import 'package:bandmole/src/features/song_charts/presentation/providers/chord_chart_favorites_provider.dart';
 import 'package:bandmole/src/features/song_charts/presentation/views/charts_panel_view.dart';
 import 'package:bandmole/src/features/song_loader/domain/song.dart';
 import 'package:bandmole/src/features/song_loader/domain/song_file.dart';
+import 'package:bandmole/src/features/song_loader/domain/song_library_scanner.dart';
 import 'package:bandmole/src/features/song_loader/domain/song_repository.dart';
+import 'package:bandmole/src/features/song_loader/presentation/providers/song_library_scanner_provider.dart';
 import 'package:bandmole/src/features/song_loader/presentation/providers/song_loader_controller.dart';
 import 'package:bandmole/src/features/song_loader/presentation/providers/song_repository_provider.dart';
 import 'package:bandmole/src/features/song_groups/domain/gig.dart';
@@ -23,9 +37,12 @@ import 'package:bandmole/src/features/song_groups/presentation/providers/gig_rep
 import 'package:bandmole/src/features/song_groups/presentation/providers/gigs_controller.dart';
 import 'package:bandmole/src/features/song_loader/presentation/views/main_view.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../../../../helpers/test_app.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -49,7 +66,7 @@ void main() {
 
     await tester.pumpWidget(
       ProviderScope(
-        child: MaterialApp(
+        child: buildLocalizedMaterialApp(
           home: MainView(directoryPicker: () async => library.path),
         ),
       ),
@@ -178,7 +195,7 @@ void main() {
     const folderKey = ValueKey<String>('folder-title:$folderPath');
 
     await tester.pumpWidget(
-      const ProviderScope(child: MaterialApp(home: MainView())),
+      ProviderScope(child: buildLocalizedMaterialApp(home: const MainView())),
     );
     await tester.pumpAndSettle();
 
@@ -197,7 +214,7 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();
     await tester.pumpWidget(
-      const ProviderScope(child: MaterialApp(home: MainView())),
+      ProviderScope(child: buildLocalizedMaterialApp(home: const MainView())),
     );
     await tester.pumpAndSettle();
     expect(find.text('closing-song.txt'), findsOneWidget);
@@ -364,7 +381,7 @@ void main() {
             ),
           ),
         ],
-        child: const MaterialApp(home: MainView()),
+        child: buildLocalizedMaterialApp(home: const MainView()),
       ),
     );
     await tester.pumpAndSettle();
@@ -544,7 +561,9 @@ void main() {
   ) async {
     await tester.pumpWidget(
       ProviderScope(
-        child: MaterialApp(home: MainView(directoryPicker: () async => null)),
+        child: buildLocalizedMaterialApp(
+          home: MainView(directoryPicker: () async => null),
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -712,7 +731,7 @@ void main() {
           gigRepositoryProvider.overrideWithValue(repository),
           songRepositoryProvider.overrideWithValue(repositoryUnderTest),
         ],
-        child: MaterialApp(
+        child: buildLocalizedMaterialApp(
           home: MainView(directoryPicker: () async => library.path),
         ),
       ),
@@ -803,80 +822,82 @@ void main() {
       ),
     ]);
     final semantics = tester.ensureSemantics();
-
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          gigRepositoryProvider.overrideWithValue(repository),
-          songRepositoryProvider.overrideWithValue(
-            _FakeSongRepository(
-              selectedFile: selectedFile,
-              songToLoad: Song(
-                file: selectedFile,
-                text: 'Selected song content',
-                isMalformed: false,
+    try {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            gigRepositoryProvider.overrideWithValue(repository),
+            songRepositoryProvider.overrideWithValue(
+              _FakeSongRepository(
+                selectedFile: selectedFile,
+                songToLoad: Song(
+                  file: selectedFile,
+                  text: 'Selected song content',
+                  isMalformed: false,
+                ),
               ),
             ),
-          ),
-        ],
-        child: const MaterialApp(home: MainView()),
-      ),
-    );
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 500));
+          ],
+          child: buildLocalizedMaterialApp(home: const MainView()),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
 
-    final container = ProviderScope.containerOf(
-      tester.element(find.byType(MainView)),
-      listen: false,
-    );
-    await container
-        .read(gigsControllerProvider.notifier)
-        .loadGigs(
-          rootDirectory: library.path,
-          availableRelativePaths: {'song.txt'},
-        );
-    await tester.pump();
-    container.read(gigsControllerProvider.notifier).selectSong(0, 0);
-    await container
-        .read(songLoaderControllerProvider.notifier)
-        .pickAndLoadSong(selectedFile);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 500));
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(MainView)),
+        listen: false,
+      );
+      await container
+          .read(gigsControllerProvider.notifier)
+          .loadGigs(
+            rootDirectory: library.path,
+            availableRelativePaths: {'song.txt'},
+          );
+      await tester.pump();
+      container.read(gigsControllerProvider.notifier).selectSong(0, 0);
+      await container
+          .read(songLoaderControllerProvider.notifier)
+          .pickAndLoadSong(selectedFile);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
 
-    expect(container.read(gigsControllerProvider).isSetOpen, isTrue);
-    expect(tester.widget<TabBar>(find.byType(TabBar)).controller!.index, 0);
-    final tabGuard = find.byKey(const ValueKey<String>('panel_tabs_guard'));
-    expect(tester.widget<AbsorbPointer>(tabGuard).absorbing, isTrue);
-    final libraryGuard = find.byKey(
-      const ValueKey<String>('song_library_guard'),
-    );
-    expect(tester.widget<AbsorbPointer>(libraryGuard).absorbing, isTrue);
-    expect(find.byType(SongView), findsOneWidget);
-    expect(
-      tester.widget<SongView>(find.byType(SongView)).gigInfo,
-      'Show \u2022 Set 1 \u2022 1/1',
-    );
+      expect(container.read(gigsControllerProvider).isSetOpen, isTrue);
+      expect(tester.widget<TabBar>(find.byType(TabBar)).controller!.index, 0);
+      final tabGuard = find.byKey(const ValueKey<String>('panel_tabs_guard'));
+      expect(tester.widget<AbsorbPointer>(tabGuard).absorbing, isTrue);
+      final libraryGuard = find.byKey(
+        const ValueKey<String>('song_library_guard'),
+      );
+      expect(tester.widget<AbsorbPointer>(libraryGuard).absorbing, isTrue);
+      expect(find.byType(SongView), findsOneWidget);
+      expect(
+        tester.widget<SongView>(find.byType(SongView)).gigInfo,
+        'Show \u2022 Set 1 \u2022 1/1',
+      );
 
-    await tester.tap(
-      find.byKey(const ValueKey<String>('gigs_tab')),
-      warnIfMissed: false,
-    );
-    await tester.pump(const Duration(milliseconds: 500));
-    expect(tester.widget<TabBar>(find.byType(TabBar)).controller!.index, 0);
-    expect(container.read(gigsControllerProvider).isSetOpen, isTrue);
+      await tester.tap(
+        find.byKey(const ValueKey<String>('gigs_tab')),
+        warnIfMissed: false,
+      );
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(tester.widget<TabBar>(find.byType(TabBar)).controller!.index, 0);
+      expect(container.read(gigsControllerProvider).isSetOpen, isTrue);
 
-    await tester.tap(
-      find.byKey(const ValueKey<String>('close_gig_set_button')),
-    );
-    await tester.pump(const Duration(milliseconds: 500));
-    expect(container.read(gigsControllerProvider).isSetOpen, isFalse);
-    expect(tester.widget<AbsorbPointer>(libraryGuard).absorbing, isFalse);
-    expect(tester.widget<AbsorbPointer>(tabGuard).absorbing, isFalse);
+      await tester.tap(
+        find.byKey(const ValueKey<String>('close_gig_set_button')),
+      );
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(container.read(gigsControllerProvider).isSetOpen, isFalse);
+      expect(tester.widget<AbsorbPointer>(libraryGuard).absorbing, isFalse);
+      expect(tester.widget<AbsorbPointer>(tabGuard).absorbing, isFalse);
 
-    await tester.tap(find.byKey(const ValueKey<String>('gigs_tab')));
-    await tester.pump(const Duration(milliseconds: 500));
-    expect(tester.widget<TabBar>(find.byType(TabBar)).controller!.index, 1);
-    semantics.dispose();
+      await tester.tap(find.byKey(const ValueKey<String>('gigs_tab')));
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(tester.widget<TabBar>(find.byType(TabBar)).controller!.index, 1);
+    } finally {
+      semantics.dispose();
+    }
   });
 
   testWidgets('MyApp creates and edits ChordPro songs from MainView and applies scroll_speed', (
@@ -893,6 +914,9 @@ void main() {
       ProviderScope(
         overrides: [
           songRepositoryProvider.overrideWithValue(_SyncDiskSongRepository()),
+          chordProSongStoreProvider.overrideWithValue(
+            _SyncDiskChordProSongStore(),
+          ),
           gigRepositoryProvider.overrideWithValue(_MemoryGigRepository()),
           chordProPreferencesRepositoryProvider.overrideWithValue(
             SharedPreferencesChordProPreferencesRepository(),
@@ -927,10 +951,7 @@ void main() {
       '{title: Fresh Song}\n{scroll_speed: 9}\n[G]Created',
     );
     await tester.pump();
-    await tester.runAsync(() async {
-      await tester.tap(find.byKey(const ValueKey<String>('chordpro_save')));
-      await Future<void>.delayed(const Duration(milliseconds: 50));
-    });
+    await tester.tap(find.byKey(const ValueKey<String>('chordpro_save')));
     await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.arrow_back));
     await tester.pumpAndSettle();
@@ -946,17 +967,23 @@ void main() {
     addTearDown(() => tester.binding.setSurfaceSize(null));
 
     await tester.pumpWidget(
-      ProviderScope(
+      buildTestApp(
         overrides: [
           chordChartFavoritesRepositoryProvider.overrideWithValue(
             SharedPreferencesChordChartFavoritesRepository(),
           ),
         ],
-        child: const MaterialApp(home: MainView()),
+        home: const MainView(),
       ),
     );
     await tester.pumpAndSettle();
 
+    await tester.tap(find.byKey(const ValueKey<String>('charts_tab')));
+    await tester.pumpAndSettle();
+    expect(find.byType(ChartsPanelView), findsOneWidget);
+
+    await tester.binding.setSurfaceSize(const Size(420, 800));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey<String>('charts_tab')));
     await tester.pumpAndSettle();
     expect(find.byType(ChartsPanelView), findsOneWidget);
@@ -999,7 +1026,7 @@ void main() {
             gigRepositoryProvider.overrideWithValue(gigRepo),
             songRepositoryProvider.overrideWithValue(_SyncDiskSongRepository()),
           ],
-          child: const MaterialApp(home: MainView()),
+          child: buildLocalizedMaterialApp(home: const MainView()),
         ),
       );
       await tester.pumpAndSettle();
@@ -1154,11 +1181,427 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(
-        find.text('The song library is unavailable. Choose it again.'),
+        find.descendant(
+          of: find.byType(SnackBar),
+          matching: find.text(
+            'The song library is unavailable. Choose it again.',
+          ),
+        ),
         findsOneWidget,
       );
     },
   );
+
+  testWidgets(
+    'MainView handles scan warnings, PlatformException, search clear, root "/" label, wide song selection, and gig Next/Prev navigation',
+    (WidgetTester tester) async {
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      tester.view.physicalSize = const Size(1280, 900);
+      tester.view.devicePixelRatio = 1.0;
+
+      SharedPreferences.setMockInitialValues({'song_root_directory': '/'});
+      final scanner = _ControllableScanner(
+        result: const SongLibraryScanResult(
+          songs: [
+            SongFile(path: '/'), // empty relative path segment guard
+            SongFile(path: '/first.chopro'),
+            SongFile(path: '/second.chopro'),
+          ],
+          warnings: ['Unreadable folder'],
+        ),
+      );
+      final gigRepo = _MemoryGigRepository([
+        Gig(
+          id: 'g-nav',
+          title: 'Nav Gig',
+          sets: const [
+            SongSet(
+              id: 's-nav',
+              title: 'Set 1',
+              songs: [
+                GigSong(id: 'gs-1', relativePath: 'first.chopro'),
+                GigSong(id: 'gs-2', relativePath: 'second.chopro'),
+                GigSong(
+                  id: 'gs-3',
+                  relativePath: 'missing_encore.chopro',
+                  isBroken: true,
+                ),
+              ],
+            ),
+          ],
+        ),
+      ]);
+      final songsByPath = <String, Song>{
+        '/first.chopro': Song(
+          file: const SongFile(path: '/first.chopro'),
+          text: '{title: First}\n[C]First song lyrics',
+          isMalformed: false,
+        ),
+        '/second.chopro': Song(
+          file: const SongFile(path: '/second.chopro'),
+          text: '{title: Second}\n[G]Second song lyrics',
+          isMalformed: false,
+        ),
+        '/missing_encore.chopro': Song(
+          file: const SongFile(path: '/missing_encore.chopro'),
+          text: 'Fallback lyrics',
+          isMalformed: false,
+        ),
+      };
+
+      await tester.pumpWidget(
+        buildTestApp(
+          overrides: [
+            songLibraryScannerProvider.overrideWithValue(scanner),
+            gigRepositoryProvider.overrideWithValue(gigRepo),
+            songRepositoryProvider.overrideWithValue(
+              _MapSongRepository(songsByPath),
+            ),
+          ],
+          home: const MainView(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Scan warning snackbar shown and root "/" displayed cleanly.
+      expect(find.byType(SnackBar), findsOneWidget);
+      expect(
+        tester.widget<Text>(
+          find.byKey(const ValueKey<String>('songs_panel_root_label')),
+        ).data,
+        '/',
+      );
+
+      // Search & tap clear button.
+      await tester.enterText(find.byType(TextField), 'first');
+      await tester.pump();
+      expect(find.text('second.chopro'), findsNothing);
+      await tester.tap(find.byTooltip('Clear search'));
+      await tester.pump();
+      expect(find.text('second.chopro'), findsOneWidget);
+
+      // Switch to Gigs tab, then tap first.chopro in Songs -> switches wide tab back to Song (0).
+      await tester.tap(find.byKey(const ValueKey<String>('gigs_tab')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey<String>('song:/first.chopro')));
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<SongView>(find.byType(SongView)).text,
+        contains('First song lyrics'),
+      );
+
+      // Open Gigs tab, select gig song to enter set mode, then step Next -> Next (broken fallback) -> Previous!
+      await tester.tap(find.byKey(const ValueKey<String>('gigs_tab')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey<String>('gig_song_gs-1')));
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<SongView>(find.byType(SongView)).text,
+        contains('First song lyrics'),
+      );
+
+      await tester.tap(
+        find.byKey(const ValueKey<String>('gig_next_song_button')),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<SongView>(find.byType(SongView)).text,
+        contains('Second song lyrics'),
+      );
+
+      await tester.tap(
+        find.byKey(const ValueKey<String>('gig_next_song_button')),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<SongView>(find.byType(SongView)).text,
+        contains('Fallback lyrics'),
+      );
+
+      await tester.tap(
+        find.byKey(const ValueKey<String>('gig_prev_song_button')),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<SongView>(find.byType(SongView)).text,
+        contains('Second song lyrics'),
+      );
+
+      // PlatformException from scanner sets root unavailable and surfaces SnackBar.
+      scanner.errorToThrow = PlatformException(code: 'UNAVAILABLE');
+      await tester.tap(
+        find.byKey(const ValueKey<String>('close_gig_set_button')),
+      );
+      await tester.pumpAndSettle();
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(MainView)),
+        listen: false,
+      );
+      container.read(dataTransferImportRevisionProvider.notifier).bump();
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: find.byType(SnackBar),
+          matching: find.text(
+            'The song library is unavailable. Choose it again.',
+          ),
+        ),
+        findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets(
+    'MainView narrow overflow menu executes folder, new, edit, metadata (cancelled), and backup actions, and survives unmount during async load',
+    (WidgetTester tester) async {
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.binding.setSurfaceSize(const Size(420, 800));
+
+      final library = await _createSongLibrary(tester, {
+        'tune.chopro': '{title: Tune}\n[C]Hello',
+      });
+      addTearDown(() => tester.runAsync(() => library.delete(recursive: true)));
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            songRepositoryProvider.overrideWithValue(_SyncDiskSongRepository()),
+            dataTransferFileGatewayProvider.overrideWithValue(
+              const UnsupportedDataTransferFileGateway(),
+            ),
+            metadataRemoteSourceProvider.overrideWithValue(
+              const _EmptyMetadataRemoteSource(),
+            ),
+            chordChartFavoritesRepositoryProvider.overrideWithValue(
+              SharedPreferencesChordChartFavoritesRepository(),
+            ),
+            chordProPreferencesRepositoryProvider.overrideWithValue(
+              SharedPreferencesChordProPreferencesRepository(),
+            ),
+          ],
+          child: const MyApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Open song so Edit and Metadata menu items are enabled.
+      await tester.tap(find.text('tune.chopro'));
+      await tester.pumpAndSettle();
+
+      Future<void> pickMenu(String label) async {
+        await tester.tap(
+          find.byKey(const ValueKey<String>('main_toolbar_overflow_menu')),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(label).last);
+        await tester.pumpAndSettle();
+      }
+
+      // 1. New song via overflow menu -> close back.
+      await pickMenu('New ChordPro song');
+      expect(find.byType(ChordProEditorView), findsOneWidget);
+      await tester.tap(find.byTooltip('Close editor'));
+      await tester.pumpAndSettle();
+
+      // 2. Edit song via overflow menu -> close back.
+      await pickMenu('Edit ChordPro song');
+      expect(find.byType(ChordProEditorView), findsOneWidget);
+      await tester.tap(find.byTooltip('Close editor'));
+      await tester.pumpAndSettle();
+
+      // 3. Import metadata via overflow menu -> cancel returns null safely.
+      await pickMenu('Import metadata');
+      expect(find.byType(MetadataReviewView), findsOneWidget);
+      await tester.tap(
+        find.byKey(const ValueKey<String>('metadata_cancel_button')),
+      );
+      await tester.pumpAndSettle();
+
+      // 4. Backup & Restore via overflow menu -> navigate back.
+      await pickMenu('Backup & Restore');
+      expect(find.byType(DataTransferView), findsOneWidget);
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+
+      // 5. Folder action via narrow overflow menu (with injectable picker).
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+      var folderPicked = false;
+      await tester.pumpWidget(
+        buildTestApp(
+          home: MainView(
+            directoryPicker: () async {
+              folderPicked = true;
+              return library.path;
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await pickMenu('Choose song library folder');
+      expect(folderPicked, isTrue);
+
+      // 6. Unmount while _loadPersistedState and _pickLibraryRoot are pending -> no post-dispose crash.
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+      final settingsCompleter = Completer<String?>();
+      await tester.pumpWidget(
+        buildTestApp(
+          overrides: [
+            appSettingsRepositoryProvider.overrideWithValue(
+              _SlowSettingsRepo(settingsCompleter),
+            ),
+          ],
+          home: const MainView(),
+        ),
+      );
+      await tester.pump();
+      await tester.pumpWidget(const SizedBox.shrink());
+      settingsCompleter.complete(library.path);
+      await tester.pumpAndSettle();
+
+      final persistCompleter = Completer<void>();
+      final slowPersistSettings = _SlowPersistSettingsRepo(persistCompleter);
+      await tester.pumpWidget(
+        buildTestApp(
+          overrides: [
+            appSettingsRepositoryProvider.overrideWithValue(
+              slowPersistSettings,
+            ),
+          ],
+          home: MainView(directoryPicker: () async => library.path),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const ValueKey<String>('main_toolbar_overflow_menu')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Choose song library folder').last);
+      await tester.pump();
+      await tester.pumpWidget(const SizedBox.shrink());
+      persistCompleter.complete();
+      await tester.pumpAndSettle();
+    },
+  );
+}
+
+class _EmptyMetadataRemoteSource implements MetadataRemoteSource {
+  const _EmptyMetadataRemoteSource();
+
+  @override
+  Future<List<MetadataCandidate>> searchRecordings(
+    MetadataQuery query, {
+    int limit = 8,
+  }) async => const <MetadataCandidate>[];
+
+  @override
+  Future<({List<String> composers, List<String> lyricists})> fetchWorkCredits(
+    String recordingId,
+  ) async => (composers: const <String>[], lyricists: const <String>[]);
+}
+
+class _ControllableScanner implements SongLibraryScanner {
+  _ControllableScanner({required this.result});
+
+  SongLibraryScanResult result;
+  Object? errorToThrow;
+
+  @override
+  Future<SongLibraryScanResult> scan(String rootPath) async {
+    if (errorToThrow != null) throw errorToThrow!;
+    return result;
+  }
+}
+
+class _MapSongRepository implements SongRepository {
+  _MapSongRepository(this.songsByPath);
+  final Map<String, Song> songsByPath;
+
+  @override
+  Future<Song> loadSong(SongFile file) async {
+    return songsByPath[file.path] ??
+        Song(file: file, text: 'Unknown', isMalformed: false);
+  }
+
+  @override
+  Future<SongFile?> pickSongFile() async => null;
+}
+
+class _SlowSettingsRepo implements AppSettingsRepository {
+  _SlowSettingsRepo(this.stringCompleter);
+  final Completer<String?> stringCompleter;
+
+  @override
+  Future<bool?> getBool(String key) async => null;
+  @override
+  Future<double?> getDouble(String key) async => null;
+  @override
+  Future<int?> getInt(String key) async => null;
+  @override
+  Future<String?> getString(String key) => stringCompleter.future;
+  @override
+  Future<List<String>?> getStringList(String key) async => null;
+  @override
+  Future<void> remove(String key) async {}
+  @override
+  Future<void> setBool(String key, bool value) async {}
+  @override
+  Future<void> setDouble(String key, double value) async {}
+  @override
+  Future<void> setInt(String key, int value) async {}
+  @override
+  Future<void> setString(String key, String value) async {}
+  @override
+  Future<void> setStringList(String key, List<String> value) async {}
+}
+
+class _SlowPersistSettingsRepo implements AppSettingsRepository {
+  _SlowPersistSettingsRepo(this.setStringCompleter);
+  final Completer<void> setStringCompleter;
+
+  @override
+  Future<bool?> getBool(String key) async => null;
+  @override
+  Future<double?> getDouble(String key) async => null;
+  @override
+  Future<int?> getInt(String key) async => null;
+  @override
+  Future<String?> getString(String key) async => null;
+  @override
+  Future<List<String>?> getStringList(String key) async => null;
+  @override
+  Future<void> remove(String key) async {}
+  @override
+  Future<void> setBool(String key, bool value) async {}
+  @override
+  Future<void> setDouble(String key, double value) async {}
+  @override
+  Future<void> setInt(String key, int value) async {}
+  @override
+  Future<void> setString(String key, String value) => setStringCompleter.future;
+  @override
+  Future<void> setStringList(String key, List<String> value) async {}
+}
+
+class _SyncDiskChordProSongStore implements ChordProSongStore {
+  @override
+  Future<SongFile> save({
+    required String rootDirectory,
+    required String fileName,
+    required String text,
+    SongFile? sourceFile,
+    bool overwrite = false,
+  }) async {
+    final normalizedName = fileName.endsWith('.chopro')
+        ? fileName
+        : '$fileName.chopro';
+    final targetPath =
+        '$rootDirectory${Platform.pathSeparator}$normalizedName';
+    File(targetPath).writeAsStringSync(text);
+    return SongFile(path: targetPath);
+  }
 }
 
 class _SyncDiskSongRepository implements SongRepository {

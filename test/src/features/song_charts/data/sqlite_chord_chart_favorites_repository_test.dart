@@ -10,7 +10,11 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 void main() {
   sqfliteFfiInit();
 
-  final searchService = ChordChartSearchService();
+  late ChordChartSearchService searchService;
+
+  setUp(() {
+    searchService = ChordChartSearchService();
+  });
 
   test('SqliteChordChartFavoritesRepository persists favorites by instrument and chord across reopen', () async {
     final tempDir = await Directory.systemTemp.createTemp('bandmole_charts_db');
@@ -33,6 +37,7 @@ void main() {
         .first;
 
     final repo = createRepo();
+    addTearDown(repo.close);
     await repo.saveFavorite(guitarC);
     await repo.saveFavorite(ukeG7);
 

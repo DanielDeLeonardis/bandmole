@@ -9,6 +9,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../../../../helpers/test_app.dart';
+
 void main() {
   testWidgets('shows cancellation feedback only after an active selection', (
     tester,
@@ -47,7 +49,7 @@ void main() {
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: MaterialApp(
+        child: buildLocalizedMaterialApp(
           home: Scaffold(
             body: SongLoaderEffectsListener(onSongLoaded: (_) {}),
           ),
@@ -154,7 +156,7 @@ Future<ProviderContainer> _pumpListener(
   await tester.pumpWidget(
     UncontrolledProviderScope(
       container: container,
-      child: MaterialApp(
+      child: buildLocalizedMaterialApp(
         home: Scaffold(
           body: SongLoaderEffectsListener(onSongLoaded: onSongLoaded ?? (_) {}),
         ),

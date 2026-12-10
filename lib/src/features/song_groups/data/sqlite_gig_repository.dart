@@ -263,6 +263,8 @@ class SqliteGigRepository implements GigRepository {
     if (databaseFuture == null) return;
     try {
       await (await databaseFuture).close();
+    } catch (_) {
+      // Ignore failures from an open attempt that never succeeded.
     } finally {
       _databaseFuture = null;
     }

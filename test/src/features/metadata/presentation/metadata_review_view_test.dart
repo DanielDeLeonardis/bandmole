@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:bandmole/src/features/chordpro_editor/domain/chordpro_preferences_repository.dart';
 import 'package:bandmole/src/features/chordpro_editor/domain/chordpro_song_store.dart';
 import 'package:bandmole/src/features/chordpro_editor/presentation/providers/chordpro_song_store_provider.dart';
@@ -20,9 +22,12 @@ import 'package:bandmole/src/features/song_loader/presentation/providers/song_re
 import 'package:bandmole/src/navigation/app_router.dart';
 import 'package:bandmole/src/navigation/app_routes.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../../../helpers/test_app.dart';
 
 class _StubRemoteSource implements MetadataRemoteSource {
   _StubRemoteSource({
@@ -234,7 +239,7 @@ void main() {
             MetadataLookupService(remoteSource: remote, cacheRepository: cache),
           ),
         ],
-        child: MaterialApp(
+        child: buildLocalizedMaterialApp(
           home: Builder(
             builder: (context) => Scaffold(
               body: ElevatedButton(
@@ -342,7 +347,7 @@ void main() {
             MetadataLookupService(remoteSource: remote, cacheRepository: cache),
           ),
         ],
-        child: MaterialApp(
+        child: buildLocalizedMaterialApp(
           home: Builder(
             builder: (context) => ElevatedButton(
               onPressed: () async {
@@ -398,7 +403,7 @@ void main() {
         overrides: [
           metadataCacheRepositoryProvider.overrideWithValue(cache),
         ],
-        child: const MaterialApp(home: PreferenceView()),
+        child: buildLocalizedMaterialApp(home: const PreferenceView()),
       ),
     );
     await tester.pumpAndSettle();
@@ -455,8 +460,8 @@ void main() {
             MetadataLookupService(remoteSource: remote, cacheRepository: cache),
           ),
         ],
-        child: const MaterialApp(
-          home: MetadataReviewView(
+        child: buildLocalizedMaterialApp(
+          home: const MetadataReviewView(
             request: MetadataReviewRequest(
               chordProText: '[G]Unknown song',
               filePath: 'Unknown - Track.chopro',
@@ -516,8 +521,8 @@ void main() {
             MetadataLookupService(remoteSource: remote, cacheRepository: cache),
           ),
         ],
-        child: const MaterialApp(
-          home: MetadataReviewView(
+        child: buildLocalizedMaterialApp(
+          home: const MetadataReviewView(
             request: MetadataReviewRequest(
               chordProText: '{title: Existing}\n[C]Lyrics',
               filePath: 'Artist B - Song B.chopro',
@@ -623,7 +628,7 @@ void main() {
             MetadataLookupService(remoteSource: remote, cacheRepository: cache),
           ),
         ],
-        child: MaterialApp(
+        child: buildLocalizedMaterialApp(
           home: ChordProEditorView(
             request: ChordProEditorRequest(
               rootDirectory: '/songs',
@@ -750,4 +755,131 @@ void main() {
 
     expect(find.textContaining('Unable to save song'), findsOneWidget);
   });
+
+  testWidgets('MetadataReviewView handles empty search, no-fields snackbar, keyboard submits, loading bar, checkbox toggle, and Ctrl+F/Esc', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(1280, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    final lookupCompleter = Completer<List<MetadataCandidate>>();
+    final remote = _CompleterMetadataRemote(lookupCompleter);
+    final cache = _MemoryCache();
+
+    await tester.pumpWidget(
+      buildTestApp(
+        overrides: [
+          metadataCacheRepositoryProvider.overrideWithValue(cache),
+          metadataLookupServiceProvider.overrideWithValue(
+            MetadataLookupService(remoteSource: remote, cacheRepository: cache),
+          ),
+        ],
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => ElevatedButton(
+              onPressed: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const MetadataReviewView(
+                      request: MetadataReviewRequest(
+                        chordProText: '[C]Lyrics only',
+                      ),
+                    ),
+                  ),
+                );
+              },
+              child: const Text('Open Review'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Open Review'));
+    await tester.pumpAndSettle();
+
+    // Tap Search with empty fields -> stays idle cleanly.
+    await tester.tap(
+      find.byKey(const ValueKey<String>('metadata_search_button')),
+    );
+    await tester.pump();
+    expect(find.byType(LinearProgressIndicator), findsNothing);
+
+    // Apply button is disabled when 0 fields are selected.
+    final applyBtn = find.byKey(
+      const ValueKey<String>('metadata_apply_button'),
+    );
+    expect(tester.widget<FilledButton>(applyBtn).onPressed, isNull);
+
+    // Enter query and submit via keyboard action on title -> shows LinearProgressIndicator while in flight.
+    await tester.enterText(
+      find.byKey(const ValueKey<String>('metadata_query_title')),
+      'My Song',
+    );
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pump();
+    expect(find.byType(LinearProgressIndicator), findsOneWidget);
+
+    lookupCompleter.complete(const [
+      MetadataCandidate(
+        recordingId: 'rec-1',
+        score: 95,
+        metadata: SongMetadata(title: 'My Song', artist: 'Band X'),
+      ),
+    ]);
+    await tester.pumpAndSettle();
+    expect(find.byType(LinearProgressIndicator), findsNothing);
+
+    // Submit via artist and release fields as well.
+    await tester.enterText(
+      find.byKey(const ValueKey<String>('metadata_query_artist')),
+      'Band X',
+    );
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.byKey(const ValueKey<String>('metadata_query_release')),
+      'Album Y',
+    );
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pumpAndSettle();
+
+    // Toggle a field checkbox.
+    final titleCheckbox = find.byKey(
+      const ValueKey<String>('metadata_field_checkbox_title'),
+    );
+    await tester.tap(titleCheckbox);
+    await tester.pumpAndSettle();
+
+    // Keyboard shortcuts: Ctrl+F focuses title, Escape dismisses screen cleanly.
+    await tester.tap(
+      find.byKey(const ValueKey<String>('metadata_query_artist')),
+    );
+    await tester.pump();
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyF);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pump();
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.text('Open Review'), findsOneWidget);
+  });
+}
+
+class _CompleterMetadataRemote implements MetadataRemoteSource {
+  _CompleterMetadataRemote(this.completer);
+  final Completer<List<MetadataCandidate>> completer;
+
+  @override
+  Future<List<MetadataCandidate>> searchRecordings(
+    MetadataQuery query, {
+    int limit = 8,
+  }) => completer.future;
+
+  @override
+  Future<({List<String> composers, List<String> lyricists})> fetchWorkCredits(
+    String recordingId,
+  ) async => (composers: const <String>[], lyricists: const <String>[]);
 }

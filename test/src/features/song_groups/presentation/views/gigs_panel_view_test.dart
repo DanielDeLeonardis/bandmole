@@ -17,6 +17,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../../../helpers/test_app.dart';
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -31,7 +33,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [gigRepositoryProvider.overrideWithValue(repository)],
-        child: const MaterialApp(home: MainView()),
+        child: buildLocalizedMaterialApp(home: const MainView()),
       ),
     );
     await tester.pumpAndSettle();
@@ -85,7 +87,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [gigRepositoryProvider.overrideWithValue(repository)],
-        child: MaterialApp(
+        child: buildLocalizedMaterialApp(
           home: MainView(directoryPicker: () async => library.path),
         ),
       ),
@@ -157,7 +159,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [gigRepositoryProvider.overrideWithValue(repository)],
-        child: MaterialApp(
+        child: buildLocalizedMaterialApp(
           home: MainView(directoryPicker: () async => library!.path),
         ),
       ),
@@ -216,7 +218,7 @@ void main() {
           gigRepositoryProvider.overrideWithValue(repository),
           songRepositoryProvider.overrideWithValue(_SongRepository()),
         ],
-        child: MaterialApp(
+        child: buildLocalizedMaterialApp(
           home: MainView(directoryPicker: () async => library.path),
         ),
       ),
@@ -280,7 +282,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [gigRepositoryProvider.overrideWithValue(repository)],
-        child: MaterialApp(
+        child: buildLocalizedMaterialApp(
           home: Scaffold(
             body: SizedBox(
               height: 700,
@@ -372,7 +374,7 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [gigRepositoryProvider.overrideWithValue(repository)],
-          child: MaterialApp(
+          child: buildLocalizedMaterialApp(
             home: Scaffold(
               body: SizedBox(
                 height: 750,
@@ -458,20 +460,24 @@ void main() {
     },
   );
 
-  testWidgets('SongView keeps a stable root when switching songs in a set', (
+  testWidgets('SongView keeps a stable root element when switching songs in a set', (
     WidgetTester tester,
   ) async {
+    final notifier = ValueNotifier<(String, String)>(('Verse 1\nA\nB', 'Set 1 • 1/2'));
+    addTearDown(notifier.dispose);
+
     await tester.pumpWidget(
-      ProviderScope(
-        child: MaterialApp(
-          home: Scaffold(
-            body: SongView(
+      buildTestApp(
+        home: Scaffold(
+          body: ValueListenableBuilder<(String, String)>(
+            valueListenable: notifier,
+            builder: (context, value, _) => SongView(
               key: const ValueKey<String>('song_view_active'),
-              text: 'Verse 1\nA\nB',
+              text: value.$1,
               embedded: true,
               canGoPrevious: true,
               canGoNext: true,
-              gigInfo: 'Set 1 • 1/2',
+              gigInfo: value.$2,
               onPreviousSong: () {},
               onNextSong: () {},
             ),
@@ -479,7 +485,11 @@ void main() {
         ),
       ),
     );
+    await tester.pumpAndSettle();
 
+    final firstElement = tester.element(
+      find.byKey(const ValueKey<String>('song_view_active')),
+    );
     expect(
       find.byKey(const ValueKey<String>('gig_prev_song_button')),
       findsOneWidget,
@@ -489,34 +499,170 @@ void main() {
       findsOneWidget,
     );
 
-    await tester.pumpWidget(
-      ProviderScope(
-        child: MaterialApp(
-          home: Scaffold(
-            body: SongView(
-              key: const ValueKey<String>('song_view_active'),
-              text: 'Verse 2\nC\nD',
-              embedded: true,
-              canGoPrevious: true,
-              canGoNext: true,
-              gigInfo: 'Set 1 • 2/2',
-              onPreviousSong: () {},
-              onNextSong: () {},
-            ),
-          ),
-        ),
-      ),
-    );
+    notifier.value = ('Verse 2\nC\nD', 'Set 1 • 2/2');
+    await tester.pumpAndSettle();
 
-    expect(
-      find.byKey(const ValueKey<String>('gig_prev_song_button')),
-      findsOneWidget,
+    final secondElement = tester.element(
+      find.byKey(const ValueKey<String>('song_view_active')),
     );
-    expect(
-      find.byKey(const ValueKey<String>('gig_next_song_button')),
-      findsOneWidget,
-    );
+    expect(identical(firstElement, secondElement), isTrue);
     expect(find.textContaining('Verse 2'), findsOneWidget);
+  });
+
+  testWidgets('GigsPanelView switches gigs, reorders/removes sets and songs, updates on widget prop changes, and surfaces duplicate errors', (
+    WidgetTester tester,
+  ) async {
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.binding.setSurfaceSize(const Size(1280, 900));
+
+    final alpha = Gig(
+      id: 'g-a',
+      title: 'Alpha Gig',
+      sets: const [
+        SongSet(
+          id: 's-1',
+          title: 'Set 1',
+          songs: [
+            GigSong(id: 'gs-1', relativePath: 'one.txt'),
+            GigSong(id: 'gs-2', relativePath: 'two.txt'),
+            GigSong(id: 'gs-broken', relativePath: 'missing.txt', isBroken: true),
+          ],
+        ),
+        SongSet(id: 's-2', title: 'Set 2'),
+      ],
+    );
+    final beta = Gig(
+      id: 'g-b',
+      title: 'Beta Gig',
+      sets: const [SongSet(id: 's-b1', title: 'Opening')],
+    );
+    final repo = _MemoryGigRepository([alpha, beta]);
+    final rootNotifier = ValueNotifier<String>('/songs');
+    addTearDown(rootNotifier.dispose);
+
+    await tester.pumpWidget(
+      buildTestApp(
+        overrides: [gigRepositoryProvider.overrideWithValue(repo)],
+        home: Scaffold(
+          body: ValueListenableBuilder<String>(
+            valueListenable: rootNotifier,
+            builder: (context, root, _) => GigsPanelView(
+              rootDirectory: root,
+              librarySongs: const [
+                SongFile(path: '/songs/one.txt'),
+                SongFile(path: '/songs/two.txt'),
+              ],
+              selectedLibrarySong: const SongFile(path: '/songs/one.txt'),
+              onSongSelected: (_, _, _) {},
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Update rootDirectory to exercise didUpdateWidget reload.
+    rootNotifier.value = '/songs_v2';
+    await tester.pumpAndSettle();
+    rootNotifier.value = '/songs';
+    await tester.pumpAndSettle();
+
+    // Duplicate gig creation shows error SnackBar.
+    await tester.tap(find.byKey(const ValueKey<String>('create_gig_button')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).first, 'Beta Gig');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(find.byType(SnackBar), findsOneWidget);
+
+    // Duplicate gig edit shows error SnackBar.
+    await tester.tap(find.byKey(const ValueKey<String>('edit_gig_button')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).first, 'Beta Gig');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(find.byType(SnackBar), findsOneWidget);
+
+    // Duplicate set creation validates inline in SetEditorDialog -> Cancel to close.
+    await tester.tap(find.byKey(const ValueKey<String>('add_set_button')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).first, 'Set 2');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(find.text('A set with this title already exists in this gig.'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+
+    // Duplicate set rename validates inline -> Cancel to close.
+    final set1Card = find.byKey(const ValueKey<String>('set_card_s-1'));
+    final renameSetButton = find.descendant(
+      of: set1Card,
+      matching: find.byTooltip('Rename Set'),
+    );
+    await tester.ensureVisible(renameSetButton);
+    await tester.tap(renameSetButton);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).first, 'Set 2');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(find.text('A set with this title already exists in this gig.'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+
+    // Duplicate add-song button shows error SnackBar.
+    await tester.tap(
+      find.descendant(of: set1Card, matching: find.textContaining('Add to Set:')),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(SnackBar), findsOneWidget);
+
+    // Duplicate relink song shows error SnackBar.
+    final brokenRow = find.byKey(const ValueKey<String>('gig_song_gs-broken'));
+    await tester.tap(
+      find.descendant(of: brokenRow, matching: find.byTooltip('Re-link Song')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('one.txt').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(find.byType(SnackBar), findsOneWidget);
+
+    // Move song down, move song up, remove song, move set down, and delete set.
+    final song1Row = find.byKey(const ValueKey<String>('gig_song_gs-1'));
+    await tester.tap(
+      find.descendant(of: song1Row, matching: find.byTooltip('Move song down')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(of: song1Row, matching: find.byTooltip('Move song up')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(of: brokenRow, matching: find.byTooltip('Remove Song')),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(
+      find.descendant(of: set1Card, matching: find.byTooltip('Move set down')),
+    );
+    await tester.pumpAndSettle();
+
+    final set2Card = find.byKey(const ValueKey<String>('set_card_s-2'));
+    await tester.tap(
+      find.descendant(of: set2Card, matching: find.byTooltip('Delete Set')),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey<String>('set_card_s-2')), findsNothing);
+
+    // Switch gig using gig_selector_dropdown.
+    await tester.tap(
+      find.byKey(const ValueKey<String>('gig_selector_dropdown')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Beta Gig').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Set 1: Opening'), findsOneWidget);
   });
 }
 

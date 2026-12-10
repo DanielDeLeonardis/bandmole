@@ -115,6 +115,31 @@ void main() {
     expect(maj11After.intervals, containsAll(<int>[0, 3, 11, 5]));
     final maj13After = ParsedChord.tryParse('Cmmaj13')!;
     expect(maj13After.intervals, containsAll(<int>[0, 3, 11, 9]));
+
+    // Minus-minor shorthand, maj#11, b11/#13 alterations, and parenthesized minor-major extensions.
+    expect(ParsedChord.tryParse('C-')!.intervals, {0, 3, 7});
+    expect(
+      ParsedChord.tryParse('Cmaj#11')!.intervals,
+      containsAll(<int>[0, 4, 7, 11, 6]),
+    );
+    expect(ParsedChord.tryParse('C7b11')!.intervals, {0, 4, 7, 10});
+    expect(ParsedChord.tryParse('C7#13')!.intervals, {0, 4, 7, 10});
+    expect(
+      ParsedChord.tryParse('Cm(maj7)')!.intervals,
+      containsAll(<int>[0, 3, 7, 11]),
+    );
+    expect(
+      ParsedChord.tryParse('Cm(maj9)')!.intervals,
+      containsAll(<int>[0, 3, 11, 2]),
+    );
+    expect(
+      ParsedChord.tryParse('Cm(maj11)')!.intervals,
+      containsAll(<int>[0, 3, 11, 5]),
+    );
+    expect(
+      ParsedChord.tryParse('Cm(maj13)')!.intervals,
+      containsAll(<int>[0, 3, 11, 9]),
+    );
   });
 
   test('rejects invalid chord strings and formats interval labels', () {

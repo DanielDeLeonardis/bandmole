@@ -52,6 +52,7 @@ class MetadataReviewController extends ChangeNotifier {
   int _lookupGeneration = 0;
   int _enrichmentGeneration = 0;
   int _fieldSyncVersion = 0;
+  bool _disposed = false;
 
   MetadataLookupResult? get lookupResult => _lookupResult;
   int? get selectedCandidateIndex => _selectedCandidateIndex;
@@ -165,7 +166,7 @@ class MetadataReviewController extends ChangeNotifier {
       confidentScoreThreshold: prefs.confidentScoreThreshold,
     );
 
-    if (generation != _lookupGeneration) return;
+    if (_disposed || generation != _lookupGeneration) return;
 
     int? autoIndex;
     if (result.candidates.isNotEmpty &&
@@ -204,7 +205,9 @@ class MetadataReviewController extends ChangeNotifier {
         candidate,
         cacheTtl: prefs.cacheTtl,
       );
-      if (lookupGen != _lookupGeneration || enrichGen != _enrichmentGeneration) {
+      if (_disposed ||
+          lookupGen != _lookupGeneration ||
+          enrichGen != _enrichmentGeneration) {
         return;
       }
       final currentResult = _lookupResult;
@@ -362,5 +365,13 @@ class MetadataReviewController extends ChangeNotifier {
       }
     }
     _fieldSyncVersion++;
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    _lookupGeneration++;
+    _enrichmentGeneration++;
+    super.dispose();
   }
 }

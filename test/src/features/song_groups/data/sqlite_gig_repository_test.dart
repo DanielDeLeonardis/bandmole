@@ -29,13 +29,14 @@ void main() {
   test('persists gig hierarchy and ordering across repository reopen', () async {
     final gig = _gig();
     final firstRepository = _repository(temporaryDirectory);
+    addTearDown(firstRepository.close);
 
     await firstRepository.saveGig(gig);
     await firstRepository.close();
 
     final reopenedRepository = _repository(temporaryDirectory);
+    addTearDown(reopenedRepository.close);
     expect(await reopenedRepository.loadGigs(), [gig]);
-    await reopenedRepository.close();
   });
 
   test('migrates legacy preferences once and removes them after commit', () async {
@@ -50,13 +51,13 @@ void main() {
       databasePath: () async => _databasePath(temporaryDirectory),
       preferences: preferences,
     );
+    addTearDown(repository.close);
 
     expect(await repository.loadGigs(), [gig]);
     expect(
       preferences.containsKey(SqliteGigRepository.legacyStorageKey),
       isFalse,
     );
-    await repository.close();
   });
 
   test('retains corrupt legacy data instead of silently replacing it', () async {
@@ -71,6 +72,7 @@ void main() {
       databasePath: () async => _databasePath(temporaryDirectory),
       preferences: preferences,
     );
+    addTearDown(repository.close);
 
     await expectLater(
       repository.loadGigs(),
@@ -82,8 +84,70 @@ void main() {
     );
   });
 
+  test('rejects non-list or non-map legacy gig payloads and skips duplicate migration', () async {
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.setString(SqliteGigRepository.legacyStorageKey, '{}');
+    final nonListRepo = SqliteGigRepository(
+      databaseFactory: databaseFactoryFfi,
+      databasePath: () async =>
+          '${temporaryDirectory.path}${Platform.pathSeparator}non_list.db',
+      preferences: preferences,
+    );
+    addTearDown(nonListRepo.close);
+    await expectLater(nonListRepo.loadGigs(), throwsA(isA<FormatException>()));
+
+    await preferences.setString(SqliteGigRepository.legacyStorageKey, '[123]');
+    final nonMapRepo = SqliteGigRepository(
+      databaseFactory: databaseFactoryFfi,
+      databasePath: () async =>
+          '${temporaryDirectory.path}${Platform.pathSeparator}non_map.db',
+      preferences: preferences,
+    );
+    addTearDown(nonMapRepo.close);
+    await expectLater(nonMapRepo.loadGigs(), throwsA(isA<FormatException>()));
+
+    // First valid migration marks legacy_migration_complete; re-seeding legacy key skips re-import.
+    await preferences.setString(
+      SqliteGigRepository.legacyStorageKey,
+      jsonEncode([_gig().toJson()]),
+    );
+    final migratedRepo = SqliteGigRepository(
+      databaseFactory: databaseFactoryFfi,
+      databasePath: () async =>
+          '${temporaryDirectory.path}${Platform.pathSeparator}migrated_once.db',
+      preferences: preferences,
+    );
+    addTearDown(migratedRepo.close);
+    expect(await migratedRepo.loadGigs(), hasLength(1));
+    await migratedRepo.close();
+
+    await preferences.setString(
+      SqliteGigRepository.legacyStorageKey,
+      jsonEncode([
+        Gig(
+          id: 'gig-extra',
+          title: 'Should Skip',
+          sets: const [SongSet(id: 'set-extra', title: 'Set 1')],
+        ).toJson(),
+      ]),
+    );
+    final reopened = SqliteGigRepository(
+      databaseFactory: databaseFactoryFfi,
+      databasePath: () async =>
+          '${temporaryDirectory.path}${Platform.pathSeparator}migrated_once.db',
+      preferences: preferences,
+    );
+    addTearDown(reopened.close);
+    expect((await reopened.loadGigs()).map((g) => g.id), ['gig-1']);
+
+    // Closing an unopened repository is a safe no-op.
+    final unopened = _repository(temporaryDirectory);
+    await unopened.close();
+  });
+
   test('rolls back a failed gig replacement without losing prior data', () async {
     final repository = _repository(temporaryDirectory);
+    addTearDown(repository.close);
     final original = _gig();
     await repository.saveGig(original);
     final invalidReplacement = Gig(
@@ -103,10 +167,12 @@ void main() {
       ],
     );
 
-    await expectLater(repository.saveGig(invalidReplacement), throwsA(anything));
+    await expectLater(
+      repository.saveGig(invalidReplacement),
+      throwsA(isA<DatabaseException>()),
+    );
 
     expect(await repository.loadGigs(), [original]);
-    await repository.close();
   });
 }
 

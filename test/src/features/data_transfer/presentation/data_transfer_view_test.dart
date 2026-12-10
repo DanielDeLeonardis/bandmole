@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:bandmole/l10n/app_localizations_fallback.dart';
@@ -30,6 +31,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../../../helpers/test_app.dart';
 
 class _FakeFileGateway implements DataTransferFileGateway {
   Uint8List? exportedBytes;
@@ -150,7 +153,7 @@ void main() {
           dataTransferFileGatewayProvider.overrideWithValue(gateway),
           gigRepositoryProvider.overrideWithValue(gigRepo),
         ],
-        child: const MaterialApp(home: DataTransferView()),
+        child: buildLocalizedMaterialApp(home: const DataTransferView()),
       ),
     );
     await tester.pumpAndSettle();
@@ -546,7 +549,7 @@ void main() {
           dataTransferFileGatewayProvider.overrideWithValue(gateway),
           gigRepositoryProvider.overrideWithValue(gigRepo),
         ],
-        child: const MaterialApp(home: DataTransferView()),
+        child: buildLocalizedMaterialApp(home: const DataTransferView()),
       ),
     );
     await tester.pumpAndSettle();
@@ -764,7 +767,9 @@ void main() {
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: const MaterialApp(home: DataTransferView(initialTabIndex: 1)),
+        child: buildLocalizedMaterialApp(
+          home: const DataTransferView(initialTabIndex: 1),
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -804,4 +809,198 @@ void main() {
       contains('Restored Gig'),
     );
   });
+
+  testWidgets(
+    'DataTransferView surfaces snapshot/export/pick/import errors, export progress, identical-song summary, and import checkbox toggles',
+    (tester) async {
+      // 1. Failing loadExportSnapshot shows error card.
+      await tester.pumpWidget(
+        buildTestApp(
+          overrides: [
+            gigRepositoryProvider.overrideWithValue(_ThrowingGigRepo()),
+            dataTransferFileGatewayProvider.overrideWithValue(
+              _FakeFileGateway(),
+            ),
+          ],
+          home: const DataTransferView(),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.textContaining('disk offline'), findsOneWidget);
+
+      // 2. In-flight export shows progress indicator; throwing save displays export error status.
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+      final saveCompleter = Completer<String?>();
+      final slowGateway = _SlowSaveGateway(saveCompleter);
+      await tester.pumpWidget(
+        buildTestApp(
+          overrides: [
+            dataTransferFileGatewayProvider.overrideWithValue(slowGateway),
+          ],
+          home: const DataTransferView(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(
+        find.byKey(const ValueKey<String>('data_transfer_export_button')),
+      );
+      await tester.pump();
+      expect(
+        find.byKey(const ValueKey<String>('data_transfer_export_progress')),
+        findsOneWidget,
+      );
+      saveCompleter.completeError(StateError('export disk full'));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey<String>('data_transfer_export_status')),
+        findsOneWidget,
+      );
+      expect(find.textContaining('export disk full'), findsOneWidget);
+
+      // 3. Import tab: pick cancelled (null), invalid archive error, generic pick error,
+      // identical-songs-skipped summary, checkbox toggle, and executeImport failure.
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.binding.setSurfaceSize(const Size(1000, 1200));
+      SharedPreferences.setMockInitialValues({'song_root_directory': '/songs'});
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+      final importGateway = _FakeFileGateway();
+      await tester.pumpWidget(
+        buildTestApp(
+          overrides: [
+            dataTransferFileGatewayProvider.overrideWithValue(importGateway),
+          ],
+          home: const DataTransferView(initialTabIndex: 1),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Cancel pick (returns null) -> stays clean.
+      await tester.tap(
+        find.byKey(const ValueKey<String>('data_transfer_pick_archive_button')),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey<String>('data_transfer_import_button')),
+        findsNothing,
+      );
+
+      // Corrupt ZIP -> ArchiveValidationException surfaced.
+      importGateway.archiveToPick = (
+        fileName: 'corrupt.zip',
+        bytes: Uint8List.fromList([1, 2, 3, 4]),
+      );
+      await tester.tap(
+        find.byKey(const ValueKey<String>('data_transfer_pick_archive_button')),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey<String>('data_transfer_archive_error')),
+        findsOneWidget,
+      );
+
+      // Generic error from picker.
+      importGateway.throwOnPick = true;
+      await tester.tap(
+        find.byKey(const ValueKey<String>('data_transfer_pick_archive_button')),
+      );
+      await tester.pumpAndSettle();
+      expect(find.textContaining('pick failed'), findsOneWidget);
+      importGateway.throwOnPick = false;
+
+      // Valid archive with identical local song -> toggle category checkbox, import, verify identical-songs notice.
+      SharedPreferences.setMockInitialValues({'song_root_directory': '/songs'});
+      final songBytes = Uint8List.fromList(utf8.encode('{title: Same}\n[C]Hi'));
+      importGateway.songs['same.chopro'] = songBytes;
+      importGateway.archiveToPick = (
+        fileName: 'identical.zip',
+        bytes: BandMoleArchiveCodec().encode(
+          DataTransferBundle(
+            manifest: DataTransferManifest(
+              createdAt: DateTime.utc(2026, 12, 10),
+              entityTypes: const [
+                DataTransferCategory.songs,
+                DataTransferCategory.customDirectives,
+              ],
+            ),
+            customDirectives: const ['x_note'],
+            songs: [
+              ExportableSongEntry(relativePath: 'same.chopro', bytes: songBytes),
+            ],
+          ),
+        ),
+      );
+      await tester.tap(
+        find.byKey(const ValueKey<String>('data_transfer_pick_archive_button')),
+      );
+      await tester.pumpAndSettle();
+
+      final dirTile = find.byKey(
+        const ValueKey<String>('import_category_tile_customDirectives'),
+      );
+      final dirCheckbox = find.descendant(
+        of: dirTile,
+        matching: find.byType(Checkbox),
+      );
+      await tester.tap(dirCheckbox);
+      await tester.pumpAndSettle();
+      await tester.tap(dirCheckbox);
+      await tester.pumpAndSettle();
+
+      final importButton = find.byKey(
+        const ValueKey<String>('data_transfer_import_button'),
+      );
+      await tester.ensureVisible(importButton);
+      await tester.pumpAndSettle();
+      await tester.tap(importButton);
+      await tester.pumpAndSettle();
+      final summaryFinder = find.byKey(
+        const ValueKey<String>('data_transfer_import_summary'),
+      );
+      await tester.ensureVisible(summaryFinder);
+      await tester.pumpAndSettle();
+      expect(summaryFinder, findsOneWidget);
+      expect(
+        find.textContaining('Identical local songs retained'),
+        findsOneWidget,
+      );
+
+      // Failing stageSongWrites surfaces import error card.
+      importGateway.songs.clear();
+      importGateway.throwOnStage = true;
+      await tester.ensureVisible(importButton);
+      await tester.pumpAndSettle();
+      await tester.tap(importButton);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('stage failed'), findsOneWidget);
+    },
+  );
+}
+
+class _ThrowingGigRepo implements GigRepository {
+  @override
+  Future<List<Gig>> loadGigs() async => throw StateError('disk offline');
+
+  @override
+  Future<void> saveGig(Gig gig) async {}
+
+  @override
+  Future<void> deleteGig(String gigId) async {}
+}
+
+class _SlowSaveGateway extends _FakeFileGateway {
+  _SlowSaveGateway(this.saveCompleter);
+
+  final Completer<String?> saveCompleter;
+
+  @override
+  Future<String?> saveArchiveBytes({
+    required String suggestedFileName,
+    required Uint8List bytes,
+    String? dialogTitle,
+  }) {
+    return saveCompleter.future;
+  }
 }

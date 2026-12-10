@@ -212,4 +212,43 @@ void main() {
     expect(moved.moveSection(0, 0).text, moved.text);
     expect(moved.moveSection(-1, 1).text, moved.text);
   });
+
+  test('handles unclosed section blank trim, preview getter, trailing lines on move, alias selectors, and ambiguous lines', () {
+    const withUnclosedAndTrailing = '''
+{soc-guitar}
+[C]Hello
+{c-guitar: Note}
+
+{start_of_verse}
+[G]Verse line
+{end_of_verse}
+
+Trailing footer line
+''';
+    final doc = ChordProDocument(withUnclosedAndTrailing);
+    expect(doc.preview.sections, isNotEmpty);
+    expect(doc.sections, hasLength(2));
+    expect(doc.sections.first.label, 'Chorus');
+    expect(doc.directives.any((d) => d.name.startsWith('soc')), isTrue);
+    expect(doc.directives.any((d) => d.name.startsWith('c-')), isTrue);
+
+    final reordered = doc.moveSection(0, 1);
+    expect(reordered.text, contains('Trailing footer line'));
+    expect(
+      reordered.text.indexOf('{start_of_verse}'),
+      lessThan(reordered.text.indexOf('{soc-guitar}')),
+    );
+
+    final singleWord = ChordProDocument.convertDetailed('A\nHello world');
+    expect(singleWord.document.text, isNot(contains('[A]Hello')));
+
+    final headingWithTrailingBlanks = ChordProDocument.convertDetailed(
+      'Verse 1:\nLine one\n\n\n',
+    );
+    expect(
+      headingWithTrailingBlanks.document.text,
+      contains('{start_of_verse: Verse 1}'),
+    );
+    expect(headingWithTrailingBlanks.document.text, contains('{end_of_verse}'));
+  });
 }

@@ -142,8 +142,8 @@ Success signal:
 
 ### Milestone F: Verification
 
-- Each feature area targets at least 80% branch coverage.
-- Integration tests cover file browsing and persistence in addition to core UI flows.
+- Each tracked feature/core area enforces at least 90% branch coverage via `tool/check_coverage.dart` (verified in [Test Suite Review](tests_review.md)).
+- Integration tests (`integration_test/release_1..6_workflow_test.dart`) run against isolated unified `BandMoleDatabase` instances and cover file browsing, persistence, and core UI flows.
 
 ## Priority Summary
 

@@ -111,8 +111,8 @@ Domain Models
 
 - **`MetadataReviewView` (`lib/src/features/metadata/presentation/views/metadata_review_view.dart`)**
   - Reachable via the guarded `/metadata` route from both `ChordProEditorView` and `MainView` (`MetadataReviewRequest` → `MetadataReviewOutcome`).
-  - Delegates lookup, credit enrichment, release-switch updates (preserving manual edits on unrelated fields), stale-response guards, and directive previews to `MetadataReviewController`.
-  - Pre-fills queries via `FilenameMetadataParser` (using DB-seeded `filename_ignored_tokens`), presents MusicBrainz attribution and release options, defaults to filling missing fields only, requires explicit opt-in to overwrite existing directives, supports manual editing and repeated composer/lyricist input, displays an inline **ChordPro directives to write** preview card, pins Cancel/Apply in `Scaffold.bottomNavigationBar`, and adapts between wide split-pane and narrow tabbed layouts.
+  - Delegates lookup, credit enrichment, release-switch updates (preserving manual edits on unrelated fields), stale-response & post-dispose guards, and directive previews to `MetadataReviewController`.
+  - Pre-fills queries via `FilenameMetadataParser` (using DB-seeded `filename_ignored_tokens`), presents MusicBrainz attribution and release options, defaults to filling missing fields only, requires explicit opt-in to overwrite existing directives, supports manual editing and repeated composer/lyricist input, displays an inline **ChordPro directives to write** preview card, pins Cancel/Apply in a responsive wrapping `Scaffold.bottomNavigationBar`, and adapts between wide split-pane and narrow tabbed layouts.
 
 - **`AutoScrollableTextWidget` (`lib/src/features/lyrics_scroller/presentation/widgets/auto_scrollable_text_widget.dart`)**
   - Core scroll rendering engine extending `ConsumerStatefulWidget` with `TickerProviderStateMixin`.
@@ -168,20 +168,20 @@ State management uses Riverpod:
    - Manages gig/set CRUD, normalized uniqueness validation, broken-link load validation (`GigLoadValidator`), and performance set-mode navigation across sets.
 
 6. **`SongChartsController` (`song_charts_controller.dart`)**
-   - Manages the active `ChordInstrument`, persisted **Left-handed** diagram preference (via `appSettingsRepositoryProvider`), chord search query, aspect filter (All / Diagrams / Voicings / Fingerings), LRU-backed `ChordChartSearchService` results, SQLite-persisted favorites (via `chordChartFavoritesRepositoryProvider`), and typed `SongChartsError` banners.
+   - Manages the active `ChordInstrument`, persisted **Left-handed** diagram preference (via `appSettingsRepositoryProvider`), chord search query, aspect filter (All / Diagrams / Voicings / Fingerings), LRU-backed `ChordChartSearchService` results, SQLite-persisted favorites (via `chordChartFavoritesRepositoryProvider`), typed `SongChartsError` banners, and `ref.mounted` guards after async gaps so rapid unmount does not throw `UnmountedRefException`.
 
 7. **`MetadataPreferencesController` (`metadata_preferences_provider.dart`)**
    - Manages persisted MusicBrainz lookup preferences (`enableFilenameMatching`, `enableAutomaticLookup`, `releaseSelectionMode`, `noMatchBehavior`, plus runtime `cacheTtlDays`, `confidentScoreThreshold`, `searchResultLimit`, `rateLimitMs` floored at `>= 1000 ms`, and `baseUrl`).
 
 8. **`MetadataReviewController` (`metadata_review_controller.dart`)**
-   - `ChangeNotifier` coordinating filename query seeding (using DB-backed `filename_ignored_tokens`), MusicBrainz search and credit enrichment with monotonic generation guards against stale async responses, release-switch updates that preserve manual edits on unrelated fields, fill-missing-first defaults, explicit overwrite toggles, and live ChordPro directive previews.
+   - `ChangeNotifier` coordinating filename query seeding (using DB-backed `filename_ignored_tokens`), MusicBrainz search and credit enrichment with monotonic generation and `_disposed` lifecycle guards against stale or post-dispose async callbacks, release-switch updates that preserve manual edits on unrelated fields, fill-missing-first defaults, explicit overwrite toggles, and live ChordPro directive previews.
 
 ---
 
 ### 3.3 Data & Infrastructure Services (`lib/src/core/data/` & `lib/src/features/.../data/`)
 
 - **`bandmole_database.dart` & `sqlite_app_settings_repository.dart` (`lib/src/core/data/`)**
-  - `BandMoleDatabase` manages the unified native SQLite database (`bandmole.db`, schema v2) behind `bandMoleDatabaseProvider`, performing one-time automatic migration from legacy split feature databases (`bandmole_editor.db`, `bandmole_charts.db`, `bandmole_metadata_cache.db`) and seeding lookup tables (`editor_chord_palette`, `instrument_tunings`, `starter_chords`, `filename_ignored_tokens`). During `flutter test`, `bandMoleDatabaseProvider` returns `null` so unit/widget tests never touch the developer's AppData database.
+  - `BandMoleDatabase` manages the unified native SQLite database (`bandmole.db`, schema v2) behind `bandMoleDatabaseProvider`, performing one-time automatic migration from legacy split feature databases (`bandmole_editor.db`, `bandmole_charts.db`, `bandmole_metadata_cache.db`), clearing cached `_databaseFuture` on transient open failure so retries recover cleanly, and seeding lookup tables (`editor_chord_palette`, `instrument_tunings`, `starter_chords`, `filename_ignored_tokens`). During `flutter test`, `bandMoleDatabaseProvider` returns `null` so unit/widget tests never touch the developer's AppData database.
   - `SqliteAppSettingsRepository` implements `AppSettingsRepository` (`app_settings` table with automatic read-through migration from legacy `SharedPreferences`), with `SharedPreferencesAppSettingsRepository` serving non-IO/Web and test environments.
 - **`song_repository_impl.dart`**
   - Implements the repository boundary for file access.
@@ -334,7 +334,7 @@ Jump navigation is carried by the shared notifier state rather than a separate `
 7. **Rich Song Presentation**: The formatter/parser layer understands ChordPro 6.101 markup, metadata, chord diagrams, styling directives, transposition, and single-column auto-scrolling in performance view (`SongTextRenderer` also supports multi-column layouts where appropriate), while plain-text songs keep transpose controls disabled and reset to concert pitch.
 8. **Feature-First Layout**: Related code lives together under `lib/src/features/`, which makes the current implementation areas and planned release boundaries easier to navigate.
 9. **Defensive Decoding**: File ingestion accounts for character encoding anomalies, preventing crashes on non-UTF-8 song files.
-10. **Measurable Test Target**: Each feature area targets at least 80% branch coverage, with integration coverage for file browsing and persistence alongside unit and widget tests.
+10. **Measurable Test Target**: Each tracked area enforces at least 90% branch coverage via `tool/check_coverage.dart`, with isolated unified-SQLite integration suites (`integration_test/release_1..6_workflow_test.dart`) covering file browsing, persistence, and core UI flows alongside unit and widget tests (see [Test Suite Review](tests_review.md)).
 
 ---
 

@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:bandmole/main.dart';
-import 'package:bandmole/src/core/data/bandmole_database.dart';
+import 'package:bandmole/src/core/data/sqlite_app_settings_repository.dart';
 import 'package:bandmole/src/core/providers/bandmole_database_provider.dart';
 import 'package:bandmole/src/features/metadata/domain/metadata_lookup_models.dart';
 import 'package:bandmole/src/features/metadata/domain/metadata_remote_source.dart';
@@ -12,7 +12,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+import 'helpers/integration_test_helpers.dart';
 
 class _IntegrationMusicBrainzSource implements MetadataRemoteSource {
   bool offline = false;
@@ -74,31 +75,29 @@ void main() {
 
   testWidgets(
     'Release 5 imports MusicBrainz metadata with review, repeated directives, SQLite cache offline fallback, and safe cancel',
+    skip: Platform.isAndroid || Platform.isIOS,
     (tester) async {
-      if (Platform.isAndroid || Platform.isIOS) return;
-
-      sqfliteFfiInit();
       final tempDir = await Directory.systemTemp.createTemp('bandmole_meta_it');
       addTearDown(() => tempDir.delete(recursive: true));
+      final sep = Platform.pathSeparator;
 
-      final songsDir = Directory('${tempDir.path}${Platform.pathSeparator}songs')
+      final songsDir = Directory('${tempDir.path}${sep}songs')
         ..createSync(recursive: true);
       final songFile = File(
-        '${songsDir.path}${Platform.pathSeparator}The Beatles - Blackbird.chopro',
+        '${songsDir.path}${sep}The Beatles - Blackbird.chopro',
       );
-      const initialContent = '{title: Blackbird}\n[G]Blackbird singing in the dead of night\n';
+      const initialContent =
+          '{title: Blackbird}\n[G]Blackbird singing in the dead of night\n';
       songFile.writeAsStringSync(initialContent);
 
-      SharedPreferences.setMockInitialValues({
-        'song_root_directory': songsDir.path,
-      });
+      SharedPreferences.setMockInitialValues({});
 
-      final unifiedDb = BandMoleDatabase(
-        databaseFactory: databaseFactoryFfi,
-        databasePath: () async =>
-            '${tempDir.path}${Platform.pathSeparator}bandmole.db',
-      );
+      final unifiedDb = createIsolatedBandMoleDb(tempDir);
       addTearDown(unifiedDb.close);
+      final settings = SqliteAppSettingsRepository(
+        openDatabase: () => unifiedDb.database,
+      );
+      await settings.setString('song_root_directory', songsDir.path);
 
       final remote = _IntegrationMusicBrainzSource();
 
@@ -115,16 +114,11 @@ void main() {
         ),
       );
 
-      // Wait for unified SQLite database initialization and library scan to settle.
       final songTile = find.byKey(ValueKey<String>('song:${songFile.path}'));
-      for (var attempt = 0; attempt < 60; attempt++) {
-        await tester.pump(const Duration(milliseconds: 50));
-        if (songTile.evaluate().isNotEmpty) break;
-      }
+      await waitForFinder(tester, songTile);
       await tester.pumpAndSettle();
 
       // Select song in library.
-      expect(songTile, findsOneWidget);
       await tester.tap(songTile);
       await tester.pumpAndSettle();
 
@@ -136,33 +130,22 @@ void main() {
       await tester.tap(
         find.byKey(const ValueKey<String>('metadata_search_button')),
       );
-      for (var attempt = 0; attempt < 50; attempt++) {
-        await tester.pump(const Duration(milliseconds: 50));
-        if (find
-            .byKey(const ValueKey<String>('metadata_attribution_banner'))
-            .evaluate()
-            .isNotEmpty) {
-          break;
-        }
-      }
-      await tester.pumpAndSettle();
-
-      expect(
+      await waitForFinder(
+        tester,
         find.byKey(const ValueKey<String>('metadata_attribution_banner')),
-        findsOneWidget,
       );
+      await tester.pumpAndSettle();
       expect(remote.calls, 1);
 
       // Apply selected metadata (existing title preserved, missing fields + repeated composers/lyricists written).
       await tester.tap(
         find.byKey(const ValueKey<String>('metadata_apply_button')),
       );
-      for (var attempt = 0; attempt < 50; attempt++) {
-        await tester.pump(const Duration(milliseconds: 50));
-        if (songFile.readAsStringSync().contains('{artist: The Beatles}')) {
-          break;
-        }
-      }
+      await waitUntil(
+        tester,
+        () => songFile.readAsStringSync().contains('{artist: The Beatles}'),
+        reason: 'Applied metadata was not written back to the song file.',
+      );
       await tester.pumpAndSettle();
 
       final savedText = songFile.readAsStringSync();
@@ -189,21 +172,11 @@ void main() {
       await tester.tap(
         find.byKey(const ValueKey<String>('metadata_search_button')),
       );
-      for (var attempt = 0; attempt < 50; attempt++) {
-        await tester.pump(const Duration(milliseconds: 50));
-        if (find
-            .byKey(const ValueKey<String>('metadata_cached_badge'))
-            .evaluate()
-            .isNotEmpty) {
-          break;
-        }
-      }
-      await tester.pumpAndSettle();
-
-      expect(
+      await waitForFinder(
+        tester,
         find.byKey(const ValueKey<String>('metadata_cached_badge')),
-        findsOneWidget,
       );
+      await tester.pumpAndSettle();
       expect(remote.calls, 1);
 
       // Cancel review -> song file stays untouched.

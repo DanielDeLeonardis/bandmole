@@ -569,5 +569,183 @@ void main() {
         ),
       );
     });
+
+    test('BandMoleArchiveCodec handles directory entries, song byte cap, malformed schemas, and manifest edge cases', () {
+      final codec = BandMoleArchiveCodec();
+
+      // ZIP with explicit directory entry, blank editor chord, and invalid gig song path warning.
+      ArchiveFile textEntry(String name, String text) {
+        final data = utf8.encode(text);
+        return ArchiveFile(name, data.length, data);
+      }
+
+      final dirArchive = Archive()
+        ..addFile(ArchiveFile.noCompress('data/', 0, Uint8List(0))..isFile = false)
+        ..addFile(
+          textEntry(
+            'manifest.json',
+            '{"format":"bandmole-backup","schemaVersion":2,"createdAt":"2026-12-08T00:00:00Z","entityTypes":["gigs","settings"]}',
+          ),
+        )
+        ..addFile(
+          textEntry(
+            'data/gigs.json',
+            jsonEncode([
+              {
+                'id': 'g1',
+                'title': 'Show',
+                'sets': [
+                  {
+                    'id': 's1',
+                    'title': 'Set 1',
+                    'songs': [
+                      {'id': 'gs1', 'relativePath': '../bad.cho'},
+                    ],
+                  },
+                ],
+              },
+            ]),
+          ),
+        )
+        ..addFile(textEntry('data/editor_chords.json', '["   ","Gmaj7"]'))
+        ..addFile(textEntry('data/settings.json', '{}'));
+      final decodedDir = codec.decode(
+        Uint8List.fromList(ZipEncoder().encode(dirArchive)),
+      );
+      expect(decodedDir.customEditorChords, ['Gmaj7']);
+      expect(decodedDir.warnings, isNotEmpty);
+
+      // Uncompressed byte limit hit specifically during song entry decoding.
+      final songBundle = DataTransferBundle(
+        manifest: DataTransferManifest(
+          createdAt: DateTime.utc(2026, 12, 8),
+          entityTypes: const [DataTransferCategory.songs],
+        ),
+        songs: [
+          ExportableSongEntry(
+            relativePath: 'sub/big.chopro',
+            bytes: Uint8List.fromList(utf8.encode('A' * 300)),
+          ),
+        ],
+      );
+      expect(songBundle.songs.single.displayName, 'big.chopro');
+      final songCapCodec = BandMoleArchiveCodec(maxUncompressedBytes: 220);
+      expect(
+        () => songCapCodec.decode(codec.encode(songBundle)),
+        throwsA(
+          isA<ArchiveValidationException>().having(
+            (e) => e.code,
+            'code',
+            ArchiveValidationErrorCode.corruptedZip,
+          ),
+        ),
+      );
+
+      // Invalid JSON & schema variants across gigs, favorites, custom_directives, and settings.
+      final badPayloads = <Map<String, String>>[
+        {
+          'manifest.json':
+              '{"format":"bandmole-backup","schemaVersion":2,"createdAt":"2026-12-08T00:00:00Z","entityTypes":["gigs"]}',
+          'data/gigs.json': '{not-json',
+        },
+        {
+          'manifest.json':
+              '{"format":"bandmole-backup","schemaVersion":2,"createdAt":"2026-12-08T00:00:00Z","entityTypes":["gigs"]}',
+          'data/gigs.json': '{}',
+        },
+        {
+          'manifest.json':
+              '{"format":"bandmole-backup","schemaVersion":2,"createdAt":"2026-12-08T00:00:00Z","entityTypes":["gigs"]}',
+          'data/gigs.json': '[123]',
+        },
+        {
+          'manifest.json':
+              '{"format":"bandmole-backup","schemaVersion":2,"createdAt":"2026-12-08T00:00:00Z","entityTypes":["gigs"]}',
+          'data/gigs.json': '[{"id": 123}]',
+        },
+        {
+          'manifest.json':
+              '{"format":"bandmole-backup","schemaVersion":2,"createdAt":"2026-12-08T00:00:00Z","entityTypes":["favorites"]}',
+          'data/favorites.json': '{}',
+        },
+        {
+          'manifest.json':
+              '{"format":"bandmole-backup","schemaVersion":2,"createdAt":"2026-12-08T00:00:00Z","entityTypes":["favorites"]}',
+          'data/favorites.json': '[123]',
+        },
+        {
+          'manifest.json':
+              '{"format":"bandmole-backup","schemaVersion":2,"createdAt":"2026-12-08T00:00:00Z","entityTypes":["favorites"]}',
+          'data/favorites.json': '[{"id":"bad"}]',
+        },
+        {
+          'manifest.json':
+              '{"format":"bandmole-backup","schemaVersion":2,"createdAt":"2026-12-08T00:00:00Z","entityTypes":["customDirectives"]}',
+          'data/custom_directives.json': '{}',
+        },
+        {
+          'manifest.json':
+              '{"format":"bandmole-backup","schemaVersion":2,"createdAt":"2026-12-08T00:00:00Z","entityTypes":["customDirectives"]}',
+          'data/custom_directives.json': '[123]',
+        },
+        {
+          'manifest.json':
+              '{"format":"bandmole-backup","schemaVersion":2,"createdAt":"2026-12-08T00:00:00Z","entityTypes":["customDirectives"]}',
+          'data/custom_directives.json': '["bad name!"]',
+        },
+        {
+          'manifest.json':
+              '{"format":"bandmole-backup","schemaVersion":2,"createdAt":"2026-12-08T00:00:00Z","entityTypes":["settings"]}',
+          'data/settings.json': '[]',
+        },
+        {
+          'manifest.json':
+              '{"format":"bandmole-backup","schemaVersion":2,"createdAt":"2026-12-08T00:00:00Z","entityTypes":["settings"]}',
+          'data/settings.json': '{"themeData": 123}',
+        },
+      ];
+
+      for (final files in badPayloads) {
+        final badArchive = Archive();
+        files.forEach((name, content) {
+          final bytes = utf8.encode(content);
+          badArchive.addFile(ArchiveFile(name, bytes.length, bytes));
+        });
+        expect(
+          () => codec.decode(Uint8List.fromList(ZipEncoder().encode(badArchive))),
+          throwsA(isA<ArchiveValidationException>()),
+        );
+      }
+
+      // DataTransferManifest.fromJson rejects non-int schemaVersion and non-string entityTypes.
+      expect(
+        () => DataTransferManifest.fromJson(const {
+          'format': DataTransferManifest.expectedFormat,
+          'schemaVersion': '2',
+          'createdAt': '2026-12-08T00:00:00Z',
+          'entityTypes': <Object?>[],
+        }),
+        throwsA(isA<ArchiveValidationException>()),
+      );
+      expect(
+        () => DataTransferManifest.fromJson(const {
+          'format': DataTransferManifest.expectedFormat,
+          'schemaVersion': 2,
+          'createdAt': '2026-12-08T00:00:00Z',
+          'entityTypes': <Object?>[123],
+        }),
+        throwsA(isA<ArchiveValidationException>()),
+      );
+
+      // ArchivePathValidator rejects UNC paths and backslash traversal.
+      expect(
+        () => ArchivePathValidator.validateSongRelativePath(r'\\server\share\a.cho'),
+        throwsA(isA<ArchiveValidationException>()),
+      );
+      expect(
+        () => ArchivePathValidator.validateSongRelativePath(r'sub\..\..\escape.cho'),
+        throwsA(isA<ArchiveValidationException>()),
+      );
+    });
   });
 }

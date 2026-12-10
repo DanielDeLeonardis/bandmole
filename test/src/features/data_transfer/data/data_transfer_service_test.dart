@@ -8,6 +8,7 @@ import 'package:bandmole/src/features/chordpro_editor/data/sqlite_chordpro_prefe
 import 'package:bandmole/src/features/data_transfer/data/data_transfer_service.dart';
 import 'package:bandmole/src/features/data_transfer/data/io_data_transfer_file_gateway.dart';
 import 'package:bandmole/src/features/data_transfer/data/unsupported_data_transfer_file_gateway.dart';
+import 'package:bandmole/src/features/data_transfer/domain/bandmole_archive_codec.dart';
 import 'package:bandmole/src/features/data_transfer/domain/data_transfer_models.dart';
 import 'package:bandmole/src/features/preferences/data/preference_service.dart';
 import 'package:bandmole/src/features/song_charts/data/sqlite_chord_chart_favorites_repository.dart';
@@ -81,6 +82,10 @@ void main() {
       fileGateway: gateway,
       unifiedDatabase: db,
     );
+    addTearDown(() async {
+      await db.close();
+      if (tempDir.existsSync()) tempDir.deleteSync(recursive: true);
+    });
     return (
       tempDir: tempDir,
       songsDir: songsDir,
@@ -688,7 +693,10 @@ void main() {
         ),
       ],
     );
-    await expectLater(() => failingStage.commit(), throwsA(anything));
+    await expectLater(
+      () => failingStage.commit(),
+      throwsA(isA<FileSystemException>()),
+    );
     // Original restored and newly written file deleted!
     expect(existingSong.readAsStringSync(), '{title: Original}');
     expect(File('${tempDir.path}${sep}fresh.chopro').existsSync(), isFalse);
@@ -773,6 +781,186 @@ void main() {
       fakeSaf.files.containsKey('content://tree/nested/new_orphan.txt'),
       isFalse,
     );
+  });
+
+  test('DataTransferService handles granular selection, empty selection, cancel decisions, identical settings, and invalid gig paths', () async {
+    final h = await createHarness();
+    final sep = Platform.pathSeparator;
+    final sampleG = const BuiltInChordLibrary()
+        .lookup(ParsedChord.tryParse('G')!, ChordInstrument.guitar)
+        .first;
+    final sampleC = const BuiltInChordLibrary()
+        .lookup(ParsedChord.tryParse('C')!, ChordInstrument.guitar)
+        .first;
+    final altG = ChordChart.fromJson({
+      ...sampleG.toJson(),
+      'frets': const [3, 2, 0, 0, 3, 3],
+    });
+
+    // Seed local state that will conflict with archive items.
+    await h.gigs.saveGig(
+      Gig(
+        id: 'local-g1',
+        title: 'Local Keep',
+        sets: [SongSet(id: 's1', title: 'Set 1')],
+      ),
+    );
+    await h.favs.saveFavorite(sampleG);
+    await h.editorPrefs.addGlobalCustomDirective('x_existing');
+    await h.settings.setString(themePreferenceKey, 'light');
+    await h.settings.setString(
+      'reader_default_font_size',
+      '20.0',
+    );
+    File('${h.songsDir.path}${sep}conflict.chopro')
+        .writeAsStringSync('{title: Local}');
+
+    final archiveBundle = DataTransferBundle(
+      manifest: DataTransferManifest(
+        createdAt: DateTime.utc(2026, 12, 10),
+        entityTypes: DataTransferCategory.values,
+      ),
+      gigs: [
+        Gig(
+          id: 'imp-g1',
+          title: 'Imported Selected',
+          sets: [
+            SongSet(
+              id: 'is1',
+              title: 'Set 1',
+              songs: const [
+                GigSong(id: 'igs1', relativePath: ''),
+                GigSong(id: 'igs2', relativePath: '../escape.chopro'),
+              ],
+            ),
+          ],
+        ),
+        Gig(
+          id: 'imp-g2',
+          title: 'Imported Unselected',
+          sets: [SongSet(id: 'is2', title: 'Set 1')],
+        ),
+      ],
+      favorites: [altG, sampleC],
+      customDirectives: const ['x_selected', 'x_skipped'],
+      customEditorChords: const ['Ebmaj9'],
+      settings: const {
+        themePreferenceKey: 'dark', // differs from local 'light' -> conflicts
+        'reader_default_font_size': '20.0', // identical to local -> skipped silently
+      },
+      songs: [
+        ExportableSongEntry(
+          relativePath: 'conflict.chopro',
+          bytes: Uint8List.fromList(utf8.encode('{title: Archive}')),
+        ),
+      ],
+    );
+    final zipBytes = BandMoleArchiveCodec().encode(archiveBundle);
+
+    // Inspect archive with invalid gig song path.
+    final inspected = h.service.inspectArchiveBytes(zipBytes);
+    expect(inspected.warnings, isNotEmpty);
+
+    // Empty selection is a safe no-op.
+    final emptySummary = await h.service.executeImport(
+      bundle: archiveBundle,
+      selection: const DataTransferSelection(),
+      rootDirectory: h.songsDir.path,
+      resolveConflict: (_) async => ConflictDecision.skip,
+    );
+    expect(emptySummary.cancelled, isFalse);
+    expect(emptySummary.importedCount, 0);
+
+    // Cancel on favorite conflict, setting conflict, and song conflict each abort cleanly.
+    final cancelFav = await h.service.executeImport(
+      bundle: archiveBundle,
+      selection: DataTransferSelection(
+        favoriteKeys: {DataTransferBundle.favoriteKey(altG)},
+      ),
+      rootDirectory: h.songsDir.path,
+      resolveConflict: (_) async => ConflictDecision.cancel,
+    );
+    expect(cancelFav.cancelled, isTrue);
+
+    final cancelSetting = await h.service.executeImport(
+      bundle: archiveBundle,
+      selection: const DataTransferSelection(
+        settingKeys: {themePreferenceKey},
+      ),
+      rootDirectory: h.songsDir.path,
+      resolveConflict: (_) async => ConflictDecision.cancel,
+    );
+    expect(cancelSetting.cancelled, isTrue);
+
+    final cancelSong = await h.service.executeImport(
+      bundle: archiveBundle,
+      selection: const DataTransferSelection(
+        songRelativePaths: {'conflict.chopro'},
+      ),
+      rootDirectory: h.songsDir.path,
+      resolveConflict: (_) async => ConflictDecision.cancel,
+    );
+    expect(cancelSong.cancelled, isTrue);
+
+    // Granular partial import: select 1 gig, 1 non-conflicting favorite, 1 directive,
+    // custom editor chords, and identical setting (skipped silently without prompting).
+    var prompts = 0;
+    final partialSummary = await h.service.executeImport(
+      bundle: archiveBundle,
+      selection: DataTransferSelection(
+        gigIds: const {'imp-g1'},
+        favoriteKeys: {DataTransferBundle.favoriteKey(sampleC)},
+        customDirectives: const {'x_selected'},
+        settingKeys: const {
+          'reader_default_font_size',
+          DataTransferBundle.customEditorChordsSettingKey,
+        },
+      ),
+      rootDirectory: h.songsDir.path,
+      resolveConflict: (_) async {
+        prompts++;
+        return ConflictDecision.skip;
+      },
+    );
+    expect(partialSummary.cancelled, isFalse);
+    expect(prompts, 0);
+    expect(partialSummary.importedCount, greaterThanOrEqualTo(4));
+    expect(
+      await h.editorPrefs.loadChordPalette(),
+      contains('Ebmaj9'),
+    );
+    final loadedImportedGig = (await h.gigs.loadGigs()).singleWhere(
+      (g) => g.title == 'Imported Selected',
+    );
+    expect(loadedImportedGig.sets.single.songs.any((s) => s.isBroken), isTrue);
+
+    // Fallback non-SQLite service writes hintDismissedKey via ChordProPreferencesRepository.
+    final spEditorPrefs = SharedPreferencesChordProPreferencesRepository();
+    final fallbackService = DataTransferService(
+      gigRepository: h.gigs,
+      favoritesRepository: h.favs,
+      chordProPreferencesRepository: spEditorPrefs,
+      appSettingsRepository: SharedPreferencesAppSettingsRepository(),
+      fileGateway: IoDataTransferFileGateway(),
+    );
+    final hintBundle = DataTransferBundle(
+      manifest: DataTransferManifest(
+        createdAt: DateTime.utc(2026, 12, 10),
+        entityTypes: const [DataTransferCategory.settings],
+      ),
+      settings: const {
+        SqliteChordProPreferencesRepository.hintDismissedKey: 'true',
+      },
+    );
+    final hintSummary = await fallbackService.executeImport(
+      bundle: hintBundle,
+      selection: const DataTransferSelection(
+        settingKeys: {SqliteChordProPreferencesRepository.hintDismissedKey},
+      ),
+      resolveConflict: (_) async => ConflictDecision.overwrite,
+    );
+    expect(hintSummary.importedCount + hintSummary.overwrittenCount, 1);
+    expect(await spEditorPrefs.isHintDismissed(), isTrue);
   });
 }
 

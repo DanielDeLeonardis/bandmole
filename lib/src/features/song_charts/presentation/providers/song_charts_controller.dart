@@ -144,6 +144,7 @@ class SongChartsController extends Notifier<SongChartsState> {
     } catch (_) {
       // Keep defaults if preferences are unavailable
     }
+    if (!ref.mounted) return;
 
     final result = _searchService.search(
       query: state.query,
@@ -167,6 +168,7 @@ class SongChartsController extends Notifier<SongChartsState> {
     state = state.copyWith(isLoadingFavorites: true, clearError: true);
     try {
       final loaded = await repo.loadFavorites(instrument: requestedInstrument);
+      if (!ref.mounted) return;
       if (requestedInstrument != null &&
           !state.showAllInstrumentsFavorites &&
           state.instrument != requestedInstrument) {
@@ -174,6 +176,7 @@ class SongChartsController extends Notifier<SongChartsState> {
       }
       state = state.copyWith(favorites: loaded, isLoadingFavorites: false);
     } catch (_) {
+      if (!ref.mounted) return;
       state = state.copyWith(
         isLoadingFavorites: false,
         error: SongChartsError.loadFavoritesFailed,
@@ -201,6 +204,7 @@ class SongChartsController extends Notifier<SongChartsState> {
     } catch (_) {
       // Non-fatal preference persistence error
     }
+    if (!ref.mounted) return;
     await loadFavorites(repository: repository);
   }
 
@@ -286,11 +290,14 @@ class SongChartsController extends Notifier<SongChartsState> {
       } else {
         await repo.saveFavorite(chart);
       }
+      if (!ref.mounted) return;
       final loaded = await repo.loadFavorites(
         instrument: state.showAllInstrumentsFavorites ? null : state.instrument,
       );
+      if (!ref.mounted) return;
       state = state.copyWith(favorites: loaded, clearError: true);
     } catch (_) {
+      if (!ref.mounted) return;
       state = state.copyWith(error: SongChartsError.saveFavoriteFailed);
     }
   }

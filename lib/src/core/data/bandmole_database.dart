@@ -68,7 +68,11 @@ class BandMoleDatabase {
   final BandMoleDatabasePathProvider _databasePath;
   Future<Database>? _databaseFuture;
 
-  Future<Database> get database => _databaseFuture ??= _open();
+  Future<Database> get database =>
+      _databaseFuture ??= _open().catchError((Object error, StackTrace stack) {
+        _databaseFuture = null;
+        Error.throwWithStackTrace(error, stack);
+      });
 
   Future<Database> _open() async {
     final path = await _databasePath();

@@ -2,6 +2,7 @@ import 'package:bandmole/main.dart';
 import 'package:bandmole/src/features/chordpro_editor/data/sqlite_chordpro_preferences_repository.dart';
 import 'package:bandmole/src/features/chordpro_editor/presentation/providers/chordpro_preferences_provider.dart';
 import 'package:bandmole/src/features/chordpro_editor/presentation/views/chordpro_editor_view.dart';
+import 'package:bandmole/src/features/data_transfer/presentation/views/data_transfer_view.dart';
 import 'package:bandmole/src/features/song_charts/data/sqlite_chord_chart_favorites_repository.dart';
 import 'package:bandmole/src/features/song_charts/presentation/providers/chord_chart_favorites_provider.dart';
 import 'package:bandmole/src/features/song_charts/presentation/views/charts_panel_view.dart';
@@ -16,6 +17,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'helpers/test_app.dart';
 
 Future<void> _pumpScrollAnimation(WidgetTester tester) async {
   await tester.pump();
@@ -140,9 +143,9 @@ void main() {
     WidgetTester tester,
   ) async {
     await tester.pumpWidget(
-      const ProviderScope(
-        child: MaterialApp(
-          home: SongView(text: 'Sample song lyrics text line 1\nLine 2'),
+      ProviderScope(
+        child: buildLocalizedMaterialApp(
+          home: const SongView(text: 'Sample song lyrics text line 1\nLine 2'),
         ),
       ),
     );
@@ -168,7 +171,7 @@ void main() {
 
       await tester.pumpWidget(
         ProviderScope(
-          child: MaterialApp(home: SongView(text: longLyrics)),
+          child: buildLocalizedMaterialApp(home: SongView(text: longLyrics)),
         ),
       );
       await tester.pumpAndSettle();
@@ -190,7 +193,7 @@ void main() {
     final theme = appThemeData[AppTheme.light]!;
     await tester.pumpWidget(
       ProviderScope(
-        child: MaterialApp(
+        child: buildLocalizedMaterialApp(
           theme: theme,
           home: const SongView(text: 'Lyrics'),
         ),
@@ -212,8 +215,10 @@ void main() {
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.binding.setSurfaceSize(const Size(420, 700));
     await tester.pumpWidget(
-      const ProviderScope(
-        child: MaterialApp(home: SongView(text: 'Line 1\nLine 2')),
+      ProviderScope(
+        child: buildLocalizedMaterialApp(
+          home: const SongView(text: 'Line 1\nLine 2'),
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -242,9 +247,9 @@ void main() {
     WidgetTester tester,
   ) async {
     await tester.pumpWidget(
-      const ProviderScope(
-        child: MaterialApp(
-          home: SongView(
+      ProviderScope(
+        child: buildLocalizedMaterialApp(
+          home: const SongView(
             text: 'Sample song lyrics text line 1\nLine 2',
             canTranspose: false,
           ),
@@ -287,7 +292,7 @@ void main() {
 
       await tester.pumpWidget(
         ProviderScope(
-          child: MaterialApp(home: SongView(text: longLyrics)),
+          child: buildLocalizedMaterialApp(home: SongView(text: longLyrics)),
         ),
       );
       await tester.pumpAndSettle();
@@ -347,8 +352,10 @@ void main() {
       await tester.binding.setSurfaceSize(const Size(400, 2200));
 
       await tester.pumpWidget(
-        const ProviderScope(
-          child: MaterialApp(home: SongView(text: 'Short lyric line')),
+        ProviderScope(
+          child: buildLocalizedMaterialApp(
+            home: const SongView(text: 'Short lyric line'),
+          ),
         ),
       );
       await tester.pumpAndSettle();
@@ -383,7 +390,7 @@ void main() {
       await tester.binding.setSurfaceSize(const Size(400, 700));
       await tester.pumpWidget(
         ProviderScope(
-          child: MaterialApp(home: SongView(text: longLyrics)),
+          child: buildLocalizedMaterialApp(home: SongView(text: longLyrics)),
         ),
       );
       await tester.pumpAndSettle();
@@ -438,7 +445,7 @@ void main() {
     final longLyrics = List.generate(25, (i) => 'Song Line $i').join('\n');
     await tester.pumpWidget(
       ProviderScope(
-        child: MaterialApp(home: SongView(text: longLyrics)),
+        child: buildLocalizedMaterialApp(home: SongView(text: longLyrics)),
       ),
     );
     await tester.pumpAndSettle();
@@ -471,7 +478,7 @@ void main() {
 
     await tester.pumpWidget(
       ProviderScope(
-        child: MaterialApp(home: SongView(text: longLyrics)),
+        child: buildLocalizedMaterialApp(home: SongView(text: longLyrics)),
       ),
     );
     await tester.pumpAndSettle();
@@ -500,7 +507,7 @@ void main() {
     final longLyrics = List.generate(25, (i) => 'Song Line $i').join('\n');
     await tester.pumpWidget(
       ProviderScope(
-        child: MaterialApp(home: SongView(text: longLyrics)),
+        child: buildLocalizedMaterialApp(home: SongView(text: longLyrics)),
       ),
     );
     await tester.pumpAndSettle();
@@ -543,7 +550,7 @@ void main() {
     final longLyrics = List.generate(25, (i) => 'Song Line $i').join('\n');
     await tester.pumpWidget(
       ProviderScope(
-        child: MaterialApp(home: SongView(text: longLyrics)),
+        child: buildLocalizedMaterialApp(home: SongView(text: longLyrics)),
       ),
     );
     await tester.pumpAndSettle();
@@ -574,9 +581,11 @@ void main() {
     expect(tester.widget<FilledButton>(goToStartFinder).onPressed, isNull);
   });
 
-  testWidgets('SongView transposes chord charts through the formatter', (
+  testWidgets('SongView transposes up, down, resets, and scrolls side rail on short viewports', (
     WidgetTester tester,
   ) async {
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.binding.setSurfaceSize(const Size(900, 300));
     const chordSong = '''
 {title: Transpose Example}
 {start_of_verse}
@@ -584,9 +593,7 @@ void main() {
 ''';
 
     await tester.pumpWidget(
-      const ProviderScope(
-        child: MaterialApp(home: SongView(text: chordSong)),
-      ),
+      buildTestApp(home: const SongView(text: chordSong)),
     );
     await tester.pumpAndSettle();
 
@@ -596,17 +603,22 @@ void main() {
 
     await tester.tap(find.byIcon(Icons.add_circle_outline));
     await tester.pumpAndSettle();
-
     expect(find.text('B'), findsOneWidget);
     expect(find.text('Bb'), findsNothing);
+
+    await tester.tap(find.byIcon(Icons.restart_alt));
+    await tester.pumpAndSettle();
+    expect(find.text('Bb'), findsOneWidget);
+
+    await tester.tap(find.byIcon(Icons.remove_circle_outline));
+    await tester.pumpAndSettle();
+    expect(find.text('A'), findsOneWidget);
   });
 
-  testWidgets('PreferenceView displays simplified dark mode toggle and sections', (
+  testWidgets('PreferenceView displays simplified dark mode toggle and opens Backup & Restore via Navigator fallback', (
     WidgetTester tester,
   ) async {
-    await tester.pumpWidget(
-      const ProviderScope(child: MaterialApp(home: PreferenceView())),
-    );
+    await tester.pumpWidget(buildTestApp(home: const PreferenceView()));
     await tester.pumpAndSettle();
 
     expect(find.text('Preferences'), findsOneWidget);
@@ -619,5 +631,12 @@ void main() {
     await tester.tap(darkSwitch);
     await tester.pumpAndSettle();
     expect(tester.widget<SwitchListTile>(darkSwitch).value, isFalse);
+
+    // Without GoRouter in the tree, tapping Backup & Restore falls back to Navigator.push.
+    await tester.tap(
+      find.byKey(const ValueKey<String>('pref_open_data_transfer')),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(DataTransferView), findsOneWidget);
   });
 }

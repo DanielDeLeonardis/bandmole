@@ -3,6 +3,8 @@ import 'package:bandmole/src/features/lyrics_scroller/presentation/widgets/song_
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../../../../helpers/test_app.dart';
+
 void main() {
   testWidgets('renders plain lyrics without the rich layout', (tester) async {
     await tester.pumpWidget(
@@ -256,7 +258,7 @@ void main() {
 ''');
 
     await tester.pumpWidget(
-      MaterialApp(
+      buildLocalizedMaterialApp(
         home: Scaffold(
           body: SingleChildScrollView(
             child: SongTextRenderer(song: song, fontSize: 18),
@@ -287,5 +289,79 @@ void main() {
       find.byKey(const ValueKey<String>('song_text_renderer_bottom_diagrams')),
       findsOneWidget,
     );
+  });
+
+  testWidgets('SongTextRenderer localizes default section headings, supports single-column wide layout, and repaints keyboard diagrams', (
+    WidgetTester tester,
+  ) async {
+    const raw = '''
+{define: PianoC keys 0 4 7}
+{chord: PianoC}
+{start_of_intro}
+[C]Intro line
+{end_of_intro}
+{start_of_bridge}
+[G]Bridge line
+{end_of_bridge}
+{start_of_outro}
+[F]Outro line
+{end_of_outro}
+{start_of_grid}
+| C . G . |
+{end_of_grid}
+{start_of_tab}
+e|--0--|
+{end_of_tab}
+{start_of_part}
+Part line
+{end_of_part}
+''';
+    final song = SongFormatter.parse(raw);
+
+    await tester.pumpWidget(
+      buildLocalizedMaterialApp(
+        theme: ThemeData.light(),
+        home: Scaffold(
+          body: SizedBox(
+            width: 520,
+            child: SingleChildScrollView(
+              child: SongTextRenderer(
+                song: song,
+                fontSize: 16,
+                allowMultiColumnLayout: true,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Intro'), findsOneWidget);
+    expect(find.text('Bridge'), findsOneWidget);
+    expect(find.text('Outro'), findsOneWidget);
+    expect(find.text('Grid'), findsOneWidget);
+    expect(find.text('Tab'), findsOneWidget);
+
+    // Repaint with dark theme so _KeyboardDiagramPainter.shouldRepaint runs.
+    await tester.pumpWidget(
+      buildLocalizedMaterialApp(
+        theme: ThemeData.dark(),
+        home: Scaffold(
+          body: SizedBox(
+            width: 520,
+            child: SingleChildScrollView(
+              child: SongTextRenderer(
+                song: song,
+                fontSize: 16,
+                allowMultiColumnLayout: true,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Bridge'), findsOneWidget);
   });
 }

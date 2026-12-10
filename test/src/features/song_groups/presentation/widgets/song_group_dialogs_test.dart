@@ -1,17 +1,20 @@
 import 'package:bandmole/src/features/song_groups/domain/gig_song.dart';
 import 'package:bandmole/src/features/song_groups/domain/song_set.dart';
+import 'package:bandmole/src/features/song_groups/presentation/widgets/gig_editor_dialog.dart';
 import 'package:bandmole/src/features/song_groups/presentation/widgets/set_editor_dialog.dart';
 import 'package:bandmole/src/features/song_groups/presentation/widgets/song_relink_dialog.dart';
 import 'package:bandmole/src/features/song_loader/domain/song_file.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../../../../helpers/test_app.dart';
+
 void main() {
   testWidgets('set editor validates required and duplicate titles', (
     tester,
   ) async {
     await tester.pumpWidget(
-      MaterialApp(
+      buildLocalizedMaterialApp(
         home: Builder(
           builder: (context) => Scaffold(
             body: TextButton(
@@ -50,7 +53,7 @@ void main() {
 
   testWidgets('set editor uses rename mode for an existing set', (tester) async {
     await tester.pumpWidget(
-      MaterialApp(
+      buildLocalizedMaterialApp(
         home: Builder(
           builder: (context) => Scaffold(
             body: TextButton(
@@ -82,7 +85,7 @@ void main() {
     String? selectedPath;
 
     await tester.pumpWidget(
-      MaterialApp(
+      buildLocalizedMaterialApp(
         home: Builder(
           builder: (context) => Scaffold(
             body: TextButton(
@@ -126,7 +129,7 @@ void main() {
     String? selectedPath;
 
     await tester.pumpWidget(
-      MaterialApp(
+      buildLocalizedMaterialApp(
         home: Builder(
           builder: (context) => Scaffold(
             body: TextButton(
@@ -150,5 +153,58 @@ void main() {
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
     expect(selectedPath, 'new/location.txt');
+  });
+
+  testWidgets('GigEditorDialog validates blank title, picks and clears date, and supports Cancel', (
+    tester,
+  ) async {
+    Map<String, Object?>? result;
+    await tester.pumpWidget(
+      buildLocalizedMaterialApp(
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: TextButton(
+              onPressed: () async {
+                result = await showDialog<Map<String, Object?>>(
+                  context: context,
+                  builder: (_) => const GigEditorDialog(),
+                );
+              },
+              child: const Text('Open gig dialog'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Open, validate blank title, then Cancel.
+    await tester.tap(find.text('Open gig dialog'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(find.text('Gig title is required'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(result, isNull);
+
+    // Re-open, enter title, pick a date, clear the date, and Save.
+    await tester.tap(find.text('Open gig dialog'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).first, 'Date Test Show');
+    await tester.tap(find.byIcon(Icons.calendar_today));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.clear), findsOneWidget);
+
+    await tester.tap(find.byIcon(Icons.clear));
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.clear), findsNothing);
+
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(result?['title'], 'Date Test Show');
+    expect(result?['date'], isNull);
   });
 }
