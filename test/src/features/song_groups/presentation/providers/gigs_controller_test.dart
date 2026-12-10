@@ -531,6 +531,130 @@ void main() {
       expect(updated.notes, isNull);
       expect(updated.startTime, isNull);
     });
+
+    test('maintains alphabetical order across multiple gigs for all mutations and navigates sets with empty-set skipping and bounds', () async {
+      final alpha = Gig(
+        id: 'gig-alpha',
+        title: 'Alpha Show',
+        sets: [
+          const SongSet(
+            id: 'a-set-1',
+            title: 'Set 1',
+            songs: [
+              GigSong(id: 'a-s1', relativePath: 'one.txt'),
+              GigSong(id: 'a-s2', relativePath: 'two.txt'),
+            ],
+          ),
+          const SongSet(id: 'a-set-empty', title: 'Break'),
+          const SongSet(
+            id: 'a-set-2',
+            title: 'Set 2',
+            songs: [
+              GigSong(
+                id: 'a-s3',
+                relativePath: 'missing.txt',
+                isBroken: true,
+              ),
+              GigSong(id: 'a-s4', relativePath: 'four.txt'),
+            ],
+          ),
+        ],
+      );
+      final beta = Gig(
+        id: 'gig-beta',
+        title: 'Beta Show',
+        sets: const [SongSet(id: 'b-set-1', title: 'Opening')],
+      );
+      final harness = _ControllerHarness(initialGigs: [beta, alpha]);
+      addTearDown(harness.dispose);
+
+      await harness.controller.loadGigs();
+      expect(
+        harness.container.read(gigsControllerProvider).gigs.map((g) => g.title),
+        ['Alpha Show', 'Beta Show'],
+      );
+
+      // Exercise multi-gig sorting comparator on every mutation.
+      await harness.controller.updateGig(alpha.copyWith(venue: 'Club'));
+      await harness.controller.addSet(alpha.id, 'Encore');
+      final addedSet = harness.container
+          .read(gigsControllerProvider)
+          .gigs
+          .firstWhere((g) => g.id == alpha.id)
+          .sets
+          .last;
+      await harness.controller.renameSet(alpha.id, addedSet.id, 'Finale');
+      await harness.controller.reorderSets(alpha.id, 3, 2);
+      await harness.controller.addSongToSet(alpha.id, addedSet.id, 'five.txt');
+      await harness.controller.addSongToSet(alpha.id, addedSet.id, 'six.txt');
+      await harness.controller.reorderSongsInSet(alpha.id, addedSet.id, 0, 1);
+      await harness.controller.moveSong(alpha.id, addedSet.id, 0, 1);
+      final movedSongId = harness.container
+          .read(gigsControllerProvider)
+          .gigs
+          .firstWhere((g) => g.id == alpha.id)
+          .sets
+          .firstWhere((s) => s.id == addedSet.id)
+          .songs
+          .last
+          .id;
+      await harness.controller.removeSongFromSet(alpha.id, addedSet.id, movedSongId);
+      await harness.controller.relinkSong(alpha.id, 'a-set-2', 'a-s3', 'relinked.txt');
+      await harness.controller.deleteSet(alpha.id, addedSet.id);
+
+      // Navigation state getters with null, out-of-range, intra-set, and empty-set-skipping cases.
+      var state = harness.container.read(gigsControllerProvider);
+      expect(state.activeSong, isNull);
+      expect(state.canNavigateNext, isFalse);
+      expect(state.canNavigatePrevious, isFalse);
+
+      // Out-of-range active indices return null/false safely.
+      final outOfRangeState = state.copyWith(
+        selectedGigId: alpha.id,
+        activeSetIndex: 99,
+        activeSongIndex: 0,
+      );
+      expect(outOfRangeState.activeSong, isNull);
+      expect(outOfRangeState.canNavigateNext, isFalse);
+      expect(outOfRangeState.canNavigatePrevious, isFalse);
+
+      final outOfRangeSong = state.copyWith(
+        selectedGigId: alpha.id,
+        activeSetIndex: 0,
+        activeSongIndex: 99,
+      );
+      expect(outOfRangeSong.activeSong, isNull);
+
+      // Intra-set forward & backward, and skipping empty set 'Break'.
+      harness.controller.selectGig(alpha.id);
+      harness.controller.selectSong(0, 0);
+      state = harness.container.read(gigsControllerProvider);
+      expect(state.canNavigatePrevious, isFalse);
+      expect(state.canNavigateNext, isTrue);
+
+      final nextInSet = harness.controller.navigateToNextSong();
+      expect(nextInSet?.id, 'a-s2');
+      expect(harness.container.read(gigsControllerProvider).canNavigatePrevious, isTrue);
+      expect(harness.container.read(gigsControllerProvider).canNavigateNext, isTrue);
+
+      // Next skips empty set 1 ('Break') and lands on set 2 song 0.
+      final jumpedAcrossEmpty = harness.controller.navigateToNextSong();
+      expect(jumpedAcrossEmpty?.id, 'a-s3');
+      expect(harness.container.read(gigsControllerProvider).canNavigatePrevious, isTrue);
+
+      // Next within set 2, then previous within set 2, then previous skipping empty set back to set 0.
+      expect(harness.controller.navigateToNextSong()?.id, 'a-s4');
+      expect(harness.controller.navigateToPreviousSong()?.id, 'a-s3');
+      expect(harness.controller.navigateToPreviousSong()?.id, 'a-s2');
+      expect(harness.controller.navigateToPreviousSong()?.id, 'a-s1');
+
+      // Deleting one of two gigs selects the remaining gig.
+      await harness.controller.deleteGig(alpha.id);
+      expect(
+        harness.container.read(gigsControllerProvider).selectedGigId,
+        beta.id,
+      );
+    });
   });
 }
 

@@ -184,8 +184,89 @@ void main() {
       maxResults: 2,
     );
     expect(cached.charts.map((c) => c.id), first.charts.map((c) => c.id));
-    smallCacheService.search(query: 'G', instrument: ChordInstrument.guitar);
-    smallCacheService.search(query: 'D', instrument: ChordInstrument.guitar);
+    final gRes = smallCacheService.search(
+      query: 'G',
+      instrument: ChordInstrument.guitar,
+    );
+    final dRes = smallCacheService.search(
+      query: 'D',
+      instrument: ChordInstrument.guitar,
+    );
+    expect(gRes.charts, isNotEmpty);
+    expect(dRes.charts, isNotEmpty);
     smallCacheService.clearCache();
+    final afterClear = smallCacheService.search(
+      query: 'C',
+      instrument: ChordInstrument.guitar,
+      maxResults: 2,
+    );
+    expect(identical(afterClear, first), isFalse);
+
+    // Zero-capacity cache bypasses caching cleanly.
+    final uncachedService = ChordChartSearchService(maxCacheEntries: 0);
+    final r1 = uncachedService.search(
+      query: 'C',
+      instrument: ChordInstrument.guitar,
+    );
+    final r2 = uncachedService.search(
+      query: 'C',
+      instrument: ChordInstrument.guitar,
+    );
+    expect(identical(r1, r2), isFalse);
+  });
+
+  test('ChordChart JSON round-trips barres and voicingFret, computes zero fretSpan, and exercises built-in barre/special shapes', () {
+    const withBarre = ChordChart(
+      id: 'guitar:F:barre',
+      chordName: 'F',
+      normalizedChordName: 'F',
+      instrument: ChordInstrument.guitar,
+      voicingName: 'E-shape barre (fret 1)',
+      frets: [1, 3, 3, 2, 1, 1],
+      fingers: [1, 3, 4, 2, 1, 1],
+      baseFret: 1,
+      barres: [
+        ChordBarre(fret: 1, startString: 0, endString: 5, finger: 1),
+      ],
+      notes: ['F2', 'C3', 'F3', 'A3', 'C4', 'F4'],
+      intervals: ['R', '5', 'R', '3', '5', 'R'],
+      voicingType: ChordVoicingType.eShapeBarre,
+      voicingFret: 1,
+      source: ChordChartSource.builtIn,
+      ranking: ChordChartRanking(
+        musicalPreference: 0.9,
+        commonVoicing: 0.9,
+        difficultyScore: 0.4,
+        fretMovement: 0.9,
+        overallScore: 0.9,
+        confidence: 0.95,
+        difficulty: ChordDifficulty.intermediate,
+      ),
+    );
+    final decoded = ChordChart.fromJson(withBarre.toJson());
+    expect(decoded.barres, hasLength(1));
+    expect(decoded.barres.single.fret, 1);
+    expect(decoded.voicingFret, 1);
+
+    final openSingleFret = ChordChart.fromJson({
+      ...withBarre.toJson(),
+      'frets': const [-1, 0, 0, 0, 0, 1],
+      'barres': const <Object?>[],
+    });
+    expect(openSingleFret.fretSpan, 0);
+
+    final service = ChordChartSearchService();
+    for (final (query, inst) in const [
+      ('F#sus4', ChordInstrument.guitar),
+      ('Bb', ChordInstrument.ukulele),
+      ('Cdim7', ChordInstrument.guitar),
+      ('C9', ChordInstrument.guitar),
+      ('E7#9', ChordInstrument.guitar),
+      ('C/E', ChordInstrument.guitar),
+      ('F#maj13', ChordInstrument.guitar),
+    ]) {
+      final res = service.search(query: query, instrument: inst);
+      expect(res.charts, isNotEmpty, reason: 'Expected charts for $query on $inst');
+    }
   });
 }

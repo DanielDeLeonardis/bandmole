@@ -13,11 +13,24 @@ const featureRoots = <String, String>{
   'navigation': 'lib/src/navigation/',
 };
 
-void main() {
+const double defaultBranchCoverageTarget = 90.0;
+
+void main(List<String> args) {
+  var target = defaultBranchCoverageTarget;
+  for (var i = 0; i < args.length; i++) {
+    if (args[i] == '--threshold' && i + 1 < args.length) {
+      final parsed = double.tryParse(args[i + 1]);
+      if (parsed != null) {
+        target = parsed;
+      }
+      i++;
+    }
+  }
+
   final lcov = File('coverage/lcov.info');
   if (!lcov.existsSync()) {
     stderr.writeln(
-      'coverage/lcov.info is missing. Run flutter test --coverage first.',
+      'coverage/lcov.info is missing. Run flutter test --coverage --branch-coverage first.',
     );
     exitCode = 2;
     return;
@@ -47,23 +60,38 @@ void main() {
   if (branchRecords == 0) {
     stderr.writeln(
       'No branch records found in coverage/lcov.info. Use a coverage '
-      'collector that emits LCOV BRDA records before enforcing the 80% target.',
+      'collector that emits LCOV BRDA records before enforcing the '
+      '${target.toStringAsFixed(0)}% target.',
     );
     exitCode = 2;
     return;
   }
 
   var failed = false;
+  var totalHit = 0;
+  var totalFound = 0;
   for (final root in featureRoots.keys) {
     final total = totals[root];
-    final percentage = total == null || total.found == 0
-        ? 0.0
-        : total.hit * 100 / total.found;
-    stdout.writeln('$root branch coverage: ${percentage.toStringAsFixed(1)}%');
-    if (percentage < 80) failed = true;
+    final hit = total?.hit ?? 0;
+    final found = total?.found ?? 0;
+    totalHit += hit;
+    totalFound += found;
+    final percentage = found == 0 ? 0.0 : hit * 100 / found;
+    stdout.writeln(
+      '$root branch coverage: ${percentage.toStringAsFixed(1)}% ($hit/$found)',
+    );
+    if (percentage < target) failed = true;
   }
+  final overall = totalFound == 0 ? 0.0 : totalHit * 100 / totalFound;
+  stdout.writeln(
+    'overall tracked branch coverage: '
+    '${overall.toStringAsFixed(1)}% ($totalHit/$totalFound)',
+  );
   if (failed) {
-    stderr.writeln('Branch coverage target is 80% for every active feature.');
+    stderr.writeln(
+      'Branch coverage target is ${target.toStringAsFixed(0)}% '
+      'for every active feature.',
+    );
     exitCode = 1;
   }
 }

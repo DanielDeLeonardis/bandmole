@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:bandmole/src/core/data/bandmole_database.dart';
 import 'package:bandmole/src/features/metadata/data/musicbrainz_client.dart';
 import 'package:bandmole/src/features/metadata/data/rate_limiter.dart';
 import 'package:bandmole/src/features/metadata/data/shared_preferences_metadata_preferences_repository.dart';
@@ -345,6 +346,7 @@ void main() {
         databaseFactory: databaseFactoryFfi,
         databasePath: () async => dbPath,
       );
+      addTearDown(repo1.close);
 
       const candidate = MetadataCandidate(
         recordingId: 'rec-1',
@@ -526,6 +528,210 @@ void main() {
       remote.searchError = const MetadataRemoteException('500 error', statusCode: 500);
       final errorResult = await service.lookup(query);
       expect(errorResult.status, MetadataLookupStatus.error);
+    });
+
+    test('RequestRateLimiter serializes concurrent callers and recovers after errors', () async {
+      final sleeps = <Duration>[];
+      var now = DateTime(2026, 12, 10, 12, 0, 0);
+      final limiter = RequestRateLimiter(
+        minInterval: const Duration(milliseconds: 1000),
+        now: () => now,
+        sleep: (d) async {
+          sleeps.add(d);
+          now = now.add(d);
+        },
+      );
+
+      final order = <String>[];
+      final f1 = limiter.schedule(() async {
+        order.add('first');
+        throw StateError('transient boom');
+      });
+      final f2 = limiter.schedule(() async {
+        order.add('second');
+        return 'ok';
+      });
+
+      await expectLater(f1, throwsStateError);
+      expect(await f2, 'ok');
+      expect(order, ['first', 'second']);
+      expect(sleeps, [const Duration(milliseconds: 1000)]);
+    });
+
+    test('MusicBrainzClient classifies offline vs format errors, invalid Retry-After, and malformed JSON entries', () async {
+      final limiter = RequestRateLimiter(
+        minInterval: Duration.zero,
+        sleep: (_) async {},
+      );
+
+      // SocketException maps to MetadataOfflineException.
+      final socketClient = MusicBrainzClient(
+        httpClient: MockClient((_) async => throw const SocketException('unreachable')),
+        rateLimiter: limiter,
+        retrySleep: (_) async {},
+      );
+      await expectLater(
+        socketClient.searchRecordings(const MetadataQuery(title: 'Test')),
+        throwsA(isA<MetadataOfflineException>()),
+      );
+
+      // Direct MetadataOfflineException rethrown as-is.
+      final directOffline = MusicBrainzClient(
+        httpClient: MockClient((_) async => throw const MetadataOfflineException('offline')),
+        rateLimiter: limiter,
+        retrySleep: (_) async {},
+      );
+      await expectLater(
+        directOffline.searchRecordings(const MetadataQuery(title: 'Test')),
+        throwsA(isA<MetadataOfflineException>()),
+      );
+
+      // Non-offline FormatException maps to MetadataRemoteException.
+      final formatErr = MusicBrainzClient(
+        httpClient: MockClient((_) async => throw const FormatException('bad payload')),
+        rateLimiter: limiter,
+        retrySleep: (_) async {},
+      );
+      await expectLater(
+        formatErr.searchRecordings(const MetadataQuery(title: 'Test')),
+        throwsA(isA<MetadataRemoteException>()),
+      );
+
+      // Invalid/zero Retry-After falls back cleanly on 503 retry.
+      var retryCalls = 0;
+      final retryClient = MusicBrainzClient(
+        httpClient: MockClient((_) async {
+          retryCalls++;
+          if (retryCalls == 1) {
+            return http.Response('busy', 503, headers: {'retry-after': 'abc'});
+          }
+          return http.Response(
+            jsonEncode({
+              'recordings': [
+                'not-a-map',
+                {'id': '', 'title': ''},
+                {
+                  'id': 'rec-valid',
+                  'title': 'Clean Track',
+                  'score': 90,
+                  'artist-credit': ['not-a-map', {'name': 'Artist'}],
+                  'releases': [
+                    'not-a-map',
+                    {'id': '', 'title': ''},
+                    {'id': 'rel-1', 'title': 'LP', 'date': '2021'},
+                  ],
+                },
+              ],
+            }),
+            200,
+          );
+        }),
+        rateLimiter: limiter,
+        retrySleep: (_) async {},
+      );
+      final parsed = await retryClient.searchRecordings(
+        const MetadataQuery(title: 'Clean Track'),
+      );
+      expect(parsed, hasLength(1));
+      expect(parsed.single.recordingId, 'rec-valid');
+      expect(parsed.single.releases, hasLength(1));
+
+      // fetchWorkCredits tolerates non-map relations in recording & work payloads.
+      final creditsClient = MusicBrainzClient(
+        httpClient: MockClient((request) async {
+          if (request.url.path.contains('/recording/')) {
+            return http.Response(
+              jsonEncode({
+                'relations': [
+                  'not-a-map',
+                  {'type': 'performance', 'work': {'id': 'work-1'}},
+                ],
+              }),
+              200,
+            );
+          }
+          return http.Response(
+            jsonEncode({
+              'relations': [
+                'not-a-map',
+                {'type': 'composer', 'artist': {'name': 'Alice'}},
+              ],
+            }),
+            200,
+          );
+        }),
+        rateLimiter: limiter,
+        retrySleep: (_) async {},
+      );
+      final credits = await creditsClient.fetchWorkCredits('rec-valid');
+      expect(credits.composers, ['Alice']);
+    });
+
+    test('SQLite and SharedPreferences metadata cache edge cases (maxEntries 0, close, work credits, corrupt entries)', () async {
+      sqfliteFfiInit();
+      final tempDir = await Directory.systemTemp.createTemp('bandmole_meta_edge');
+      addTearDown(() => tempDir.delete(recursive: true));
+
+      final unified = BandMoleDatabase(
+        databaseFactory: databaseFactoryFfi,
+        databasePath: () async =>
+            '${tempDir.path}${Platform.pathSeparator}bandmole.db',
+      );
+      addTearDown(unified.close);
+
+      final zeroCap = SqliteMetadataCacheRepository.shared(
+        openDatabase: () => unified.database,
+        maxEntries: 0,
+      );
+      await zeroCap.put('k0', const [
+        MetadataCandidate(recordingId: 'r0', score: 90, metadata: SongMetadata(title: 'Zero')),
+      ]);
+      await zeroCap.close(); // shared close is a safe no-op
+
+      final unopened = SqliteMetadataCacheRepository(
+        databaseFactory: databaseFactoryFfi,
+        databasePath: () async =>
+            '${tempDir.path}${Platform.pathSeparator}unopened.db',
+      );
+      await unopened.close();
+
+      // SharedPreferencesMetadataCacheRepository work credits, corrupt JSON, and pruneExpired.
+      SharedPreferences.setMockInitialValues({
+        'metadata_cache_v1': jsonEncode({
+          'bad_non_map': 'oops',
+          'missing_ts': {'candidates': <Object?>[]},
+          'expired_ok': {
+            'cachedAt': DateTime(2020, 1, 1).toIso8601String(),
+            'candidates': <Object?>[],
+          },
+        }),
+        'metadata_work_credits_cache_v1': jsonEncode({
+          'bad_non_map': 42,
+          'missing_ts': {'composers': ['A'], 'lyricists': <String>[]},
+        }),
+      });
+      final spCache = SharedPreferencesMetadataCacheRepository();
+      expect(await spCache.get('bad_non_map'), isNull);
+      expect(await spCache.get('missing_ts'), isNull);
+      expect(await spCache.getWorkCredits('bad_non_map'), isNull);
+      expect(await spCache.getWorkCredits('missing_ts'), isNull);
+
+      await spCache.putWorkCredits(
+        'rec-sp',
+        composers: const ['Comp A'],
+        lyricists: const ['Lyr B'],
+        cachedAt: DateTime(2026, 12, 1),
+      );
+      final loadedCredits = await spCache.getWorkCredits('rec-sp');
+      expect(loadedCredits?.composers, ['Comp A']);
+      expect(loadedCredits?.lyricists, ['Lyr B']);
+
+      await spCache.pruneExpired(
+        ttl: const Duration(days: 5),
+        now: DateTime(2026, 12, 10),
+      );
+      expect(await spCache.get('expired_ok'), isNull);
+      expect(await spCache.getWorkCredits('rec-sp'), isNull);
     });
   });
 }

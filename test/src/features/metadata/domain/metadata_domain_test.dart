@@ -1,9 +1,14 @@
+import 'dart:async';
+
 import 'package:bandmole/src/features/metadata/domain/chordpro_metadata_merger.dart';
 import 'package:bandmole/src/features/metadata/domain/filename_metadata_parser.dart';
 import 'package:bandmole/src/features/metadata/domain/metadata_cache_repository.dart';
 import 'package:bandmole/src/features/metadata/domain/metadata_lookup_models.dart';
+import 'package:bandmole/src/features/metadata/domain/metadata_lookup_service.dart';
 import 'package:bandmole/src/features/metadata/domain/metadata_preferences.dart';
+import 'package:bandmole/src/features/metadata/domain/metadata_remote_source.dart';
 import 'package:bandmole/src/features/metadata/domain/song_metadata.dart';
+import 'package:bandmole/src/features/metadata/presentation/providers/metadata_review_controller.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -310,5 +315,294 @@ void main() {
       expect(applied, contains('{title: Updated BOM}\n'));
       expect(applied, contains('{year: 2026}\n'));
     });
+
+    test('extract handles blank values and malformed meta directives, and apply clears sole directive', () {
+      const weird = '{artist:   }\n{meta: bad}\n{meta: unknown foo}\n';
+      final extracted = ChordProMetadataMerger.extract(weird);
+      expect(extracted.artist, isNull);
+
+      final cleared = ChordProMetadataMerger.apply(
+        chordProText: '\uFEFF{artist: Old Artist}',
+        proposed: const SongMetadata(artist: ''),
+        selectedFields: const {MetadataField.artist},
+      );
+      expect(cleared, '\uFEFF');
+    });
   });
+
+  group('MetadataLookupService edge cases', () {
+    test('tolerates cache errors, handles generic remote failures, enriches credits edge cases, and breaks release ties', () async {
+      final cache = _FaultyCacheRepo();
+      final remote = _ControllableRemoteSource();
+      final service = MetadataLookupService(
+        remoteSource: remote,
+        cacheRepository: cache,
+      );
+
+      cache.throwOnGet = true;
+      remote.searchError = StateError('unexpected failure');
+      final errResult = await service.lookup(const MetadataQuery(title: 'Song'));
+      expect(errResult.status, MetadataLookupStatus.error);
+      expect(errResult.errorMessage, contains('unexpected failure'));
+
+      remote.searchError = null;
+      cache.throwOnGet = false;
+      cache.throwOnPut = true;
+      remote.searchCandidates = const [
+        MetadataCandidate(
+          recordingId: 'rec-tie',
+          score: 95,
+          metadata: SongMetadata(title: 'Tie Song'),
+          releases: [
+            MetadataReleaseOption(id: 'r-no-year', title: 'Undated', status: 'Official'),
+            MetadataReleaseOption(id: 'r-dated', title: 'Dated', year: '1999', status: 'Official'),
+          ],
+        ),
+      ];
+      final earliest = await service.lookup(
+        const MetadataQuery(title: 'Tie Song'),
+        releaseSelectionMode: MetadataReleaseSelectionMode.autoEarliest,
+      );
+      expect(earliest.candidates.single.selectedReleaseId, 'r-dated');
+
+      remote.searchCandidates = const [
+        MetadataCandidate(
+          recordingId: 'rec-best',
+          score: 95,
+          metadata: SongMetadata(title: 'Best Song'),
+          releases: [
+            MetadataReleaseOption(id: 'r-boot', title: 'Boot', year: '1990', status: 'Bootleg'),
+            MetadataReleaseOption(id: 'r-off-null', title: 'Official Undated', status: 'Official'),
+            MetadataReleaseOption(id: 'r-off-year', title: 'Official Dated', year: '2005', status: 'Official'),
+          ],
+        ),
+      ];
+      final best = await service.lookup(
+        const MetadataQuery(title: 'Best Song'),
+        releaseSelectionMode: MetadataReleaseSelectionMode.autoBestMatch,
+      );
+      expect(best.candidates.single.selectedReleaseId, 'r-off-year');
+
+      const noId = MetadataCandidate(recordingId: '', score: 90, metadata: SongMetadata(title: 'X'));
+      expect(await service.enrichCandidateCredits(noId), same(noId));
+
+      const alreadyCredited = MetadataCandidate(
+        recordingId: 'rec-c',
+        score: 90,
+        metadata: SongMetadata(title: 'X', composers: ['Bach']),
+      );
+      expect(await service.enrichCandidateCredits(alreadyCredited), same(alreadyCredited));
+
+      cache.workCredits['rec-empty'] = CachedWorkCreditsEntry(
+        recordingId: 'rec-empty',
+        composers: const <String>[],
+        lyricists: const <String>[],
+        cachedAt: DateTime.now(),
+      );
+      const emptyCached = MetadataCandidate(recordingId: 'rec-empty', score: 90, metadata: SongMetadata(title: 'X'));
+      expect(await service.enrichCandidateCredits(emptyCached), same(emptyCached));
+
+      cache.throwOnGet = true;
+      cache.throwOnPut = true;
+      remote.creditsResult = (composers: const ['Mozart'], lyricists: const []);
+      const needsCredits = MetadataCandidate(recordingId: 'rec-fetch', score: 90, metadata: SongMetadata(title: 'X'));
+      final fetched = await service.enrichCandidateCredits(needsCredits);
+      expect(fetched.metadata.composers, ['Mozart']);
+
+      remote.creditsError = StateError('work fetch failed');
+      final failedCredits = await service.enrichCandidateCredits(needsCredits);
+      expect(failedCredits, same(needsCredits));
+    });
+  });
+
+  group('MetadataReviewController unit tests', () {
+    test('handles ignored token loaders, stale lookup/enrichment guards, release clearing, field edits, and post-dispose safety', () async {
+      final cache = _FaultyCacheRepo();
+      final remote = _ControllableRemoteSource();
+      final service = MetadataLookupService(
+        remoteSource: remote,
+        cacheRepository: cache,
+      );
+
+      final customCtrl = MetadataReviewController(
+        chordProText: '{title: Existing}\n[C]Lyrics',
+        filePath: '/songs/Artist - Song (customtoken).chopro',
+        lookupService: service,
+        loadIgnoredTokens: () async => const ['customtoken'],
+      );
+      addTearDown(customCtrl.dispose);
+      final q = await customCtrl.loadInitialQuery(const MetadataPreferences());
+      expect(customCtrl.ignoredFilenameTokens, ['customtoken']);
+      expect(q.title, isNot(contains('customtoken')));
+
+      final throwingCtrl = MetadataReviewController(
+        chordProText: '[C]Lyrics',
+        lookupService: service,
+        loadIgnoredTokens: () async => throw StateError('db offline'),
+      );
+      addTearDown(throwingCtrl.dispose);
+      await throwingCtrl.loadInitialQuery(const MetadataPreferences());
+
+      await customCtrl.runLookup(const MetadataQuery(), const MetadataPreferences());
+      await customCtrl.selectCandidate(-1, const MetadataPreferences());
+      customCtrl.selectRelease('rel-none');
+
+      final firstLookup = Completer<List<MetadataCandidate>>();
+      final secondLookup = Completer<List<MetadataCandidate>>();
+      var callNum = 0;
+      remote.onSearch = (_) => (++callNum == 1 ? firstLookup : secondLookup).future;
+
+      final f1 = customCtrl.runLookup(
+        const MetadataQuery(title: 'First'),
+        const MetadataPreferences(),
+      );
+      final f2 = customCtrl.runLookup(
+        const MetadataQuery(title: 'Second'),
+        const MetadataPreferences(),
+      );
+      secondLookup.complete(const [
+        MetadataCandidate(
+          recordingId: 'rec-2',
+          score: 98,
+          metadata: SongMetadata(title: 'Second Hit', artist: 'Band B'),
+          releases: [
+            MetadataReleaseOption(id: 'r-dated', title: 'Album', year: '2020'),
+            MetadataReleaseOption(id: 'r-nodate', title: 'Undated Album'),
+          ],
+          selectedReleaseId: 'r-dated',
+        ),
+        MetadataCandidate(
+          recordingId: 'rec-3',
+          score: 80,
+          metadata: SongMetadata(title: 'Third Hit', artist: 'Band C'),
+        ),
+      ]);
+      await f2;
+      firstLookup.complete(const [
+        MetadataCandidate(
+          recordingId: 'rec-1',
+          score: 99,
+          metadata: SongMetadata(title: 'Stale First'),
+        ),
+      ]);
+      await f1;
+      expect(customCtrl.lookupResult!.candidates.first.recordingId, 'rec-2');
+
+      customCtrl.selectRelease('r-nodate');
+      expect(customCtrl.selectedFields, isNot(contains(MetadataField.year)));
+      customCtrl.updateFieldInput(MetadataField.artist, '');
+      expect(customCtrl.selectedFields, isNot(contains(MetadataField.artist)));
+      customCtrl.setFieldSelected(MetadataField.title, true);
+      expect(customCtrl.selectedFields, contains(MetadataField.title));
+      customCtrl.setFieldSelected(MetadataField.title, false);
+      expect(customCtrl.selectedFields, isNot(contains(MetadataField.title)));
+      customCtrl.toggleOverwriteAll(false);
+      expect(customCtrl.selectedFields, isNot(contains(MetadataField.title)));
+
+      cache.workCredits.clear();
+      final firstEnrich = Completer<({List<String> composers, List<String> lyricists})>();
+      final secondEnrich = Completer<({List<String> composers, List<String> lyricists})>();
+      var enrichNum = 0;
+      remote.onCredits = (_) => (++enrichNum == 1 ? firstEnrich : secondEnrich).future;
+
+      final e1 = customCtrl.selectCandidate(0, const MetadataPreferences());
+      final e2 = customCtrl.selectCandidate(1, const MetadataPreferences());
+      secondEnrich.complete((composers: const <String>['Composer Only'], lyricists: const <String>[]));
+      await e2;
+      firstEnrich.complete((composers: const ['Stale Composer'], lyricists: const ['Stale Lyricist']));
+      await e1;
+      expect(customCtrl.fieldInput(MetadataField.composer), 'Composer Only');
+      expect(customCtrl.fieldInput(MetadataField.lyricist), isEmpty);
+
+      final disposeLookup = Completer<List<MetadataCandidate>>();
+      remote.onSearch = (_) => disposeLookup.future;
+      final disposableCtrl = MetadataReviewController(
+        chordProText: '[C]Lyrics',
+        lookupService: service,
+      );
+      final pendingLookup = disposableCtrl.runLookup(
+        const MetadataQuery(title: 'Pending'),
+        const MetadataPreferences(),
+      );
+      disposableCtrl.dispose();
+      disposeLookup.complete(const [
+        MetadataCandidate(recordingId: 'rec-late', score: 95, metadata: SongMetadata(title: 'Late')),
+      ]);
+      await pendingLookup;
+    });
+  });
+}
+
+class _FaultyCacheRepo implements MetadataCacheRepository {
+  bool throwOnGet = false;
+  bool throwOnPut = false;
+  final Map<String, CachedWorkCreditsEntry> workCredits = {};
+
+  @override
+  Future<void> clear() async {}
+
+  @override
+  Future<CachedMetadataEntry?> get(String cacheKey) async {
+    if (throwOnGet) throw StateError('cache get failed');
+    return null;
+  }
+
+  @override
+  Future<CachedWorkCreditsEntry?> getWorkCredits(String recordingId) async {
+    if (throwOnGet) throw StateError('credits get failed');
+    return workCredits[recordingId];
+  }
+
+  @override
+  Future<void> pruneExpired({
+    Duration ttl = CachedMetadataEntry.defaultTtl,
+    DateTime? now,
+  }) async {}
+
+  @override
+  Future<void> put(String cacheKey, List<MetadataCandidate> candidates, {DateTime? cachedAt}) async {
+    if (throwOnPut) throw StateError('cache put failed');
+  }
+
+  @override
+  Future<void> putWorkCredits(
+    String recordingId, {
+    required List<String> composers,
+    required List<String> lyricists,
+    DateTime? cachedAt,
+  }) async {
+    if (throwOnPut) throw StateError('credits put failed');
+    workCredits[recordingId] = CachedWorkCreditsEntry(
+      recordingId: recordingId,
+      composers: composers,
+      lyricists: lyricists,
+      cachedAt: cachedAt ?? DateTime.now(),
+    );
+  }
+}
+
+class _ControllableRemoteSource implements MetadataRemoteSource {
+  Object? searchError;
+  Object? creditsError;
+  List<MetadataCandidate> searchCandidates = const [];
+  ({List<String> composers, List<String> lyricists}) creditsResult = (
+    composers: const [],
+    lyricists: const [],
+  );
+  Future<List<MetadataCandidate>> Function(MetadataQuery query)? onSearch;
+  Future<({List<String> composers, List<String> lyricists})> Function(String id)? onCredits;
+
+  @override
+  Future<List<MetadataCandidate>> searchRecordings(MetadataQuery query, {int limit = 8}) async {
+    if (onSearch != null) return onSearch!(query);
+    if (searchError != null) throw searchError!;
+    return searchCandidates;
+  }
+
+  @override
+  Future<({List<String> composers, List<String> lyricists})> fetchWorkCredits(String recordingId) async {
+    if (onCredits != null) return onCredits!(recordingId);
+    if (creditsError != null) throw creditsError!;
+    return creditsResult;
+  }
 }

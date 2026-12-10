@@ -1,3 +1,7 @@
+import 'dart:async';
+
+import 'package:bandmole/src/core/domain/app_settings_repository.dart';
+import 'package:bandmole/src/core/providers/app_settings_provider.dart';
 import 'package:bandmole/src/features/song_charts/data/sqlite_chord_chart_favorites_repository.dart';
 import 'package:bandmole/src/features/song_charts/domain/chord_chart.dart';
 import 'package:bandmole/src/features/song_charts/domain/chord_chart_favorites_repository.dart';
@@ -11,6 +15,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../../../../helpers/test_app.dart';
 
 class _FailingFavoritesRepository implements ChordChartFavoritesRepository {
   bool failLoad = false;
@@ -67,17 +73,17 @@ void main() {
   Widget wrapPanel(
     ChordChartFavoritesRepository repo, {
     ValueChanged<String>? onInsertChordProDefine,
+    Duration searchDebounce = const Duration(milliseconds: 120),
   }) {
-    return ProviderScope(
+    return buildTestApp(
       overrides: [
         chordChartFavoritesRepositoryProvider.overrideWithValue(repo),
       ],
-      child: MaterialApp(
-        home: Scaffold(
-          body: ChartsPanelView(
-            favoritesRepository: repo,
-            onInsertChordProDefine: onInsertChordProDefine,
-          ),
+      home: Scaffold(
+        body: ChartsPanelView(
+          favoritesRepository: repo,
+          onInsertChordProDefine: onInsertChordProDefine,
+          searchDebounce: searchDebounce,
         ),
       ),
     );
@@ -253,4 +259,342 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Unable to update favorite chart.'), findsOneWidget);
   });
+
+  test('SongChartsController handles persisted instrument, settings errors, race discard, favorites filtering, and unfavoriting', () async {
+    SharedPreferences.setMockInitialValues({
+      SongChartsController.instrumentPrefKey: 'ukulele',
+      SongChartsController.leftHandedPrefKey: true,
+    });
+    final favRepo = SharedPreferencesChordChartFavoritesRepository();
+    final container = ProviderContainer(
+      overrides: [
+        chordChartFavoritesRepositoryProvider.overrideWithValue(favRepo),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    final notifier = container.read(songChartsControllerProvider.notifier);
+    await notifier.initialize();
+    expect(container.read(songChartsControllerProvider).instrument, ChordInstrument.ukulele);
+    expect(container.read(songChartsControllerProvider).leftHanded, isTrue);
+
+    // Save favorite, look up via favoriteForChord, filter favorites with query, toggle all-instruments off, and unfavorite.
+    notifier.setQuery('C');
+    final cChart = container.read(songChartsControllerProvider).visibleCharts.first;
+    await notifier.toggleFavorite(cChart);
+    expect(
+      container
+          .read(songChartsControllerProvider)
+          .favoriteForChord('C', ChordInstrument.ukulele)
+          ?.id,
+      cChart.id,
+    );
+    notifier.setShowFavoritesOnly(true);
+    notifier.setQuery('C');
+    expect(container.read(songChartsControllerProvider).visibleCharts, hasLength(1));
+    notifier.setQuery('F#dim7');
+    expect(container.read(songChartsControllerProvider).visibleCharts, isEmpty);
+    await notifier.setShowAllInstrumentsFavorites(true);
+    notifier.setShowFavoritesOnly(false);
+    expect(container.read(songChartsControllerProvider).showAllInstrumentsFavorites, isFalse);
+    await notifier.toggleFavorite(cChart);
+    expect(container.read(songChartsControllerProvider).favorites, isEmpty);
+
+    // Mid-flight instrument switch discards stale loadFavorites response.
+    final completer = Completer<List<ChordChart>>();
+    final slowRepo = _CompleterFavoritesRepository(completer);
+    final raceContainer = ProviderContainer(
+      overrides: [
+        chordChartFavoritesRepositoryProvider.overrideWithValue(slowRepo),
+        appSettingsRepositoryProvider.overrideWithValue(_ThrowingSettingsRepo()),
+      ],
+    );
+    addTearDown(raceContainer.dispose);
+    final raceNotifier = raceContainer.read(songChartsControllerProvider.notifier);
+    await raceNotifier.initialize(); // tolerates throwing settings repo
+    final staleLoad = raceNotifier.loadFavorites();
+    await raceNotifier.setInstrument(ChordInstrument.bass); // tolerates throwing settings repo
+    await raceNotifier.setLeftHanded(true); // tolerates throwing settings repo
+    completer.complete([cChart]);
+    await staleLoad;
+    expect(raceContainer.read(songChartsControllerProvider).instrument, ChordInstrument.bass);
+    expect(raceContainer.read(songChartsControllerProvider).favorites, isEmpty);
+  });
+
+  testWidgets('ChartsPanelView exercises debounce timer, voicing labels, Ctrl+F/Alt+1/Alt+3 shortcuts, favorites no-results, and unmount safety', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(1280, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    final repo = SharedPreferencesChordChartFavoritesRepository();
+    await tester.pumpWidget(
+      wrapPanel(repo, searchDebounce: const Duration(milliseconds: 50)),
+    );
+    await tester.pumpAndSettle();
+
+    // Debounced search executes after timer expires.
+    final searchField = find.byKey(const ValueKey<String>('charts_search_input'));
+    await tester.enterText(searchField, 'D/F#');
+    await tester.pump(const Duration(milliseconds: 80));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('chart(s) for D/F#'), findsOneWidget);
+
+    // Exercise additional voicing labels (openRock, compactOpen, inversion/slashVoicing).
+    for (final q in const ['G', 'F', 'C/G']) {
+      await tester.enterText(searchField, q);
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('chart(s) for $q'), findsOneWidget);
+    }
+
+    // Save a favorite, enable Favorites-only with non-matching query -> charts_empty_favorites.
+    await tester.tap(find.byTooltip('Save to favorites').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey<String>('charts_favorites_toggle')));
+    await tester.pumpAndSettle();
+    await tester.enterText(searchField, 'Bbmaj13');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey<String>('charts_empty_favorites')),
+      findsOneWidget,
+    );
+
+    // Keyboard shortcuts: Ctrl+F focuses search, Alt+3 (Ukulele), Alt+1 (Guitar).
+    await tester.tap(searchField);
+    await tester.pump();
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyF);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pump();
+
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.digit3);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
+    await tester.pumpAndSettle();
+    expect(find.text('Tuning: G C E A'), findsOneWidget);
+
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.digit1);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
+    await tester.pumpAndSettle();
+    expect(find.text('Tuning: E A D G B E'), findsOneWidget);
+
+    // Unmount with pending debounce timer disposes cleanly.
+    await tester.enterText(searchField, 'Am');
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 100));
+  });
+
+  test(
+    'SongChartsController exits cleanly if container is disposed mid-async',
+    () async {
+      final getStringCompleter = Completer<String?>();
+      final setStringCompleter = Completer<void>();
+      final loadCompleter = Completer<List<ChordChart>>();
+      final saveCompleter = Completer<void>();
+
+      final settings = _DeferredSettingsRepo(
+        getStringCompleter: getStringCompleter,
+        setStringCompleter: setStringCompleter,
+      );
+      final favRepo = _DeferredFavoritesRepo(
+        loadCompleter: loadCompleter,
+        saveCompleter: saveCompleter,
+      );
+
+      final initContainer = ProviderContainer(
+        overrides: [
+          appSettingsRepositoryProvider.overrideWithValue(settings),
+          chordChartFavoritesRepositoryProvider.overrideWithValue(favRepo),
+        ],
+      );
+      final initFuture = initContainer
+          .read(songChartsControllerProvider.notifier)
+          .initialize();
+      initContainer.dispose();
+      getStringCompleter.complete('guitar');
+      await initFuture;
+
+      final switchContainer = ProviderContainer(
+        overrides: [
+          appSettingsRepositoryProvider.overrideWithValue(settings),
+          chordChartFavoritesRepositoryProvider.overrideWithValue(favRepo),
+        ],
+      );
+      final switchFuture = switchContainer
+          .read(songChartsControllerProvider.notifier)
+          .setInstrument(ChordInstrument.ukulele);
+      switchContainer.dispose();
+      setStringCompleter.complete();
+      await switchFuture;
+
+      final loadContainer = ProviderContainer(
+        overrides: [
+          chordChartFavoritesRepositoryProvider.overrideWithValue(favRepo),
+        ],
+      );
+      final loadFuture = loadContainer
+          .read(songChartsControllerProvider.notifier)
+          .loadFavorites();
+      loadContainer.dispose();
+      loadCompleter.complete(const <ChordChart>[]);
+      await loadFuture;
+
+      final loadErrCompleter = Completer<List<ChordChart>>();
+      final loadErrContainer = ProviderContainer(
+        overrides: [
+          chordChartFavoritesRepositoryProvider.overrideWithValue(
+            _DeferredFavoritesRepo(
+              loadCompleter: loadErrCompleter,
+              saveCompleter: Completer<void>()..complete(),
+            ),
+          ),
+        ],
+      );
+      final loadErrFuture = loadErrContainer
+          .read(songChartsControllerProvider.notifier)
+          .loadFavorites();
+      loadErrContainer.dispose();
+      loadErrCompleter.completeError(StateError('db closed'));
+      await loadErrFuture;
+
+      final toggleContainer = ProviderContainer(
+        overrides: [
+          chordChartFavoritesRepositoryProvider.overrideWithValue(favRepo),
+        ],
+      );
+      final sampleChart = toggleContainer
+          .read(songChartsControllerProvider)
+          .searchResult
+          .charts
+          .first;
+      final toggleFuture = toggleContainer
+          .read(songChartsControllerProvider.notifier)
+          .toggleFavorite(sampleChart);
+      toggleContainer.dispose();
+      saveCompleter.complete();
+      await toggleFuture;
+    },
+  );
+}
+
+class _DeferredSettingsRepo implements AppSettingsRepository {
+  _DeferredSettingsRepo({
+    required this.getStringCompleter,
+    required this.setStringCompleter,
+  });
+
+  final Completer<String?> getStringCompleter;
+  final Completer<void> setStringCompleter;
+
+  @override
+  Future<bool?> getBool(String key) async => false;
+  @override
+  Future<double?> getDouble(String key) async => null;
+  @override
+  Future<int?> getInt(String key) async => null;
+  @override
+  Future<String?> getString(String key) => getStringCompleter.future;
+  @override
+  Future<List<String>?> getStringList(String key) async => null;
+  @override
+  Future<void> remove(String key) async {}
+  @override
+  Future<void> setBool(String key, bool value) async {}
+  @override
+  Future<void> setDouble(String key, double value) async {}
+  @override
+  Future<void> setInt(String key, int value) async {}
+  @override
+  Future<void> setString(String key, String value) => setStringCompleter.future;
+  @override
+  Future<void> setStringList(String key, List<String> value) async {}
+}
+
+class _DeferredFavoritesRepo implements ChordChartFavoritesRepository {
+  _DeferredFavoritesRepo({
+    required this.loadCompleter,
+    required this.saveCompleter,
+  });
+
+  final Completer<List<ChordChart>> loadCompleter;
+  final Completer<void> saveCompleter;
+
+  @override
+  Future<bool> isFavorite({
+    required ChordInstrument instrument,
+    required String normalizedChordName,
+    required String chartId,
+  }) async => false;
+
+  @override
+  Future<List<ChordChart>> loadFavorites({ChordInstrument? instrument}) =>
+      loadCompleter.future;
+
+  @override
+  Future<void> removeFavorite({
+    required ChordInstrument instrument,
+    required String normalizedChordName,
+    required String chartId,
+  }) async {}
+
+  @override
+  Future<void> saveFavorite(ChordChart chart) => saveCompleter.future;
+}
+
+class _CompleterFavoritesRepository implements ChordChartFavoritesRepository {
+  _CompleterFavoritesRepository(this.completer);
+  final Completer<List<ChordChart>> completer;
+  var _calls = 0;
+
+  @override
+  Future<bool> isFavorite({
+    required ChordInstrument instrument,
+    required String normalizedChordName,
+    required String chartId,
+  }) async => false;
+
+  @override
+  Future<List<ChordChart>> loadFavorites({ChordInstrument? instrument}) async {
+    _calls++;
+    if (_calls == 2) return completer.future;
+    return const <ChordChart>[];
+  }
+
+  @override
+  Future<void> removeFavorite({
+    required ChordInstrument instrument,
+    required String normalizedChordName,
+    required String chartId,
+  }) async {}
+
+  @override
+  Future<void> saveFavorite(ChordChart chart) async {}
+}
+
+class _ThrowingSettingsRepo implements AppSettingsRepository {
+  @override
+  Future<bool?> getBool(String key) async => throw StateError('settings error');
+  @override
+  Future<double?> getDouble(String key) async => throw StateError('settings error');
+  @override
+  Future<int?> getInt(String key) async => throw StateError('settings error');
+  @override
+  Future<String?> getString(String key) async => throw StateError('settings error');
+  @override
+  Future<List<String>?> getStringList(String key) async => throw StateError('settings error');
+  @override
+  Future<void> remove(String key) async => throw StateError('settings error');
+  @override
+  Future<void> setBool(String key, bool value) async => throw StateError('settings error');
+  @override
+  Future<void> setDouble(String key, double value) async => throw StateError('settings error');
+  @override
+  Future<void> setInt(String key, int value) async => throw StateError('settings error');
+  @override
+  Future<void> setString(String key, String value) async => throw StateError('settings error');
+  @override
+  Future<void> setStringList(String key, List<String> value) async => throw StateError('settings error');
 }

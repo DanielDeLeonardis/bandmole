@@ -13,6 +13,7 @@ Start here if you want the quickest path into the plan:
 9. [Release 5 Technical Debt](./release_5_tech_debt.md) for the Release 5 review, unified SQLite consolidation, resolved fixes, hard-coded values DB audit, and verification baseline.
 10. [Release 6 Technical Debt](./release_6_tech_debt.md) for the Release 6 code review, resolved findings, and remaining final-release sign-off items.
 11. [User Interface Polish](./user_interface_polish.md) for the implemented UI simplification and visual polish (dedicated top toolbar, Light/Dark mode toggle, simplified Preferences, and contextual Set Mode controls).
+12. [Test Suite Review & 90% Coverage Report](./tests_review.md) for the implemented unit, widget, and integration test soundness fixes, 90% branch-coverage gate upgrade, and verified results.
 
 ## Current Project Status
 
@@ -34,5 +35,6 @@ This repository implements Release 1 (Songs Panel and lyrics performance), Relea
 | [Release 5 Technical Debt](./release_5_tech_debt.md) | Release 5 review, unified SQLite consolidation, resolved fixes, hard-coded values DB audit, and verification baseline. |
 | [Release 6 Technical Debt](./release_6_tech_debt.md) | Release 6 review, resolved fixes, verification baseline, and remaining final-release sign-off items. |
 | [User Interface Polish](./user_interface_polish.md) | Implemented UI simplification, top application toolbar, Light/Dark mode toggle, and contextual controls. |
+| [Test Suite Review](./tests_review.md) | Implemented test soundness fixes, unified-DB integration upgrades, 90% branch-coverage gate, and verified coverage report. |
 
-Last updated: 2026-12-09
+Last updated: 2026-12-10

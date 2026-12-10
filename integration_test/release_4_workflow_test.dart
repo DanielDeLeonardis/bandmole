@@ -1,10 +1,10 @@
 import 'dart:io';
 
 import 'package:bandmole/main.dart';
+import 'package:bandmole/src/core/data/sqlite_app_settings_repository.dart';
 import 'package:bandmole/src/core/providers/bandmole_database_provider.dart';
 import 'package:bandmole/src/features/song_charts/data/sqlite_chord_chart_favorites_repository.dart';
 import 'package:bandmole/src/features/song_charts/domain/chord_instrument.dart';
-import 'package:bandmole/src/features/song_charts/presentation/providers/chord_chart_favorites_provider.dart';
 import 'package:bandmole/src/features/song_charts/presentation/views/charts_panel_view.dart';
 import 'package:bandmole/src/features/song_charts/presentation/widgets/chord_diagram_widget.dart';
 import 'package:flutter/material.dart';
@@ -13,44 +13,59 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+import 'helpers/integration_test_helpers.dart';
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
   testWidgets(
-    'Release 4 searches built-in and generated charts across instruments, filters views, and persists SQLite favorites',
+    'Release 4 searches charts across instruments, filters views, toggles left-handed & shortcuts, opens song chord popover, and persists SQLite favorites',
+    skip: Platform.isAndroid || Platform.isIOS,
     (tester) async {
-      if (Platform.isAndroid || Platform.isIOS) return;
-
-      sqfliteFfiInit();
-      final dbDir = await Directory.systemTemp.createTemp('bandmole_charts_it');
-      addTearDown(() => dbDir.delete(recursive: true));
+      final tempDir = await Directory.systemTemp.createTemp(
+        'bandmole_release_4_it',
+      );
+      addTearDown(() => tempDir.delete(recursive: true));
+      final sep = Platform.pathSeparator;
+      final songsDir = Directory('${tempDir.path}${sep}songs')
+        ..createSync(recursive: true);
+      final songFile = File('${songsDir.path}${sep}chord_popover.chopro')
+        ..writeAsStringSync('{title: Popover Song}\n[G]Tap this chord');
 
       SharedPreferences.setMockInitialValues({});
 
-      SqliteChordChartFavoritesRepository createFavoritesRepo() =>
-          SqliteChordChartFavoritesRepository(
-            databaseFactory: databaseFactoryFfi,
-            databasePath: () async =>
-                '${dbDir.path}${Platform.pathSeparator}charts.db',
-          );
-
-      final firstRepo = createFavoritesRepo();
-      addTearDown(firstRepo.close);
+      var unifiedDb = createIsolatedBandMoleDb(tempDir);
+      addTearDown(() => unifiedDb.close());
+      final settingsRepo = SqliteAppSettingsRepository(
+        openDatabase: () => unifiedDb.database,
+      );
+      await settingsRepo.setString('song_root_directory', songsDir.path);
+      final favoritesRepo = SqliteChordChartFavoritesRepository.shared(
+        openDatabase: () => unifiedDb.database,
+      );
 
       await tester.binding.setSurfaceSize(const Size(1280, 900));
       addTearDown(() => tester.binding.setSurfaceSize(null));
 
       await tester.pumpWidget(
         ProviderScope(
-          overrides: [
-            bandMoleDatabaseProvider.overrideWithValue(null),
-            chordChartFavoritesRepositoryProvider.overrideWithValue(firstRepo),
-          ],
+          overrides: [bandMoleDatabaseProvider.overrideWithValue(unifiedDb)],
           child: const MyApp(),
         ),
       );
+      await tester.pumpAndSettle();
+
+      // Open ChordPro song first and verify tap-to-inspect chord popover in performance view.
+      final songTile = find.byKey(ValueKey<String>('song:${songFile.path}'));
+      await waitForFinder(tester, songTile);
+      await tester.tap(songTile);
+      await tester.pumpAndSettle();
+      await waitForFinder(tester, find.text('G'));
+      await tester.tap(find.text('G').first);
+      await tester.pumpAndSettle();
+      expect(find.byType(ChordDiagramWidget), findsWidgets);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
 
       // Open Charts tab in MainView
@@ -75,19 +90,19 @@ void main() {
       expect(find.text('Built-in'), findsWidgets);
       expect(find.text('Generated'), findsWidgets);
 
-      // Save the top F#m7 guitar chart to SQLite favorites
+      // Save the top F#m7 guitar chart to unified SQLite favorites
       await tester.tap(find.byTooltip('Save to favorites').first);
-      for (var attempt = 0; attempt < 50; attempt++) {
-        final favs = await firstRepo.loadFavorites(
+      await waitUntil(
+        tester,
+        () async => (await favoritesRepo.loadFavorites(
           instrument: ChordInstrument.guitar,
-        );
-        await tester.pump(const Duration(milliseconds: 50));
-        if (favs.isNotEmpty) break;
-      }
+        )).isNotEmpty,
+        reason: 'Guitar F#m7 favorite was not persisted to BandMoleDatabase.',
+      );
       await tester.pumpAndSettle();
       expect(find.text('Favorites (1)'), findsOneWidget);
 
-      // Filter to Voicings, then Fingerings, then Diagrams, then All
+      // Filter to Voicings, then Fingerings, then All
       await tester.tap(
         find.byKey(const ValueKey<String>('charts_aspect_voicings')),
       );
@@ -106,61 +121,105 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Switch to Ukulele and search an altered chord (generated)
-      await tester.tap(find.text('Ukulele'));
+      // Focus inside ChartsPanelView, switch to Ukulele via Alt+3, and clear search via Esc
+      await tester.tap(find.byKey(const ValueKey<String>('charts_search_input')));
+      await tester.pumpAndSettle();
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.digit3);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
       await tester.pumpAndSettle();
       expect(find.text('Tuning: G C E A'), findsOneWidget);
 
-      await tester.tap(
-        find.byKey(const ValueKey<String>('charts_clear_search')),
-      );
+      // Clear search via Escape shortcut and search an altered Ukulele chord
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
       await enterSearchQuery('G7#9');
       expect(find.textContaining('chart(s) for G7#9'), findsOneWidget);
 
       // Save Ukulele G7#9 favorite
       await tester.tap(find.byTooltip('Save to favorites').first);
-      for (var attempt = 0; attempt < 50; attempt++) {
-        final favs = await firstRepo.loadFavorites(
+      await waitUntil(
+        tester,
+        () async => (await favoritesRepo.loadFavorites(
           instrument: ChordInstrument.ukulele,
-        );
-        await tester.pump(const Duration(milliseconds: 50));
-        if (favs.isNotEmpty) break;
-      }
+        )).isNotEmpty,
+        reason: 'Ukulele G7#9 favorite was not persisted to BandMoleDatabase.',
+      );
       await tester.pumpAndSettle();
       expect(find.text('Favorites (1)'), findsOneWidget);
+
+      // Clear search, enable Favorites-only + All Instruments to view both saved favorites together
+      await tester.tap(
+        find.byKey(const ValueKey<String>('charts_clear_search')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const ValueKey<String>('charts_favorites_toggle')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const ValueKey<String>('charts_all_instruments_toggle')),
+      );
+      await waitForFinder(tester, find.text('F#m7'));
+      await tester.pumpAndSettle();
+      expect(find.text('F#m7'), findsWidgets);
+      expect(find.text('G7#9'), findsWidgets);
+      await tester.tap(
+        find.byKey(const ValueKey<String>('charts_favorites_toggle')),
+      );
+      await tester.pumpAndSettle();
+
+      // Toggle Left-handed mode and verify persisted setting in unified SQLite
+      await tester.tap(
+        find.byKey(const ValueKey<String>('charts_left_handed_toggle')),
+      );
+      await waitUntil(
+        tester,
+        () async =>
+            (await settingsRepo.getBool('song_charts_left_handed')) == true,
+        reason: 'Left-handed chart setting was not persisted.',
+      );
+      await tester.pumpAndSettle();
 
       // Switch to Bass Guitar and verify slash chord generation
       await tester.tap(find.text('Bass Guitar'));
       await tester.pumpAndSettle();
       expect(find.text('Tuning: E A D G'), findsOneWidget);
 
-      await tester.tap(
-        find.byKey(const ValueKey<String>('charts_clear_search')),
-      );
-      await tester.pumpAndSettle();
       await enterSearchQuery('C/G');
       expect(find.textContaining('chart(s) for C/G'), findsOneWidget);
 
-      // Verify keyboard traversal reaches controls without throwing
-      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
-      await tester.pump();
+      // Focus inside ChartsPanelView and switch back to Guitar via Alt+1 keyboard shortcut
+      await tester.tap(find.byKey(const ValueKey<String>('charts_search_input')));
+      await tester.pumpAndSettle();
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.digit1);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
+      await tester.pumpAndSettle();
+      expect(find.text('Tuning: E A D G B E'), findsOneWidget);
 
-      // Reopen SQLite repository from disk to verify persistence across restart
-      await firstRepo.close();
-      final reopenedRepo = createFavoritesRepo();
-      addTearDown(reopenedRepo.close);
+      // Reopen unified SQLite database from disk to verify persistence across restart
+      await tester.pumpWidget(const SizedBox.shrink());
+      await unifiedDb.close();
+      unifiedDb = createIsolatedBandMoleDb(tempDir);
+      final reopenedFavRepo = SqliteChordChartFavoritesRepository.shared(
+        openDatabase: () => unifiedDb.database,
+      );
+      final reopenedSettings = SqliteAppSettingsRepository(
+        openDatabase: () => unifiedDb.database,
+      );
 
-      final persistedGuitar = await reopenedRepo.loadFavorites(
+      final persistedGuitar = await reopenedFavRepo.loadFavorites(
         instrument: ChordInstrument.guitar,
       );
-      final persistedUkulele = await reopenedRepo.loadFavorites(
+      final persistedUkulele = await reopenedFavRepo.loadFavorites(
         instrument: ChordInstrument.ukulele,
       );
       expect(persistedGuitar.length, 1);
       expect(persistedGuitar.single.chordName, 'F#m7');
       expect(persistedUkulele.length, 1);
       expect(persistedUkulele.single.chordName, 'G7#9');
+      expect(await reopenedSettings.getBool('song_charts_left_handed'), isTrue);
     },
   );
 }

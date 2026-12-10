@@ -199,7 +199,7 @@ Acceptance:
 - The UI must be responsive to screen size rather than device class.
 - English is the initial localization language, and song content remains untouched by localization.
 - The Flutter version used at project start must be recorded for reproducible builds.
-- Each feature area targets at least 80% branch coverage, with integration tests for file browsing and persistence.
+- Each feature area targets at least 90% branch coverage (enforced by `tool/check_coverage.dart`), with integration tests for file browsing and persistence.
 
 ## 8. Success Metrics
 

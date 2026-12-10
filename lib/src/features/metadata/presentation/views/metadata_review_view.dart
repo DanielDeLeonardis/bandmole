@@ -675,25 +675,30 @@ class _MetadataReviewViewState extends ConsumerState<MetadataReviewView>
                     horizontal: 16,
                     vertical: 10,
                   ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.end,
-                    children: [
-                      TextButton(
-                        key: const ValueKey<String>('metadata_cancel_button'),
-                        onPressed: () => Navigator.of(context).pop(),
-                        child: Text(l10n.cancel),
-                      ),
-                      const SizedBox(width: 8),
-                      FilledButton.icon(
-                        key: const ValueKey<String>('metadata_apply_button'),
-                        onPressed:
-                            manualBlocked || _controller.selectedFields.isEmpty
-                            ? null
-                            : _applyAndClose,
-                        icon: const Icon(Icons.check),
-                        label: Text(l10n.metadataApplyButton),
-                      ),
-                    ],
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: Wrap(
+                      alignment: WrapAlignment.end,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        TextButton(
+                          key: const ValueKey<String>('metadata_cancel_button'),
+                          onPressed: () => Navigator.of(context).pop(),
+                          child: Text(l10n.cancel),
+                        ),
+                        FilledButton.icon(
+                          key: const ValueKey<String>('metadata_apply_button'),
+                          onPressed:
+                              manualBlocked || _controller.selectedFields.isEmpty
+                              ? null
+                              : _applyAndClose,
+                          icon: const Icon(Icons.check),
+                          label: Text(l10n.metadataApplyButton),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ],

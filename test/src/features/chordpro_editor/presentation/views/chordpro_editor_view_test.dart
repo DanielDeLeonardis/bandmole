@@ -12,13 +12,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-Widget _wrapEditor(Widget child) => ProviderScope(
+import '../../../../../helpers/test_app.dart';
+
+Widget _wrapEditor(Widget child) => buildTestApp(
   overrides: [
     chordChartFavoritesRepositoryProvider.overrideWithValue(
       SharedPreferencesChordChartFavoritesRepository(),
     ),
   ],
-  child: MaterialApp(home: child),
+  home: child,
 );
 
 void main() {
@@ -515,7 +517,7 @@ void main() {
       SongFile? returnedFile;
       await tester.pumpWidget(
         ProviderScope(
-          child: MaterialApp(
+          child: buildLocalizedMaterialApp(
             home: Builder(
               builder: (context) => ElevatedButton(
                 onPressed: () async {
@@ -674,6 +676,151 @@ void main() {
             .text,
         contains('{define: C '),
       );
+    },
+  );
+
+  testWidgets(
+    'handles dialog submit/cancel, duplicate song-local directive, Meta+S save, overwrite error, charts picker close, and PopScope dirty guard',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(1280, 900));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      final store = _RecordingSongStore();
+      await tester.pumpWidget(
+        _wrapEditor(
+          Scaffold(
+            body: Builder(
+              builder: (context) => ElevatedButton(
+                onPressed: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => ChordProEditorView(
+                        request: const ChordProEditorRequest(
+                          rootDirectory: 'test-library',
+                        ),
+                        store: store,
+                        preferencesRepository:
+                            SharedPreferencesChordProPreferencesRepository(),
+                      ),
+                    ),
+                  );
+                },
+                child: const Text('Launch'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Launch'));
+      await tester.pumpAndSettle();
+
+      // Custom chord dialog: Cancel, then keyboard TextInputAction.done submit.
+      await tester.tap(
+        find.byKey(const ValueKey<String>('add_custom_chord_chip')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(
+        find.byKey(const ValueKey<String>('add_custom_chord_chip')),
+      );
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey<String>('custom_chord_input')),
+        'Gmaj9',
+      );
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      expect(find.text('Gmaj9'), findsWidgets);
+
+      // Custom directive dialog: Cancel, keyboard done submit, and duplicate song-local directive.
+      await tester.tap(
+        find.byKey(const ValueKey<String>('add_custom_directive_chip')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(
+        find.byKey(const ValueKey<String>('add_custom_directive_chip')),
+      );
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey<String>('custom_directive_input')),
+        'x_local_note',
+      );
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<TextField>(
+              find.byKey(const ValueKey<String>('chordpro_source')),
+            )
+            .controller!
+            .text,
+        contains('{x_local_note: }'),
+      );
+
+      // Trying to add an already-used song-local directive shows validation SnackBar.
+      await tester.tap(
+        find.byKey(const ValueKey<String>('add_custom_directive_chip')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('This song only'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey<String>('custom_directive_input')),
+        'x_local_note',
+      );
+      await tester.tap(
+        find.byKey(const ValueKey<String>('custom_directive_add')),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(SnackBar), findsOneWidget);
+
+      // Open Charts picker dialog and dismiss with Close button.
+      await tester.tap(
+        find.byKey(const ValueKey<String>('editor_open_charts')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Close'));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey<String>('editor_charts_picker_dialog')),
+        findsNothing,
+      );
+
+      // Store throwing fileAlreadyExists even on overwrite hits localized error path.
+      store.errorToThrow = const ChordProSaveException(
+        ChordProSaveErrorCode.fileAlreadyExists,
+        targetPath: 'dup.chopro',
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey<String>('chordpro_filename')),
+        'dup',
+      );
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyS);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+      await tester.pumpAndSettle();
+      expect(find.text('Overwrite existing file?'), findsOneWidget);
+      await tester.tap(
+        find.byKey(const ValueKey<String>('chordpro_confirm_overwrite')),
+      );
+      await tester.pumpAndSettle();
+      expect(find.textContaining('already exists'), findsOneWidget);
+      store.errorToThrow = null;
+
+      // System back (maybePop) while dirty triggers PopScope UnsavedChangesDialog.
+      final nav = tester.state<NavigatorState>(find.byType(Navigator));
+      nav.maybePop();
+      await tester.pumpAndSettle();
+      expect(find.text('Unsaved changes'), findsOneWidget);
+      await tester.tap(find.text('Discard'));
+      await tester.pumpAndSettle();
+      expect(find.text('Launch'), findsOneWidget);
     },
   );
 }

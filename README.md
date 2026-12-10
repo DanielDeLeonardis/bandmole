@@ -203,7 +203,7 @@ Run static analysis:
 dart analyze
 ```
 
-Run feature branch coverage and enforce the 80% target:
+Run feature branch coverage and enforce the 90% target:
 ```powershell
 powershell -ExecutionPolicy Bypass -File tool/coverage.ps1
 ```
@@ -214,18 +214,19 @@ Run the Release 1 integration workflow on a connected platform:
 flutter test integration_test/release_1_workflow_test.dart -d windows
 flutter test integration_test/release_1_workflow_test.dart -d <android-device-id>
 ```
+This runs against an isolated unified `BandMoleDatabase` and exercises recursive scanning, search, song playback/scroll/font controls, Light/Dark toolbar persistence, keyboard focus traversal, and unavailable persisted root recovery.
 
 Run the Release 2 gig/set workflow on Windows:
 ```bash
 flutter test integration_test/release_2_workflow_test.dart -d windows
 ```
-This exercises setlist interactions, repository reopening, and keyboard navigation.
+This exercises setlist CRUD, song/set reordering, Set Mode locking, Next/Previous navigation, contextual **Close set**, unified SQLite reopening, broken-link manual relinking, and keyboard-only gig/set creation.
 
 Run the Release 3 desktop editor round-trip:
 ```bash
 flutter test integration_test/release_3_workflow_test.dart -d windows
 ```
-This exercises read-only `.txt` conversion, keyboard section reordering, SQLite custom-directive persistence, `Ctrl+S`/`Esc` shortcuts, gig broken-link refresh, `scroll_speed` reload, and explicit overwrite confirmation.
+This exercises read-only `.txt` conversion, keyboard section reordering, unified SQLite custom-directive persistence, `Ctrl+S`/`Esc` shortcuts, gig broken-link refresh, `scroll_speed` reload, and explicit overwrite confirmation.
 
 Run the Release 4 (Song Charts), Release 5 (Metadata), and Release 6 (Data Import and Export) workflows on Windows:
 ```bash
@@ -233,9 +234,9 @@ flutter test integration_test/release_4_workflow_test.dart -d windows
 flutter test integration_test/release_5_workflow_test.dart -d windows
 flutter test integration_test/release_6_workflow_test.dart -d windows
 ```
-Release 4 exercises built-in and dynamically generated chord searches across guitar, ukulele, and bass guitar, unified aspect filtering (diagrams, voicings, fingerings), and SQLite favorites persistence across repository reopen. Release 5 exercises the unified `BandMoleDatabase`, MusicBrainz lookup/review, fill-missing-first defaults, repeated composer/lyricist directive writes, SQLite offline cache fallback, and cancel safety. Release 6 exercises full ZIP backup export, local edits, selective restore with conflict resolution (`Overwrite All`), silent reuse of identical local song files, and atomic SQLite + file persistence.
+Release 4 exercises performance chord popovers, built-in and dynamically generated chord searches across guitar, ukulele, and bass guitar, unified aspect filtering, keyboard shortcuts (`Alt+1/3`, `Esc`), All-Instruments favorites, Left-handed mode persistence, and unified SQLite favorites reopen. Release 5 exercises the unified `BandMoleDatabase`, MusicBrainz lookup/review, fill-missing-first defaults, repeated composer/lyricist directive writes, SQLite offline cache fallback, and cancel safety. Release 6 exercises full ZIP backup export, local edits, selective restore with conflict resolution (`Overwrite All`), silent reuse of identical local song files, and atomic SQLite + file persistence.
 
-The 80% branch-coverage gate is a target checked by `tool/check_coverage.dart` across `core`, all 8 active feature areas (`song_loader`, `lyrics_scroller`, `preferences`, `song_groups`, `chordpro_editor`, `song_charts`, `metadata`, `data_transfer`), and shared `navigation` (10 areas total), not a static percentage asserted by this README.
+The 90% branch-coverage gate is enforced by `tool/check_coverage.dart` across `core`, all 8 active feature areas (`song_loader`, `lyrics_scroller`, `preferences`, `song_groups`, `chordpro_editor`, `song_charts`, `metadata`, `data_transfer`), and shared `navigation` (10 areas total). See [Test Suite Review](docs/tests_review.md) for the verified baseline.
 
 Android library access uses a persisted Storage Access Framework tree grant. The device workflow should select a shared-storage folder, verify nested song browsing and loading, force-stop and relaunch, then verify the same root remains available. Cancelled selections and revoked grants are surfaced as recoverable warnings and can be reselected through the folder button.
 
@@ -257,3 +258,4 @@ Comprehensive product and technical documentation is maintained in the [`docs/`]
 - [Release 5 Technical Debt](docs/release_5_tech_debt.md) — Release 5 review, unified SQLite consolidation, resolved findings, hard-coded values DB audit, and verification baseline
 - [Release 6 Technical Debt](docs/release_6_tech_debt.md) — Release 6 review, resolved fixes, verification baseline, and final-release sign-off items
 - [User Interface Polish](docs/user_interface_polish.md) — Implemented UI simplification, top application toolbar, Light/Dark mode toggle, and contextual controls
+- [Test Suite Review](docs/tests_review.md) — Soundness audit, 90% branch-coverage gate upgrade, hardened integration suites, and verified results

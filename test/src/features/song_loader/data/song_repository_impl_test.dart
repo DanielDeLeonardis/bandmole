@@ -3,7 +3,10 @@ import 'dart:convert';
 import 'package:bandmole/src/features/song_loader/data/song_file_picker.dart';
 import 'package:bandmole/src/features/song_loader/data/song_file_reader.dart';
 import 'package:bandmole/src/features/song_loader/data/song_repository_impl.dart';
+import 'package:bandmole/src/features/song_loader/data/unsupported_song_file_picker.dart';
 import 'package:bandmole/src/features/song_loader/domain/song_file.dart';
+import 'package:bandmole/src/features/song_loader/presentation/providers/song_repository_provider.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -47,6 +50,17 @@ void main() {
       expect(song.file, same(file));
       expect(song.text, isNotNull);
       expect(song.isMalformed, isTrue);
+    });
+
+    test('songRepositoryProvider wires default repository and UnsupportedSongFilePicker throws', () async {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      expect(container.read(songRepositoryProvider), isA<SongRepositoryImpl>());
+
+      await expectLater(
+        const UnsupportedSongFilePicker().pickSongFile(),
+        throwsUnsupportedError,
+      );
     });
   });
 }

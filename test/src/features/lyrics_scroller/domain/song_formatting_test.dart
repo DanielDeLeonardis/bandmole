@@ -338,4 +338,51 @@ Tab
     final bass = SongFormatter.parse(rawText, activeInstrument: 'bass');
     expect(bass.chordDefinitions.map((d) => d.name), containsAll(['E', 'Am', 'D']));
   });
+
+  test('SongFormatter handles keyboard/unknown selectors, diagram placement, textsize/color specs, define options, and blank brackets', () {
+    const raw = '''
+{diagrams: top}
+{textsize:}
+{textsize: 0%}
+{textsize: abc%}
+{textsize: -4pt}
+{textcolour: #80FF0000}
+{comment-keyboard: Keys cue}
+{comment-guitar: Guitar cue}
+{comment-banjo: Banjo cue}
+{define:}
+{define: C base-fret 1 frets x 3 2 0 1 0}
+{define: C2 copyall C display "C major" diagram off format foo}
+{start_of_verse}
+[   ]
+[C]Hello [   ]world
+{end_of_verse}
+''';
+
+    final piano = SongFormatter.parse(raw, activeInstrument: 'piano');
+    expect(piano.diagramsPlacement, SongDiagramsPlacement.top);
+    expect(
+      piano.sections.expand((s) => s.lines).any((l) => l.plainText == 'Keys cue'),
+      isTrue,
+    );
+    expect(
+      piano.sections.expand((s) => s.lines).any((l) => l.plainText == 'Guitar cue'),
+      isFalse,
+    );
+    expect(piano.chordDefinitions.any((d) => d.name == 'C2'), isTrue);
+
+    final unknownInst = SongFormatter.parse(raw, activeInstrument: 'banjo');
+    expect(
+      unknownInst.sections
+          .expand((s) => s.lines)
+          .any((l) => l.plainText == 'Keys cue'),
+      isTrue,
+    );
+    expect(unknownInst.chordDefinitions.any((d) => d.name == 'C2'), isTrue);
+
+    final verseLines = piano.sections
+        .firstWhere((s) => s.type == SongSectionType.verse)
+        .lines;
+    expect(verseLines.any((l) => l.plainText.contains('Hello')), isTrue);
+  });
 }

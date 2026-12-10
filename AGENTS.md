@@ -18,7 +18,7 @@ Summarized from [Cross-Cutting Technical Requirements](docs/requirements.md#cros
 - Keep core workflows offline. Network-backed features must not block them. SQLite is the primary native record store; Web needs browser-appropriate storage and file access when implemented.
 - Preserve declarative routing, serialization where needed, generated localization (English initially), and responsive layouts based on available width rather than device labels. Never localize song content.
 - Support keyboard-only navigation on desktop/Web target platforms; screen-reader support is a later-phase goal. On Windows, `lib/src/app.dart` wraps `MaterialApp.router` in `ExcludeSemantics` to prevent upstream Flutter `accessibility_bridge.cc` `ui::AXTree` errors while screen-reader support is deferred; see [Release 2 technical debt](docs/release_2_tech_debt.md) and [Release 3 technical debt](docs/release_3_tech_debt.md).
-- Add unit, widget, and integration tests for changed behavior. Measure coverage per feature and target at least 80% branch coverage; do not claim the threshold passes without a current report. Integration coverage should include library access, persistence, and core UI flows.
+- Add unit, widget, and integration tests for changed behavior. Measure coverage per feature and enforce at least 90% branch coverage via `tool/check_coverage.dart`; do not claim the threshold passes without a current report. Integration coverage should run against isolated unified `BandMoleDatabase` instances and cover library access, persistence, and core UI flows. See [Test Suite Review](docs/tests_review.md).
 
 ## Release 2–6 invariants
 
