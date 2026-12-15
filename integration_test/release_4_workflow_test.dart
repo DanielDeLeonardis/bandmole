@@ -26,7 +26,7 @@ void main() {
       final tempDir = await Directory.systemTemp.createTemp(
         'bandmole_release_4_it',
       );
-      addTearDown(() => tempDir.delete(recursive: true));
+      addTearDown(() => deleteDirectoryWithRetry(tempDir));
       final sep = Platform.pathSeparator;
       final songsDir = Directory('${tempDir.path}${sep}songs')
         ..createSync(recursive: true);

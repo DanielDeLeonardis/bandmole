@@ -68,3 +68,44 @@ Future<void> waitForFinder(
     maxAttempts: maxAttempts,
   );
 }
+
+/// Reads [file] as a UTF-8 string, retrying briefly on transient Windows
+/// sharing violations (`FileSystemException`, e.g. `errno = 32`) while a
+/// concurrent write or reload closes its handle.
+Future<String> readFileStringWithRetry(
+  File file, {
+  int maxAttempts = 20,
+  Duration delay = const Duration(milliseconds: 50),
+}) async {
+  for (var attempt = 0; attempt < maxAttempts; attempt++) {
+    try {
+      return await file.readAsString();
+    } on FileSystemException {
+      if (attempt == maxAttempts - 1) rethrow;
+      await Future<void>.delayed(delay);
+    }
+  }
+  return file.readAsString();
+}
+
+/// Recursively deletes [directory], retrying briefly on transient Windows
+/// file-lock errors (`errno = 32`) while SQLite or file handles finish closing
+/// during test teardown.
+Future<void> deleteDirectoryWithRetry(
+  Directory directory, {
+  int maxAttempts = 20,
+  Duration delay = const Duration(milliseconds: 100),
+}) async {
+  for (var attempt = 0; attempt < maxAttempts; attempt++) {
+    try {
+      if (!await directory.exists()) return;
+      await directory.delete(recursive: true);
+      return;
+    } on PathNotFoundException {
+      return;
+    } on FileSystemException {
+      if (attempt == maxAttempts - 1) rethrow;
+      await Future<void>.delayed(delay);
+    }
+  }
+}
