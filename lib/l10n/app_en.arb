@@ -354,9 +354,10 @@
   "moreActions": "More actions",
   "songCount": "{count, plural, =1{1 song} other{{count} songs}}",
   "@songCount": {"placeholders": {"count": {"type": "int"}}},
-  "noLibraryEmptyGuidance": "Choose a folder containing your ChordPro or lyric files.",
+  "noLibraryEmptyGuidance": "Choose a folder containing your ChordPro or text music files.",
   "songControlsText": "TEXT",
   "songControlsKey": "KEY",
   "songControlsScroll": "SCROLL",
-  "songControlsSpeed": "SPEED"
+  "songControlsSpeed": "SPEED",
+  "webSessionOnlyLibraryHint": "Browser session only — edits stay in memory until you export a backup or switch to Chrome/Edge for direct folder writes."
 }

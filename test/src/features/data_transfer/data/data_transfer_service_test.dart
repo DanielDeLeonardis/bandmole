@@ -7,7 +7,6 @@ import 'package:bandmole/src/core/data/sqlite_app_settings_repository.dart';
 import 'package:bandmole/src/features/chordpro_editor/data/sqlite_chordpro_preferences_repository.dart';
 import 'package:bandmole/src/features/data_transfer/data/data_transfer_service.dart';
 import 'package:bandmole/src/features/data_transfer/data/io_data_transfer_file_gateway.dart';
-import 'package:bandmole/src/features/data_transfer/data/unsupported_data_transfer_file_gateway.dart';
 import 'package:bandmole/src/features/data_transfer/domain/bandmole_archive_codec.dart';
 import 'package:bandmole/src/features/data_transfer/domain/data_transfer_models.dart';
 import 'package:bandmole/src/features/preferences/data/preference_service.dart';
@@ -319,33 +318,6 @@ void main() {
     expect(
       File('${h.songsDir.path}${sep}nested${sep}extracted.chopro').existsSync(),
       isFalse,
-    );
-  });
-
-  test('UnsupportedDataTransferFileGateway throws UnsupportedError on unsupported actions', () async {
-    const unsupported = UnsupportedDataTransferFileGateway();
-    expect(await unsupported.readLibrarySongs('/songs'), isEmpty);
-    expect(
-      await unsupported.readLocalSongBytes(
-        rootDirectory: '/songs',
-        relativePath: 'a.chopro',
-      ),
-      isNull,
-    );
-    expect(() => unsupported.pickArchiveBytes(), throwsUnsupportedError);
-    expect(
-      () => unsupported.saveArchiveBytes(
-        suggestedFileName: 'a.zip',
-        bytes: Uint8List(0),
-      ),
-      throwsUnsupportedError,
-    );
-    expect(
-      () => unsupported.stageSongWrites(
-        rootDirectory: '/songs',
-        songsToWrite: const [],
-      ),
-      throwsUnsupportedError,
     );
   });
 
@@ -983,6 +955,25 @@ class _FakeAndroidSafLibrary extends AndroidSafLibrary {
   @override
   Future<List<int>> readBytes(String documentUri) async {
     return utf8.encode(files[documentUri] ?? '');
+  }
+
+  @override
+  Future<String> writeBytes({
+    String? uri,
+    String? treeUri,
+    String? relativePath,
+    required Uint8List bytes,
+    bool overwrite = false,
+    bool createSubfolders = false,
+  }) async {
+    return writeSong(
+      uri: uri,
+      treeUri: treeUri,
+      relativePath: relativePath,
+      text: utf8.decode(bytes, allowMalformed: true),
+      overwrite: overwrite,
+      createSubfolders: createSubfolders,
+    );
   }
 
   @override

@@ -22,6 +22,8 @@ class _CustomChordDialogState extends State<CustomChordDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
+      scrollable: true,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
       title: Text(widget.l10n.editorCustomChord),
       content: TextField(
         key: const ValueKey<String>('custom_chord_input'),
@@ -67,6 +69,8 @@ class _CustomDirectiveDialogState extends State<CustomDirectiveDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
+      scrollable: true,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
       title: Text(widget.l10n.editorCustomDirective),
       content: Column(
         mainAxisSize: MainAxisSize.min,
@@ -85,22 +89,26 @@ class _CustomDirectiveDialogState extends State<CustomDirectiveDialog> {
             ),
           ),
           const SizedBox(height: 12),
-          SegmentedButton<bool>(
-            key: const ValueKey<String>('custom_directive_scope'),
-            segments: [
-              ButtonSegment<bool>(
-                value: true,
-                label: Text(widget.l10n.editorScopeGlobal),
-              ),
-              ButtonSegment<bool>(
-                value: false,
-                label: Text(widget.l10n.editorScopeSong),
-              ),
-            ],
-            selected: <bool>{_isGlobal},
-            onSelectionChanged: (selection) {
-              setState(() => _isGlobal = selection.first);
-            },
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: SegmentedButton<bool>(
+              key: const ValueKey<String>('custom_directive_scope'),
+              showSelectedIcon: false,
+              segments: [
+                ButtonSegment<bool>(
+                  value: true,
+                  label: Text(widget.l10n.editorScopeGlobal),
+                ),
+                ButtonSegment<bool>(
+                  value: false,
+                  label: Text(widget.l10n.editorScopeSong),
+                ),
+              ],
+              selected: <bool>{_isGlobal},
+              onSelectionChanged: (selection) {
+                setState(() => _isGlobal = selection.first);
+              },
+            ),
           ),
         ],
       ),
@@ -135,6 +143,7 @@ class OverwriteFileDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
+      scrollable: true,
       title: Text(l10n.editorOverwriteTitle),
       content: Text(l10n.editorOverwriteMessage(targetPath)),
       actions: [
@@ -160,6 +169,7 @@ class UnsavedChangesDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
+      scrollable: true,
       title: Text(l10n.editorUnsavedChanges),
       content: Text(l10n.editorSaveBeforeLeaving),
       actions: [

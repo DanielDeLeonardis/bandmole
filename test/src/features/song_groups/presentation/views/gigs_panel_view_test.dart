@@ -66,10 +66,11 @@ void main() {
     expect(repository.gigs, isEmpty);
   });
 
-  testWidgets('dragging a library song adds it to a gig set', (
-    WidgetTester tester,
-  ) async {
-    addTearDown(() => tester.binding.setSurfaceSize(null));
+  testWidgets(
+    'dragging a library song adds it to a gig set',
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+    (WidgetTester tester) async {
+      addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.binding.setSurfaceSize(const Size(1280, 800));
     final library = (await tester.runAsync(() async {
       final directory = await Directory.systemTemp.createTemp(
@@ -261,10 +262,11 @@ void main() {
     expect(tester.widget<ListTile>(librarySong).onTap, isNotNull);
   });
 
-  testWidgets('shows broken links and allows adding a selected library song', (
-    WidgetTester tester,
-  ) async {
-    final repository = _MemoryGigRepository([
+  testWidgets(
+    'shows broken links and allows adding a selected library song',
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+    (WidgetTester tester) async {
+      final repository = _MemoryGigRepository([
       Gig(
         id: 'gig-1',
         title: 'Show',

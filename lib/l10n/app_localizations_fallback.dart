@@ -681,7 +681,7 @@ class EnglishAppLocalizations extends AppLocalizations {
   String songCount(int count) => count == 1 ? '1 song' : '$count songs';
   @override
   String get noLibraryEmptyGuidance =>
-      'Choose a folder containing your ChordPro or lyric files.';
+      'Choose a folder containing your ChordPro or text music files.';
   @override
   String get songControlsText => 'TEXT';
   @override
@@ -690,4 +690,7 @@ class EnglishAppLocalizations extends AppLocalizations {
   String get songControlsScroll => 'SCROLL';
   @override
   String get songControlsSpeed => 'SPEED';
+  @override
+  String get webSessionOnlyLibraryHint =>
+      'Browser session only — edits stay in memory until you export a backup or switch to Chrome/Edge for direct folder writes.';
 }

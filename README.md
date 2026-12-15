@@ -164,7 +164,11 @@ lib/
 ### Prerequisites
 
 - [Flutter SDK](https://docs.flutter.dev/get-started/install) `3.47.1` (or FVM using `.fvmrc`); the current Dart SDK constraint is `^3.13.1`
-- Supported desktop/mobile platform toolchain, for example Windows C++ build tools for Windows desktop
+- Supported desktop/mobile platform toolchain:
+  - **Windows**: Visual Studio C++ desktop build tools
+  - **Linux**: `clang`, `cmake`, `ninja-build`, `pkg-config`, `libgtk-3-dev`, `liblzma-dev`, `libsqlite3-dev`, plus `xdg-desktop-portal` at runtime for native folder/file dialogs
+  - **Android**: Android SDK + JDK 17 (API 29+ / Android 10+ target for SAF). For signed release builds, copy `android/key.properties.example` to `android/key.properties` (gitignored) or set `BANDMOLE_KEYSTORE_*` environment variables. On Windows hosts where `PUB_CACHE` and this repository live on different drive letters (e.g. `C:\` and `F:\`), add `kotlin.incremental=false` to your local gitignored `android/local.properties`.
+  - **Web**: Compiles cleanly via `flutter build web` (JS + Wasm dry run verified); supports browser folder picking (File System Access API `showDirectoryPicker` with `<input webkitdirectory>` fallback), reading/editing/saving songs, browser-persisted gigs (`localStorage`), and `.zip` backup export/import (see [Platform Review](docs/platform_review.md))
 
 ### Installation
 
@@ -259,3 +263,5 @@ Comprehensive product and technical documentation is maintained in the [`docs/`]
 - [Release 6 Technical Debt](docs/release_6_tech_debt.md) — Release 6 review, resolved fixes, verification baseline, and final-release sign-off items
 - [User Interface Polish](docs/user_interface_polish.md) — Implemented UI simplification, top application toolbar, Light/Dark mode toggle, and contextual controls
 - [Test Suite Review](docs/tests_review.md) — Soundness audit, 90% branch-coverage gate upgrade, hardened integration suites, and verified results
+- [Platform Implementations & Responsive Layout Review](docs/platform_review.md) — Cross-platform audit, mobile/tablet responsive fixes, Android SAF hardening, Web support, and multi-platform CI matrix
+- [Platform Review Technical Debt](docs/platform_review_tech_debt.md) — Post-implementation technical debt audit, solutions, and remaining hardware/CI sign-off items

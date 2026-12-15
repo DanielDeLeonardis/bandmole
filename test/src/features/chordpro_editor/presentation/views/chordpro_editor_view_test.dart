@@ -391,6 +391,7 @@ void main() {
 
   testWidgets(
     'supports drag-and-drop, Ctrl+S shortcut, and localized save errors',
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
     (tester) async {
       final store = _RecordingSongStore()
         ..errorToThrow = const ChordProSaveException(

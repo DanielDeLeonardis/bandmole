@@ -12,6 +12,7 @@ import 'package:bandmole/src/features/song_groups/presentation/widgets/set_edito
 import 'package:bandmole/src/features/song_groups/presentation/widgets/song_relink_dialog.dart';
 import 'package:bandmole/src/features/song_loader/domain/song_file.dart';
 import 'package:bandmole/src/features/song_loader/domain/song_path_utils.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -396,6 +397,97 @@ class _GigsPanelViewState extends ConsumerState<GigsPanelView> {
       );
     }
 
+    final isCompactWidth = MediaQuery.sizeOf(context).width < 420;
+    final Widget trailingWidget = isCompactWidth
+        ? PopupMenuButton<String>(
+            key: ValueKey<String>('gig_song_menu_${song.id}'),
+            onSelected: (action) {
+              if (action == 'up') {
+                ref
+                    .read(gigsControllerProvider.notifier)
+                    .moveSong(gig.id, set.id, songIndex, -1);
+              } else if (action == 'down') {
+                ref
+                    .read(gigsControllerProvider.notifier)
+                    .moveSong(gig.id, set.id, songIndex, 1);
+              } else if (action == 'relink') {
+                _relinkSong(gig, set, song);
+              } else if (action == 'remove') {
+                ref
+                    .read(gigsControllerProvider.notifier)
+                    .removeSongFromSet(gig.id, set.id, song.id);
+              }
+            },
+            itemBuilder: (_) => [
+              PopupMenuItem<String>(
+                value: 'up',
+                enabled: songIndex > 0,
+                child: Text(l10n.moveSongUp),
+              ),
+              PopupMenuItem<String>(
+                value: 'down',
+                enabled: songIndex < set.songs.length - 1,
+                child: Text(l10n.moveSongDown),
+              ),
+              if (isBroken)
+                PopupMenuItem<String>(
+                  value: 'relink',
+                  child: Text(l10n.relinkSong),
+                ),
+              PopupMenuItem<String>(
+                value: 'remove',
+                child: Text(l10n.removeSong),
+              ),
+            ],
+          )
+        : Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              IconButton(
+                icon: const Icon(Icons.arrow_upward, size: 16),
+                tooltip: l10n.moveSongUp,
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+                onPressed: songIndex > 0
+                    ? () => ref
+                          .read(gigsControllerProvider.notifier)
+                          .moveSong(gig.id, set.id, songIndex, -1)
+                    : null,
+              ),
+              IconButton(
+                icon: const Icon(Icons.arrow_downward, size: 16),
+                tooltip: l10n.moveSongDown,
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+                onPressed: songIndex < set.songs.length - 1
+                    ? () => ref
+                          .read(gigsControllerProvider.notifier)
+                          .moveSong(gig.id, set.id, songIndex, 1)
+                    : null,
+              ),
+              if (isBroken)
+                IconButton(
+                  icon: const Icon(Icons.link, size: 18),
+                  tooltip: l10n.relinkSong,
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(
+                    minWidth: 28,
+                    minHeight: 28,
+                  ),
+                  onPressed: () => _relinkSong(gig, set, song),
+                ),
+              IconButton(
+                icon: const Icon(Icons.close, size: 16),
+                tooltip: l10n.removeSong,
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+                onPressed: () => ref
+                    .read(gigsControllerProvider.notifier)
+                    .removeSongFromSet(gig.id, set.id, song.id),
+              ),
+            ],
+          );
+
     return ListTile(
       key: ValueKey<String>('gig_song_${song.id}'),
       dense: true,
@@ -408,50 +500,7 @@ class _GigsPanelViewState extends ConsumerState<GigsPanelView> {
         '${songIndex + 1}.',
         style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
       ),
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          IconButton(
-            icon: const Icon(Icons.arrow_upward, size: 16),
-            tooltip: l10n.moveSongUp,
-            padding: EdgeInsets.zero,
-            constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
-            onPressed: songIndex > 0
-                ? () => ref
-                      .read(gigsControllerProvider.notifier)
-                      .moveSong(gig.id, set.id, songIndex, -1)
-                : null,
-          ),
-          IconButton(
-            icon: const Icon(Icons.arrow_downward, size: 16),
-            tooltip: l10n.moveSongDown,
-            padding: EdgeInsets.zero,
-            constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
-            onPressed: songIndex < set.songs.length - 1
-                ? () => ref
-                      .read(gigsControllerProvider.notifier)
-                      .moveSong(gig.id, set.id, songIndex, 1)
-                : null,
-          ),
-          if (isBroken)
-            IconButton(
-              icon: const Icon(Icons.link, size: 18),
-              tooltip: l10n.relinkSong,
-              padding: EdgeInsets.zero,
-              constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
-              onPressed: () => _relinkSong(gig, set, song),
-            ),
-          IconButton(
-            icon: const Icon(Icons.close, size: 16),
-            tooltip: l10n.removeSong,
-            padding: EdgeInsets.zero,
-            constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
-            onPressed: () => ref
-                .read(gigsControllerProvider.notifier)
-                .removeSongFromSet(gig.id, set.id, song.id),
-          ),
-        ],
-      ),
+      trailing: trailingWidget,
       onTap: () {
         ref
             .read(gigsControllerProvider.notifier)
@@ -511,56 +560,98 @@ class _GigsPanelViewState extends ConsumerState<GigsPanelView> {
                         ),
                       ),
                     ),
-                    IconButton(
-                      icon: const Icon(Icons.arrow_upward, size: 18),
-                      tooltip: l10n.moveSetUp,
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(
-                        minWidth: 28,
-                        minHeight: 28,
-                      ),
-                      onPressed: setIndex > 0
-                          ? () => ref
+                    if (MediaQuery.sizeOf(context).width < 420)
+                      PopupMenuButton<String>(
+                        key: ValueKey<String>('set_menu_${set.id}'),
+                        onSelected: (action) {
+                          if (action == 'up') {
+                            ref
                                 .read(gigsControllerProvider.notifier)
-                                .reorderSets(gig.id, setIndex, setIndex - 1)
-                          : null,
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.arrow_downward, size: 18),
-                      tooltip: l10n.moveSetDown,
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(
-                        minWidth: 28,
-                        minHeight: 28,
-                      ),
-                      onPressed: setIndex < gig.sets.length - 1
-                          ? () => ref
+                                .reorderSets(gig.id, setIndex, setIndex - 1);
+                          } else if (action == 'down') {
+                            ref
                                 .read(gigsControllerProvider.notifier)
-                                .reorderSets(gig.id, setIndex, setIndex + 2)
-                          : null,
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.edit, size: 18),
-                      tooltip: l10n.renameSet,
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(
-                        minWidth: 28,
-                        minHeight: 28,
+                                .reorderSets(gig.id, setIndex, setIndex + 2);
+                          } else if (action == 'rename') {
+                            _renameSet(gig, set);
+                          } else if (action == 'delete') {
+                            _deleteSet(gig, set);
+                          }
+                        },
+                        itemBuilder: (_) => [
+                          PopupMenuItem<String>(
+                            value: 'up',
+                            enabled: setIndex > 0,
+                            child: Text(l10n.moveSetUp),
+                          ),
+                          PopupMenuItem<String>(
+                            value: 'down',
+                            enabled: setIndex < gig.sets.length - 1,
+                            child: Text(l10n.moveSetDown),
+                          ),
+                          PopupMenuItem<String>(
+                            value: 'rename',
+                            child: Text(l10n.renameSet),
+                          ),
+                          PopupMenuItem<String>(
+                            value: 'delete',
+                            enabled: gig.sets.length > 1,
+                            child: Text(l10n.deleteSet),
+                          ),
+                        ],
+                      )
+                    else ...[
+                      IconButton(
+                        icon: const Icon(Icons.arrow_upward, size: 18),
+                        tooltip: l10n.moveSetUp,
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(
+                          minWidth: 28,
+                          minHeight: 28,
+                        ),
+                        onPressed: setIndex > 0
+                            ? () => ref
+                                  .read(gigsControllerProvider.notifier)
+                                  .reorderSets(gig.id, setIndex, setIndex - 1)
+                            : null,
                       ),
-                      onPressed: () => _renameSet(gig, set),
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.delete, size: 18),
-                      tooltip: l10n.deleteSet,
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(
-                        minWidth: 28,
-                        minHeight: 28,
+                      IconButton(
+                        icon: const Icon(Icons.arrow_downward, size: 18),
+                        tooltip: l10n.moveSetDown,
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(
+                          minWidth: 28,
+                          minHeight: 28,
+                        ),
+                        onPressed: setIndex < gig.sets.length - 1
+                            ? () => ref
+                                  .read(gigsControllerProvider.notifier)
+                                  .reorderSets(gig.id, setIndex, setIndex + 2)
+                            : null,
                       ),
-                      onPressed: gig.sets.length > 1
-                          ? () => _deleteSet(gig, set)
-                          : null,
-                    ),
+                      IconButton(
+                        icon: const Icon(Icons.edit, size: 18),
+                        tooltip: l10n.renameSet,
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(
+                          minWidth: 28,
+                          minHeight: 28,
+                        ),
+                        onPressed: () => _renameSet(gig, set),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.delete, size: 18),
+                        tooltip: l10n.deleteSet,
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(
+                          minWidth: 28,
+                          minHeight: 28,
+                        ),
+                        onPressed: gig.sets.length > 1
+                            ? () => _deleteSet(gig, set)
+                            : null,
+                      ),
+                    ],
                   ],
                 ),
                 if (widget.selectedLibrarySong != null)
@@ -602,20 +693,33 @@ class _GigsPanelViewState extends ConsumerState<GigsPanelView> {
                     onReorderItem: (oldIndex, newIndex) => ref
                         .read(gigsControllerProvider.notifier)
                         .reorderSongsInSet(gig.id, set.id, oldIndex, newIndex),
-                    itemBuilder: (context, index) =>
-                        ReorderableDragStartListener(
-                          key: ValueKey<String>(
-                            'song_drag_${set.songs[index].id}',
-                          ),
-                          index: index,
-                          child: _buildSongTile(
-                            gig,
-                            set,
-                            setIndex,
-                            set.songs[index],
-                            index,
-                          ),
-                        ),
+                    itemBuilder: (context, index) {
+                      final isTouchPlatform =
+                          !kIsWeb &&
+                          (defaultTargetPlatform == TargetPlatform.android ||
+                              defaultTargetPlatform == TargetPlatform.iOS);
+                      final tile = _buildSongTile(
+                        gig,
+                        set,
+                        setIndex,
+                        set.songs[index],
+                        index,
+                      );
+                      final key = ValueKey<String>(
+                        'song_drag_${set.songs[index].id}',
+                      );
+                      return isTouchPlatform
+                          ? ReorderableDelayedDragStartListener(
+                              key: key,
+                              index: index,
+                              child: tile,
+                            )
+                          : ReorderableDragStartListener(
+                              key: key,
+                              index: index,
+                              child: tile,
+                            );
+                    },
                   ),
               ],
             ),

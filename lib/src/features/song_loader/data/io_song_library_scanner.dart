@@ -1,26 +1,46 @@
 import 'dart:io';
 
 import 'package:bandmole/src/features/song_loader/data/android_saf_library.dart';
+import 'package:bandmole/src/features/song_loader/data/apple_bookmark_library.dart';
 import 'package:bandmole/src/features/song_loader/domain/song_file.dart';
 import 'package:bandmole/src/features/song_loader/domain/song_library_scanner.dart';
 
 class IoSongLibraryScanner implements SongLibraryScanner {
   const IoSongLibraryScanner({
     AndroidSafLibrary safLibrary = const AndroidSafLibrary(),
-  }) : this._(safLibrary);
+    AppleBookmarkLibrary appleBookmarkLibrary = const AppleBookmarkLibrary(),
+    bool? useAppleBookmarks,
+  }) : this._(safLibrary, appleBookmarkLibrary, useAppleBookmarks);
 
-  const IoSongLibraryScanner._(this._safLibrary);
+  const IoSongLibraryScanner._(
+    this._safLibrary,
+    this._appleBookmarkLibrary,
+    this._useAppleBookmarks,
+  );
 
   final AndroidSafLibrary _safLibrary;
+  final AppleBookmarkLibrary _appleBookmarkLibrary;
+  final bool? _useAppleBookmarks;
 
   @override
   Future<SongLibraryScanResult> scan(String rootPath) async {
     if (rootPath.startsWith('content://')) {
-      final songs = await _safLibrary.scan(rootPath);
-      return SongLibraryScanResult(songs: songs);
+      final safResult = await _safLibrary.scanWithWarnings(rootPath);
+      return SongLibraryScanResult(
+        songs: safResult.songs,
+        warnings: safResult.warnings,
+      );
     }
 
-    final rootDirectory = Directory(rootPath);
+    var effectiveRootPath = rootPath;
+    if (_useAppleBookmarks ?? (Platform.isMacOS || Platform.isIOS)) {
+      final resolved = await _appleBookmarkLibrary.resolveBookmark(rootPath);
+      if (resolved != null) {
+        effectiveRootPath = resolved;
+      }
+    }
+
+    final rootDirectory = Directory(effectiveRootPath);
     var rootExists = false;
     try {
       rootExists = rootDirectory.existsSync();

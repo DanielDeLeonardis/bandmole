@@ -9,7 +9,7 @@ import 'package:bandmole/src/features/chordpro_editor/domain/chordpro_song_store
 import 'package:bandmole/src/features/chordpro_editor/presentation/providers/chordpro_preferences_provider.dart';
 import 'package:bandmole/src/features/chordpro_editor/presentation/providers/chordpro_song_store_provider.dart';
 import 'package:bandmole/src/features/chordpro_editor/presentation/views/chordpro_editor_view.dart';
-import 'package:bandmole/src/features/data_transfer/data/unsupported_data_transfer_file_gateway.dart';
+import 'package:bandmole/src/features/data_transfer/data/web_data_transfer_file_gateway.dart';
 import 'package:bandmole/src/features/data_transfer/presentation/providers/data_transfer_providers.dart';
 import 'package:bandmole/src/features/data_transfer/presentation/views/data_transfer_view.dart';
 import 'package:bandmole/src/features/lyrics_scroller/presentation/views/song_view.dart';
@@ -22,10 +22,12 @@ import 'package:bandmole/src/features/preferences/presentation/views/preferences
 import 'package:bandmole/src/features/song_charts/data/sqlite_chord_chart_favorites_repository.dart';
 import 'package:bandmole/src/features/song_charts/presentation/providers/chord_chart_favorites_provider.dart';
 import 'package:bandmole/src/features/song_charts/presentation/views/charts_panel_view.dart';
+import 'package:bandmole/src/features/song_loader/data/web_song_library_store.dart';
 import 'package:bandmole/src/features/song_loader/domain/song.dart';
 import 'package:bandmole/src/features/song_loader/domain/song_file.dart';
 import 'package:bandmole/src/features/song_loader/domain/song_library_scanner.dart';
 import 'package:bandmole/src/features/song_loader/domain/song_repository.dart';
+import 'package:bandmole/src/features/song_loader/presentation/providers/song_library_directory_picker_provider.dart';
 import 'package:bandmole/src/features/song_loader/presentation/providers/song_library_scanner_provider.dart';
 import 'package:bandmole/src/features/song_loader/presentation/providers/song_loader_controller.dart';
 import 'package:bandmole/src/features/song_loader/presentation/providers/song_repository_provider.dart';
@@ -572,7 +574,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-      find.text('Choose a folder containing your ChordPro or lyric files.'),
+      find.text(
+        'Choose a folder containing your ChordPro or text music files.',
+      ),
       findsOneWidget,
     );
     expect(find.text('Open song'), findsNothing);
@@ -1368,7 +1372,7 @@ void main() {
           overrides: [
             songRepositoryProvider.overrideWithValue(_SyncDiskSongRepository()),
             dataTransferFileGatewayProvider.overrideWithValue(
-              const UnsupportedDataTransferFileGateway(),
+              WebDataTransferFileGateway(store: WebSongLibraryStore()),
             ),
             metadataRemoteSourceProvider.overrideWithValue(
               const _EmptyMetadataRemoteSource(),
@@ -1485,6 +1489,114 @@ void main() {
       await tester.pumpAndSettle();
     },
   );
+
+  testWidgets(
+    'MainView delegates folder selection to songLibraryDirectoryPickerProvider and preserves SAF URIs',
+    (WidgetTester tester) async {
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      tester.view.physicalSize = const Size(1280, 900);
+      tester.view.devicePixelRatio = 1.0;
+
+      String? receivedTitle;
+      String? receivedInitial;
+      final scanner = _ControllableScanner(
+        result: const SongLibraryScanResult(
+          songs: [
+            SongFile(
+              path: 'content://tree/saf/doc1',
+              displayPath: 'opener.chopro',
+            ),
+          ],
+        ),
+      );
+      final gigRepo = _MemoryGigRepository([
+        Gig(
+          id: 'g-saf',
+          title: 'SAF Gig',
+          sets: const [
+            SongSet(
+              id: 's-saf',
+              title: 'Set 1',
+              songs: [
+                GigSong(
+                  id: 'gs-missing',
+                  relativePath: 'Set1/missing.chopro',
+                  isBroken: true,
+                ),
+              ],
+            ),
+          ],
+        ),
+      ]);
+      SongFile? loadedFile;
+      final capturingRepo = _FakeSongRepository(
+        songToLoad: Song(
+          file: const SongFile(path: 'Set1/missing.chopro'),
+          text: 'Loaded fallback',
+          isMalformed: false,
+        ),
+      );
+
+      await tester.pumpWidget(
+        buildTestApp(
+          overrides: [
+            songLibraryDirectoryPickerProvider.overrideWithValue(({
+              required String title,
+              String? initialDirectory,
+            }) async {
+              receivedTitle = title;
+              receivedInitial = initialDirectory;
+              return 'content://tree/saf';
+            }),
+            songLibraryScannerProvider.overrideWithValue(scanner),
+            gigRepositoryProvider.overrideWithValue(gigRepo),
+            songRepositoryProvider.overrideWithValue(
+              _CapturingSongRepository(
+                delegate: capturingRepo,
+                onLoad: (file) => loadedFile = file,
+              ),
+            ),
+          ],
+          home: const MainView(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(
+        find.byKey(const ValueKey<String>('toolbar_choose_folder_button')),
+      );
+      await tester.pumpAndSettle();
+
+      expect(receivedTitle, 'Select song library folder');
+      expect(receivedInitial, isNull);
+      expect(find.text('opener.chopro'), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey<String>('gigs_tab')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey<String>('gig_song_gs-missing')));
+      await tester.pumpAndSettle();
+
+      // AND-07: Never append '/' or '\' onto an opaque Android SAF content:// tree URI.
+      expect(loadedFile?.path, 'Set1/missing.chopro');
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+  );
+}
+
+class _CapturingSongRepository implements SongRepository {
+  _CapturingSongRepository({required this.delegate, required this.onLoad});
+  final SongRepository delegate;
+  final void Function(SongFile file) onLoad;
+
+  @override
+  Future<Song> loadSong(SongFile file) {
+    onLoad(file);
+    return delegate.loadSong(file);
+  }
+
+  @override
+  Future<SongFile?> pickSongFile() => delegate.pickSongFile();
 }
 
 class _EmptyMetadataRemoteSource implements MetadataRemoteSource {

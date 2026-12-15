@@ -1,10 +1,15 @@
+import 'dart:async';
 import 'dart:io';
 
-import 'package:filepicker_windows/filepicker_windows.dart' as windows_picker;
+import 'package:file_picker/file_picker.dart';
 
 typedef DirectoryExistsCheck = bool Function(String path);
 typedef WindowsDirectoryDialogRunner =
-    String? Function(String title, String? initialDirectory);
+    FutureOr<String?> Function(String title, String? initialDirectory);
+typedef LinuxDirectoryPortalPicker =
+    Future<String?> Function(String title, String? initialDirectory);
+typedef LinuxProcessRunner =
+    Future<ProcessResult> Function(String executable, List<String> arguments);
 
 /// Resolves safe initial directories for native folder pickers and shields
 /// Windows `DirectoryPicker` calls from `SHCreateItemFromParsingName` errors
@@ -20,14 +25,14 @@ class SongLibraryDirectoryPickerHelper {
     }
   }
 
-  static String? _defaultWindowsDialogRunner(
+  static Future<String?> _defaultWindowsDialogRunner(
     String title,
     String? initialDirectory,
   ) {
-    final picker = windows_picker.DirectoryPicker()
-      ..title = title
-      ..initialDirectory = initialDirectory;
-    return picker.getDirectory()?.path;
+    return FilePicker.getDirectoryPath(
+      dialogTitle: title,
+      initialDirectory: initialDirectory,
+    );
   }
 
   /// Resolves [preferredDirectory] (walking up to its nearest existing parent
@@ -144,15 +149,15 @@ class SongLibraryDirectoryPickerHelper {
 
   /// Opens the Windows folder picker with a validated initial directory.
   /// If invoking the dialog with an initial directory throws (for example a
-  /// Win32 `WindowsException` from `SHCreateItemFromParsingName`), retries once
-  /// with `initialDirectory: null`.
-  static String? pickWindowsDirectory({
+  /// Win32 shell error on missing or disconnected folders), retries once with
+  /// `initialDirectory: null`.
+  static Future<String?> pickWindowsDirectory({
     required String title,
     String? initialDirectory,
     String? fallbackDirectory,
     DirectoryExistsCheck? directoryExists,
     WindowsDirectoryDialogRunner? dialogRunner,
-  }) {
+  }) async {
     final runner = dialogRunner ?? _defaultWindowsDialogRunner;
     final safeInitial = resolveInitialDirectory(
       initialDirectory,
@@ -161,12 +166,82 @@ class SongLibraryDirectoryPickerHelper {
       normalizeWindowsSeparators: true,
     );
     try {
-      return runner(title, safeInitial);
+      return await runner(title, safeInitial);
     } catch (_) {
       if (safeInitial == null) {
         rethrow;
       }
-      return runner(title, null);
+      return await runner(title, null);
     }
+  }
+
+  /// Opens a Linux folder picker via XDG Desktop Portal (`portalPicker`),
+  /// falling back cleanly to `zenity` or `kdialog` when D-Bus portal services
+  /// are unavailable (such as minimal window managers or containers).
+  static Future<String?> pickLinuxDirectory({
+    required String title,
+    String? initialDirectory,
+    String? fallbackDirectory,
+    required LinuxDirectoryPortalPicker portalPicker,
+    DirectoryExistsCheck? directoryExists,
+    LinuxProcessRunner? processRunner,
+  }) async {
+    final safeInitial = resolveInitialDirectory(
+      initialDirectory,
+      fallbackDirectory: fallbackDirectory,
+      directoryExists: directoryExists,
+      normalizeWindowsSeparators: false,
+    );
+    try {
+      return await portalPicker(title, safeInitial);
+    } catch (_) {
+      // Fall back to CLI dialogs when xdg-desktop-portal is unavailable.
+    }
+
+    final run = processRunner ?? Process.run;
+
+    final zenityArgs = <String>[
+      '--file-selection',
+      '--directory',
+      '--title=$title',
+      if (safeInitial != null)
+        '--filename=${safeInitial.endsWith('/') ? safeInitial : '$safeInitial/'}',
+    ];
+    try {
+      final result = await run('zenity', zenityArgs);
+      if (result.exitCode == 0) {
+        final selected = result.stdout.toString().trim();
+        return selected.isEmpty ? null : selected;
+      }
+      if (result.exitCode == 1 || result.exitCode == 5) {
+        return null;
+      }
+    } catch (_) {
+      // zenity unavailable; try kdialog next.
+    }
+
+    final kdialogArgs = <String>[
+      '--getexistingdirectory',
+      safeInitial ?? '.',
+      '--title',
+      title,
+    ];
+    try {
+      final result = await run('kdialog', kdialogArgs);
+      if (result.exitCode == 0) {
+        final selected = result.stdout.toString().trim();
+        return selected.isEmpty ? null : selected;
+      }
+      if (result.exitCode == 1) {
+        return null;
+      }
+    } catch (_) {
+      // kdialog unavailable as well.
+    }
+
+    throw StateError(
+      'Linux folder picker requires xdg-desktop-portal '
+      '(e.g. xdg-desktop-portal-gtk), zenity, or kdialog.',
+    );
   }
 }

@@ -78,7 +78,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                   EnglishAppLocalizations();
               return Scaffold(
                 appBar: AppBar(title: Text(l10n.chartsTitle)),
-                body: const ChartsPanelView(),
+                body: const SafeArea(top: false, child: ChartsPanelView()),
               );
             },
           ),

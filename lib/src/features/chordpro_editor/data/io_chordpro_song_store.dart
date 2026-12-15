@@ -171,6 +171,13 @@ class IoChordProSongStore implements ChordProSongStore {
         detail: error.message,
       );
     }
+    if (error.code == 'FOLDER_UNAVAILABLE') {
+      return ChordProSaveException(
+        ChordProSaveErrorCode.folderUnavailable,
+        targetPath: targetPath,
+        detail: error.message,
+      );
+    }
     return ChordProSaveException(
       ChordProSaveErrorCode.writeFailed,
       targetPath: targetPath,
@@ -186,9 +193,9 @@ class IoChordProSongStore implements ChordProSongStore {
     final normalizedRoot = root
         .replaceAll('\\', '/')
         .replaceFirst(RegExp(r'/+$'), '');
-    final insideRoot = path
-        .toLowerCase()
-        .startsWith('${normalizedRoot.toLowerCase()}/');
+    final insideRoot = Platform.isWindows
+        ? path.toLowerCase().startsWith('${normalizedRoot.toLowerCase()}/')
+        : path.startsWith('$normalizedRoot/');
     final relative = path.startsWith('content://')
         ? path
         : insideRoot

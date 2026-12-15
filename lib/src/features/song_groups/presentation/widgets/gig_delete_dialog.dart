@@ -17,6 +17,7 @@ class GigDeleteDialog extends StatelessWidget {
     final l10n = _l10n(context);
 
     return AlertDialog(
+      scrollable: true,
       title: Text('${l10n.deleteGig}: ${gig.title}?'),
       content: Text(l10n.deleteGigConfirmation),
       actions: [

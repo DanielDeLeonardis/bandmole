@@ -1,5 +1,4 @@
-import 'dart:io';
-
+import 'package:bandmole/src/features/song_groups/data/platform_file_exists.dart';
 import 'package:bandmole/src/features/song_groups/domain/gig.dart';
 import 'package:bandmole/src/features/song_groups/domain/gig_song.dart';
 import 'package:bandmole/src/features/song_groups/domain/song_group_utils.dart';
@@ -67,14 +66,6 @@ class GigLoadValidator {
       return false;
     }
 
-    try {
-      final fullPath =
-          rootDirectory.endsWith('/') || rootDirectory.endsWith('\\')
-          ? '$rootDirectory$relativePath'
-          : '$rootDirectory${Platform.pathSeparator}$relativePath';
-      return File(fullPath).existsSync();
-    } catch (_) {
-      return false;
-    }
+    return localSongFileExists(rootDirectory, relativePath);
   }
 }

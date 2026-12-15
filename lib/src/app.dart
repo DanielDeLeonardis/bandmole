@@ -23,11 +23,12 @@ class MyApp extends ConsumerWidget {
       routerConfig: ref.watch(appRouterProvider),
     );
 
-    // Screen-reader support is deferred to a later phase, and Flutter's
-    // Windows accessibility bridge can fail ui::AXTree updates when dynamic
-    // widgets (ReorderableListView, Tooltips, Overlays, Routes) mutate.
-    // Excluding semantics at the root on Windows prevents AXTree errors
-    // while keeping keyboard-only navigation and pointer interactions intact.
+    // Screen-reader support is deferred to a later phase, and Flutter 3.47.1's
+    // Windows accessibility bridge still fails ui::AXTree updates during
+    // interactive desktop sessions (when Windows UI Automation attaches) as
+    // dynamic widgets mutate. Excluding semantics at the root on Windows
+    // prevents AXTree errors while keeping keyboard-only navigation and
+    // pointer interactions intact.
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.windows) {
       return ExcludeSemantics(child: app);
     }

@@ -118,10 +118,12 @@ class PreferenceView extends ConsumerWidget {
               ),
             ),
           ),
-          body: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 720),
-              child: ListView(
+          body: SafeArea(
+            top: false,
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 720),
+                child: ListView(
                 padding: const EdgeInsets.all(16),
                 children: [
                   Text(
@@ -223,7 +225,11 @@ class PreferenceView extends ConsumerWidget {
                             padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
                             child: LayoutBuilder(
                               builder: (context, constraints) {
-                                if (constraints.maxWidth >= 560) {
+                                final textScale = MediaQuery.textScalerOf(
+                                  context,
+                                ).scale(1.0);
+                                if (constraints.maxWidth >= 640 &&
+                                    textScale <= 1.2) {
                                   return Row(
                                     crossAxisAlignment:
                                         CrossAxisAlignment.start,
@@ -279,6 +285,7 @@ class PreferenceView extends ConsumerWidget {
                 ],
               ),
             ),
+          ),
           ),
         ),
       ),

@@ -1,7 +1,6 @@
 import 'dart:io';
 
 import 'package:bandmole/src/features/chordpro_editor/data/io_chordpro_song_store.dart';
-import 'package:bandmole/src/features/chordpro_editor/data/unsupported_chordpro_song_store.dart';
 import 'package:bandmole/src/features/chordpro_editor/domain/chordpro_song_store.dart';
 import 'package:bandmole/src/features/song_loader/data/android_saf_library.dart';
 import 'package:bandmole/src/features/song_loader/domain/song_file.dart';
@@ -271,6 +270,25 @@ void main() {
       ),
     );
 
+    fakeSaf.errorToThrow = PlatformException(
+      code: 'FOLDER_UNAVAILABLE',
+      message: 'missing subfolder',
+    );
+    await expectLater(
+      () => store.save(
+        rootDirectory: 'content://library/tree',
+        fileName: 'New Song',
+        text: '[C]Hello',
+      ),
+      throwsA(
+        isA<ChordProSaveException>().having(
+          (e) => e.code,
+          'code',
+          ChordProSaveErrorCode.folderUnavailable,
+        ),
+      ),
+    );
+
     fakeSaf.errorToThrow = PlatformException(code: 'WRITE', message: 'io');
     await expectLater(
       () => store.save(
@@ -289,17 +307,6 @@ void main() {
           ChordProSaveErrorCode.writeFailed,
         ),
       ),
-    );
-  });
-
-  test('UnsupportedChordProSongStore throws UnsupportedError', () {
-    expect(
-      () => const UnsupportedChordProSongStore().save(
-        rootDirectory: 'lib',
-        fileName: 'song',
-        text: 'hello',
-      ),
-      throwsUnsupportedError,
     );
   });
 }

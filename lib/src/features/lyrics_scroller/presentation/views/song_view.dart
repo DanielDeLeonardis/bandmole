@@ -172,7 +172,7 @@ class SongView extends ConsumerWidget {
             Padding(
               padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
               child: SizedBox(
-                width: 158,
+                width: 168,
                 child: _SongControlsRail(
                   textFontSize: model.textFontSize.toInt(),
                   transposeSemitones: transposeSemitones,
@@ -205,7 +205,10 @@ class SongView extends ConsumerWidget {
       return songBody;
     }
 
-    return Scaffold(appBar: AppBar(), body: songBody);
+    return Scaffold(
+      appBar: AppBar(),
+      body: SafeArea(top: false, child: songBody),
+    );
   }
 }
 
@@ -251,12 +254,17 @@ Widget _buildControlValue({
     message: tip,
     child: SizedBox(
       width: width,
-      child: Text(
-        value,
-        textAlign: TextAlign.center,
-        style: Theme.of(
-          context,
-        ).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w600),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(
+          value,
+          maxLines: 1,
+          softWrap: false,
+          textAlign: TextAlign.center,
+          style: Theme.of(
+            context,
+          ).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w600),
+        ),
       ),
     ),
   );
@@ -478,10 +486,8 @@ class _SongControlsRail extends StatelessWidget {
             ],
           );
 
-          if (constraints.maxHeight < 340) {
-            return SingleChildScrollView(
-              child: SizedBox(height: 340, child: controls),
-            );
+          if (constraints.maxHeight < 360) {
+            return SingleChildScrollView(child: controls);
           }
 
           return controls;
@@ -553,55 +559,68 @@ class _SongControlsBar extends StatelessWidget {
           Wrap(
             alignment: WrapAlignment.center,
             crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 6,
+            spacing: 12,
             runSpacing: 6,
             children: [
-              _buildControlButton(
-                context: context,
-                tip: l10n.goToStart,
-                icon: Icons.skip_previous,
-                size: 38,
-                onPressed: isAtStart ? null : onScrollToStart,
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _buildControlButton(
+                    context: context,
+                    tip: l10n.goToStart,
+                    icon: Icons.skip_previous,
+                    size: 40,
+                    onPressed: isAtStart ? null : onScrollToStart,
+                  ),
+                  const SizedBox(width: 6),
+                  _buildControlButton(
+                    context: context,
+                    tip: isScrolling ? l10n.stopScrolling : l10n.startScrolling,
+                    icon: isScrolling ? Icons.stop : Icons.play_arrow,
+                    isPrimary: true,
+                    size: 40,
+                    onPressed: isAtEnd ? null : onToggleScrolling,
+                  ),
+                  const SizedBox(width: 6),
+                  _buildControlButton(
+                    context: context,
+                    tip: l10n.goToEnd,
+                    icon: Icons.skip_next,
+                    size: 40,
+                    onPressed: isAtEnd ? null : onScrollToEnd,
+                  ),
+                ],
               ),
-              _buildControlButton(
-                context: context,
-                tip: isScrolling ? l10n.stopScrolling : l10n.startScrolling,
-                icon: isScrolling ? Icons.stop : Icons.play_arrow,
-                isPrimary: true,
-                size: 38,
-                onPressed: isAtEnd ? null : onToggleScrolling,
-              ),
-              _buildControlButton(
-                context: context,
-                tip: l10n.goToEnd,
-                icon: Icons.skip_next,
-                size: 38,
-                onPressed: isAtEnd ? null : onScrollToEnd,
-              ),
-              const SizedBox(width: 8),
-              _buildControlButton(
-                context: context,
-                tip: l10n.decreaseScrollSpeed,
-                icon: Icons.fast_rewind,
-                size: 38,
-                onPressed: canAdjustScrollSpeed && scrollSpeed > 1
-                    ? onDecreaseScrollSpeed
-                    : null,
-              ),
-              _buildControlValue(
-                context: context,
-                value: '$scrollSpeed',
-                tip: l10n.scrollSpeed,
-                width: 30,
-              ),
-              _buildControlButton(
-                context: context,
-                tip: l10n.increaseScrollSpeed,
-                icon: Icons.fast_forward,
-                size: 38,
-                onPressed: canAdjustScrollSpeed && scrollSpeed < 99
-                    ? onIncreaseScrollSpeed
-                    : null,
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _buildControlButton(
+                    context: context,
+                    tip: l10n.decreaseScrollSpeed,
+                    icon: Icons.fast_rewind,
+                    size: 40,
+                    onPressed: canAdjustScrollSpeed && scrollSpeed > 1
+                        ? onDecreaseScrollSpeed
+                        : null,
+                  ),
+                  const SizedBox(width: 4),
+                  _buildControlValue(
+                    context: context,
+                    value: '$scrollSpeed',
+                    tip: l10n.scrollSpeed,
+                    width: 30,
+                  ),
+                  const SizedBox(width: 4),
+                  _buildControlButton(
+                    context: context,
+                    tip: l10n.increaseScrollSpeed,
+                    icon: Icons.fast_forward,
+                    size: 40,
+                    onPressed: canAdjustScrollSpeed && scrollSpeed < 99
+                        ? onIncreaseScrollSpeed
+                        : null,
+                  ),
+                ],
               ),
             ],
           ),
@@ -609,58 +628,72 @@ class _SongControlsBar extends StatelessWidget {
           Wrap(
             alignment: WrapAlignment.center,
             crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 6,
+            spacing: 12,
             runSpacing: 6,
             children: [
-              _buildControlButton(
-                context: context,
-                tip: l10n.decreaseTextFontSize,
-                icon: Icons.text_fields,
-                size: 36,
-                onPressed: onDecreaseTextFontSize,
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _buildControlButton(
+                    context: context,
+                    tip: l10n.decreaseTextFontSize,
+                    icon: Icons.text_fields,
+                    size: 38,
+                    onPressed: onDecreaseTextFontSize,
+                  ),
+                  const SizedBox(width: 4),
+                  _buildControlValue(
+                    context: context,
+                    value: '$textFontSize',
+                    tip: l10n.textFontSize,
+                    width: 30,
+                  ),
+                  const SizedBox(width: 4),
+                  _buildControlButton(
+                    context: context,
+                    tip: l10n.increaseTextFontSize,
+                    icon: Icons.format_size,
+                    size: 38,
+                    onPressed: onIncreaseTextFontSize,
+                  ),
+                ],
               ),
-              _buildControlValue(
-                context: context,
-                value: '$textFontSize',
-                tip: l10n.textFontSize,
-                width: 30,
-              ),
-              _buildControlButton(
-                context: context,
-                tip: l10n.increaseTextFontSize,
-                icon: Icons.format_size,
-                size: 36,
-                onPressed: onIncreaseTextFontSize,
-              ),
-              const SizedBox(width: 8),
-              _buildControlButton(
-                context: context,
-                tip: l10n.transposeDown,
-                icon: Icons.remove_circle_outline,
-                size: 36,
-                onPressed: canTranspose ? onTransposeDown : null,
-              ),
-              _buildControlValue(
-                context: context,
-                value: _formatTranspose(transposeSemitones),
-                tip: l10n.transposeSemitones,
-                width: 30,
-              ),
-              _buildControlButton(
-                context: context,
-                tip: l10n.resetTransposition,
-                icon: Icons.restart_alt,
-                size: 36,
-                onPressed: canTranspose && transposeSemitones != 0
-                    ? onResetTranspose
-                    : null,
-              ),
-              _buildControlButton(
-                context: context,
-                tip: l10n.transposeUp,
-                icon: Icons.add_circle_outline,
-                size: 36,
-                onPressed: canTranspose ? onTransposeUp : null,
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _buildControlButton(
+                    context: context,
+                    tip: l10n.transposeDown,
+                    icon: Icons.remove_circle_outline,
+                    size: 38,
+                    onPressed: canTranspose ? onTransposeDown : null,
+                  ),
+                  const SizedBox(width: 4),
+                  _buildControlValue(
+                    context: context,
+                    value: _formatTranspose(transposeSemitones),
+                    tip: l10n.transposeSemitones,
+                    width: 30,
+                  ),
+                  const SizedBox(width: 4),
+                  _buildControlButton(
+                    context: context,
+                    tip: l10n.resetTransposition,
+                    icon: Icons.restart_alt,
+                    size: 38,
+                    onPressed: canTranspose && transposeSemitones != 0
+                        ? onResetTranspose
+                        : null,
+                  ),
+                  const SizedBox(width: 4),
+                  _buildControlButton(
+                    context: context,
+                    tip: l10n.transposeUp,
+                    icon: Icons.add_circle_outline,
+                    size: 38,
+                    onPressed: canTranspose ? onTransposeUp : null,
+                  ),
+                ],
               ),
             ],
           ),

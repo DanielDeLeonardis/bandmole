@@ -7,6 +7,7 @@ import 'package:bandmole/src/features/lyrics_scroller/domain/song_formatting.dar
 import 'package:bandmole/src/features/lyrics_scroller/presentation/providers/auto_scrollable_text_provider.dart';
 import 'package:bandmole/src/features/lyrics_scroller/presentation/providers/song_transpose_provider.dart';
 import 'package:bandmole/src/features/lyrics_scroller/presentation/widgets/song_text_renderer.dart';
+import 'package:bandmole/src/features/lyrics_scroller/presentation/widgets/transposed_chord_definition_resolver.dart';
 import 'package:bandmole/src/features/song_charts/presentation/providers/song_charts_controller.dart';
 import 'package:bandmole/src/features/song_charts/presentation/widgets/chord_diagram_widget.dart';
 import 'package:flutter/material.dart';
@@ -226,6 +227,7 @@ class _AutoScrollableTextWidgetState
           final isFav = liveState.isFavorite(chart);
           return AlertDialog(
             key: const ValueKey<String>('song_chord_popover'),
+            scrollable: true,
             title: Row(
               children: [
                 Expanded(child: Text(chart.chordName)),
@@ -282,6 +284,10 @@ class _AutoScrollableTextWidgetState
       widget.text,
       transposeSemitones: transposeSemitones,
       activeInstrument: chartsState.instrument.id,
+      resolveTransposedChordDefinition: buildTransposedChordDefinitionResolver(
+        chartsState: chartsState,
+        searchService: ref.read(chordChartSearchServiceProvider),
+      ),
     );
 
     WidgetsBinding.instance.addPostFrameCallback((_) {

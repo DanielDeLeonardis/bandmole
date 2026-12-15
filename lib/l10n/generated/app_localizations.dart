@@ -1969,7 +1969,7 @@ abstract class AppLocalizations {
   /// No description provided for @noLibraryEmptyGuidance.
   ///
   /// In en, this message translates to:
-  /// **'Choose a folder containing your ChordPro or lyric files.'**
+  /// **'Choose a folder containing your ChordPro or text music files.'**
   String get noLibraryEmptyGuidance;
 
   /// No description provided for @songControlsText.
@@ -1995,6 +1995,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'SPEED'**
   String get songControlsSpeed;
+
+  /// No description provided for @webSessionOnlyLibraryHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Browser session only — edits stay in memory until you export a backup or switch to Chrome/Edge for direct folder writes.'**
+  String get webSessionOnlyLibraryHint;
 }
 
 class _AppLocalizationsDelegate

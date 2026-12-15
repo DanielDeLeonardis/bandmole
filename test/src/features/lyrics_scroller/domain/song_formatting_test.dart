@@ -242,8 +242,18 @@ Tab
     expect(result.chordSize?.resolve(20), 22);
     expect(result.chordColourArgb, 0xFF1565C0);
 
-    expect(result.chordDefinitions.first.frets, ['-1', '0', '2', '2', '1', '0']);
-    expect(result.chordDefinitions.last.keys, [0, 4, 7]);
+    expect(result.chordDefinitions.first.name, 'Bm');
+    expect(result.chordDefinitions.first.frets, ['x', '2', '4', '4', '3', '2']);
+    expect(result.chordDefinitions.last.name, 'Dkeys');
+    expect(result.chordDefinitions.last.keys, [2, 6, 9]);
+
+    final untransposedMute = SongFormatter.parse(
+      '{define: Am base-fret 1 frets -1 0 2 2 1 0}\n[Am]Hi',
+    );
+    expect(
+      untransposedMute.chordDefinitions.single.frets,
+      ['-1', '0', '2', '2', '1', '0'],
+    );
 
     final verse = result.sections.first;
     expect(verse.type, SongSectionType.verse);
@@ -257,7 +267,7 @@ Tab
     expect(recalledChorus.lines.single.plainText, 'Chorus line');
 
     final tail = result.sections.last;
-    expect(tail.lines[0].inlineChord?.name, 'Am');
+    expect(tail.lines[0].inlineChord?.name, 'Bm');
     expect(tail.lines[1].style, SongLineStyle.comment);
     expect(tail.lines[2].style, SongLineStyle.commentItalic);
     expect(tail.lines[3].style, SongLineStyle.commentBox);
@@ -384,5 +394,79 @@ Tab
         .firstWhere((s) => s.type == SongSectionType.verse)
         .lines;
     expect(verseLines.any((l) => l.plainText.contains('Hello')), isTrue);
+  });
+
+  test('SongFormatter transposes {define} and {chord} diagrams for fretted, barre, keyboard, and resolved charts', () {
+    const raw = '''
+{define: G base-fret 1 frets 3 2 0 0 0 3 fingers 2 1 0 0 0 3}
+{define: Abarre base-fret 5 frets 1 3 3 2 1 1 fingers 1 3 4 2 1 1}
+{define: Ckeys keys 0 4 7}
+{define: Muted base-fret 1 frets x x x x}
+{chord: G}
+[G]Hello
+''';
+
+    // 1. UI transpose +2 shifts names, frets, baseFret, and keyboard keys (clearing open-string fingers).
+    final up2 = SongFormatter.parse(raw, transposeSemitones: 2);
+    final defA = up2.chordDefinitions[0];
+    expect(defA.name, 'A');
+    expect(defA.baseFret, 2);
+    expect(defA.frets, ['4', '3', '1', '1', '1', '4']);
+    expect(defA.fingers, isEmpty);
+
+    final defBarreUp = up2.chordDefinitions[1];
+    expect(defBarreUp.name, 'Bbarre');
+    expect(defBarreUp.baseFret, 7);
+    expect(defBarreUp.frets, ['1', '3', '3', '2', '1', '1']);
+    expect(defBarreUp.fingers, ['1', '3', '4', '2', '1', '1']);
+
+    final defKeysUp = up2.chordDefinitions[2];
+    expect(defKeysUp.name, 'Dkeys');
+    expect(defKeysUp.keys, [2, 6, 9]);
+
+    final defMuted = up2.chordDefinitions[3];
+    expect(defMuted.frets, ['x', 'x', 'x', 'x']);
+
+    // Inline {chord: G} also shifts frets, not just label.
+    final inlineA = up2.sections.single.lines.first.inlineChord!;
+    expect(inlineA.name, 'A');
+    expect(inlineA.baseFret, 2);
+    expect(inlineA.frets, ['4', '3', '1', '1', '1', '4']);
+
+    // 2. Transpose -2 shifts movable 5th-fret barre directly down to 3rd fret, wraps open G cleanly, and shifts keys down.
+    final down2 = SongFormatter.parse(raw, transposeSemitones: -2);
+    expect(down2.chordDefinitions[0].name, 'F');
+    expect(down2.chordDefinitions[0].baseFret, 10);
+    expect(down2.chordDefinitions[1].name, 'Gbarre');
+    expect(down2.chordDefinitions[1].baseFret, 3);
+    expect(down2.chordDefinitions[1].fingers, ['1', '3', '4', '2', '1', '1']);
+
+    final down1 = SongFormatter.parse('{define: C keys 0 4 7}\n[C]Hi', transposeSemitones: -1);
+    expect(down1.chordDefinitions.single.name, 'B');
+    expect(down1.chordDefinitions.single.keys, [11, 15, 18]);
+
+    // 3. Header {define} before {transpose: 2} is also transposed.
+    final defineBeforeTranspose = SongFormatter.parse(
+      '{define: C base-fret 1 frets x 3 2 0 1 0 display "C"}\n{transpose: 2}\n[C]Hi',
+    );
+    expect(defineBeforeTranspose.chordDefinitions.single.name, 'D');
+    expect(defineBeforeTranspose.chordDefinitions.single.label, 'D');
+
+    // 4. Custom resolver overrides chromatic shift with musically playable voicing.
+    final resolved = SongFormatter.parse(
+      '{define: G base-fret 1 frets 3 2 0 0 0 3}\n[G]Hi',
+      transposeSemitones: 2,
+      resolveTransposedChordDefinition: (name, original) => SongChordDefinition(
+        name: name,
+        baseFret: 1,
+        frets: const ['x', '0', '2', '2', '2', '0'],
+        fingers: const ['0', '0', '1', '2', '3', '0'],
+        diagramEnabled: true,
+      ),
+    );
+    expect(resolved.chordDefinitions.single.name, 'A');
+    expect(resolved.chordDefinitions.single.baseFret, 1);
+    expect(resolved.chordDefinitions.single.frets, ['x', '0', '2', '2', '2', '0']);
+    expect(resolved.chordDefinitions.single.fingers, ['0', '0', '1', '2', '3', '0']);
   });
 }
