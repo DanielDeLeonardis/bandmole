@@ -2,7 +2,6 @@ import 'dart:io';
 
 import 'package:bandmole/src/features/song_loader/data/android_saf_library.dart';
 import 'package:bandmole/src/features/song_loader/data/io_song_library_scanner.dart';
-import 'package:bandmole/src/features/song_loader/data/unsupported_song_library_scanner.dart';
 import 'package:bandmole/src/features/song_loader/domain/song_file.dart';
 import 'package:bandmole/src/features/song_loader/domain/song_path_utils.dart';
 import 'package:flutter/services.dart';
@@ -59,13 +58,30 @@ void main() {
     final safResult = await safScanner.scan('content://tree/test');
     expect(safResult.rootUnavailable, isFalse);
     expect(safResult.songs.single.displayPath, 'saf/song.chopro');
+    expect(safResult.warnings, isEmpty);
+
+    // Map payload with partial-scan warnings propagates warnings through IoSongLibraryScanner.
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+          if (call.method == 'scan') {
+            return <String, Object?>{
+              'songs': <Map<String, Object?>>[
+                <String, Object?>{
+                  'uri': 'content://tree/doc2',
+                  'displayPath': 'saf/two.chopro',
+                },
+              ],
+              'warnings': <String>['Unreadable subfolder'],
+            };
+          }
+          return null;
+        });
+    final safWarnResult = await safScanner.scan('content://tree/test');
+    expect(safWarnResult.songs.single.displayPath, 'saf/two.chopro');
+    expect(safWarnResult.warnings, ['Unreadable subfolder']);
   });
 
-  test('UnsupportedSongLibraryScanner returns empty result and SongPathUtils handles edge cases', () async {
-    const scanner = UnsupportedSongLibraryScanner();
-    final result = await scanner.scan('/any');
-    expect(result.songs, isEmpty);
-
+  test('SongPathUtils handles relative path edge cases', () {
     expect(
       SongPathUtils.relativePath(const SongFile(path: 'a/b.txt'), null),
       'a/b.txt',

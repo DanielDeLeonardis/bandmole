@@ -1,12 +1,12 @@
 {
-    "name": "bandmole",
-    "short_name": "bandmole",
+    "name": "BandMole",
+    "short_name": "BandMole",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
-    "orientation": "portrait-primary",
+    "background_color": "#121316",
+    "theme_color": "#2E7D32",
+    "description": "Offline-first song library, setlist planner, chord chart finder, and lyrics scroller for musicians.",
+    "orientation": "any",
     "prefer_related_applications": false,
     "icons": [
         {

@@ -6,7 +6,7 @@
 
 ## 1. Executive Summary
 
-BandMole is an offline-first Flutter application targeting Windows 10 and Android 10 first, with Linux and Web planned next. The codebase implements Release 1 song-library and lyrics-performance flows, Release 2 gig/set management, Release 3 ChordPro editing on desktop (with Android SAF device write verification remaining open; see [Release 3 Technical Debt](release_3_tech_debt.md)), Release 4 Song Charts for guitar, bass guitar, and ukulele, Release 5 MusicBrainz Metadata lookup/review (desktop verified; see [Release 5 Technical Debt](release_5_tech_debt.md)), and Release 6 Data Import and Export on desktop (with Android SAF device verification remaining open). Native persistence—gigs/sets, global custom ChordPro directives, editor chord palette, favorite chord charts, seeded instrument tunings/starter chords/ignored filename tokens, offline MusicBrainz search & work-credits caches, and `app_settings`—is consolidated in a single SQLite database (`bandmole.db` via `BandMoleDatabase`); song assignments use library-root-relative paths.
+BandMole is an offline-first Flutter application targeting Windows 10 and Android 10 first, with Linux and Web implemented next and macOS/iOS configurations and bookmarks in place (`com.bandmole.app`). The codebase implements Release 1 song-library and lyrics-performance flows, Release 2 gig/set management, Release 3 ChordPro editing on desktop (with physical Android SAF device write verification remaining open; see [Release 3 Technical Debt](release_3_tech_debt.md)), Release 4 Song Charts for guitar, bass guitar, and ukulele, Release 5 MusicBrainz Metadata lookup/review (desktop verified; see [Release 5 Technical Debt](release_5_tech_debt.md)), and Release 6 Data Import and Export on desktop (with physical Android SAF device verification remaining open). Native persistence—gigs/sets, global custom ChordPro directives, editor chord palette, favorite chord charts, seeded instrument tunings/starter chords/ignored filename tokens, offline MusicBrainz search & work-credits caches, and `app_settings`—is consolidated in a single SQLite database (`bandmole.db` via `BandMoleDatabase`), while Web persists settings/gigs/favorites/caches via `SharedPreferences` (`localStorage`) and song folders via `WebSongLibraryStore`; song assignments use library-root-relative paths.
 
 The architecture blends Flutter Riverpod state management, Freezed immutable data models, and Flutter widget lifecycle hooks with platform abstractions for file picking, decoding, and writing.
 
@@ -47,14 +47,14 @@ Services & Infrastructure
   - BandMoleDatabase (unified native SQLite `bandmole.db`, schema v2, legacy split-DB migration, seeded lookup tables)
   - AppSettingsRepository (SqliteAppSettingsRepository / SharedPreferencesAppSettingsRepository with legacy SharedPreferences read-through migration)
   - PreferenceService (delegates theme storage to AppSettingsRepository)
-  - SongRepository + SongFileReader; SongLibraryScanner (IoSongLibraryScanner / UnsupportedSongLibraryScanner) handles recursive library scanning and warnings while MainView coordinates root selection
-  - Platform-specific directory access and persisted access capabilities
-  - GigRepository / SqliteGigRepository (shared `bandmole.db` and legacy JSON migration)
-  - ChordProSongStore / IoChordProSongStore / UnsupportedChordProSongStore (conditional IO/stub providers; atomic desktop writes and Android SAF write channel)
+  - SongRepository + SongFileReader (IoSongFileReader / WebSongFileReader); SongLibraryScanner (IoSongLibraryScanner / WebSongLibraryScanner) handles recursive library scanning and warnings while MainView coordinates root selection
+  - Platform-specific directory access and persisted access capabilities (Windows/Linux `SongLibraryDirectoryPickerHelper` + `file_picker` v13, Android `AndroidSafLibrary`, macOS/iOS `AppleBookmarkLibrary`, Web `WebSongLibraryStore` via `webSongLibraryStoreProvider` + IndexedDB handle reconnect)
+  - GigRepository / SqliteGigRepository (shared `bandmole.db` and legacy JSON migration) / SharedPreferencesGigRepository (Web `localStorage` with quota cache-pruning retry)
+  - ChordProSongStore / IoChordProSongStore / WebChordProSongStore (conditional IO/Web providers; atomic desktop writes, Android SAF write channel, and Web write-through/in-memory store)
   - ChordProPreferencesRepository / SqliteChordProPreferencesRepository / SharedPreferencesChordProPreferencesRepository (SQLite global custom directives & editor chord palette with legacy SharedPreferences migration, plus hint dismissal)
   - ChordChartFavoritesRepository / SqliteChordChartFavoritesRepository / SharedPreferencesChordChartFavoritesRepository (SQLite favorite charts by instrument & chord)
-  - MusicBrainzClient (Retry-After retry, build-derived User-Agent) + RequestRateLimiter + MetadataLookupService + MetadataCacheRepository (SqliteMetadataCacheRepository with LRU/TTL pruning & work-credits cache / SharedPreferences fallback) + SharedPreferencesMetadataPreferencesRepository
-  - DataTransferService + DataTransferFileGateway (IoDataTransferFileGateway with desktop temp-dir staging and Android SAF staging / UnsupportedDataTransferFileGateway fallback)
+  - MusicBrainzClient (Retry-After retry, build-derived User-Agent omitted on Web via `omitUserAgentHeader: kIsWeb`) + RequestRateLimiter + MetadataLookupService + MetadataCacheRepository (SqliteMetadataCacheRepository with LRU/TTL pruning & work-credits cache / SharedPreferences fallback) + SharedPreferencesMetadataPreferencesRepository
+  - DataTransferService + DataTransferFileGateway (IoDataTransferFileGateway with desktop temp-dir staging and Android SAF binary staging / WebDataTransferFileGateway with Blob `.zip` download and staged rollback)
 
 Domain Models
   - AppSettingsRepository, Song, SongFile, SongRepository, SongLibrary, SongLibraryScanner, SongLibraryScanResult, SongPathUtils, Gig, SongSet, GigSong, GigRepository, ChordProDocument, ChordProSongStore, ChordProPreferencesRepository, ChordInstrument, ParsedChord, ChordChart, ChordVoicingType, BuiltInChordLibrary, ChordChartGenerator, ChordChartSearchService, ChordChartFavoritesRepository, SongMetadata, MetadataPreferences, MetadataQuery, MetadataCandidate, MetadataReleaseOption, FilenameMetadataParser, ChordProMetadataMerger, MetadataLookupService, MetadataCacheRepository, MetadataRemoteSource, DataTransferManifest, DataTransferBundle, DataTransferSelection, ExportableSongEntry, ImportConflict, ImportSummary, ArchivePathValidator, ArchiveMigrator, BandMoleArchiveCodec, DataTransferFileGateway, AutoScrollableText (Freezed), SongFormattingResult, AppTheme
@@ -69,7 +69,7 @@ Domain Models
 - **`MainView` (`lib/src/features/song_loader/presentation/views/main_view.dart`)**
   - Renders a dedicated top `AppBar` toolbar (`main_top_toolbar`) housing library/song actions (collapsing into a `More actions` overflow menu below `600 px`), a one-tap **Light / Dark mode** toggle (`toolbar_theme_toggle_button`, usable even in set mode), **Preferences**, and a contextual **Close set** button (`close_gig_set_button`) rendered **only** while working on an active gig set.
   - Hosts the Songs library (showing folder basename with full-path tooltip, song count badge, search + `aA` case-sensitivity toggle, and unavailable-library guidance with an inline folder-recovery action when the remembered root is missing), embedded song display, Gigs panel, and Charts panel (`ChartsPanelView`).
-  - Persists root directory, selected song, and expanded folders via `appSettingsRepositoryProvider`, and opens native folder dialogs through `SongLibraryDirectoryPickerHelper` on Windows (validating `initialDirectory` and retrying safely on Win32 shell errors) and `AndroidSafLibrary` on Android.
+  - Persists root directory, selected song, and expanded folders via `appSettingsRepositoryProvider`, and delegates folder picking to `songLibraryDirectoryPickerProvider` (`SongLibraryDirectoryPickerHelper` + `file_picker` v13 on Windows/Linux with `zenity`/`kdialog` fallback, `AndroidSafLibrary` on Android, `AppleBookmarkLibrary` on macOS/iOS, and `reconnectWebSongDirectory` / `pickWebSongDirectory` on Web). On Web, displays a localized session-only info indicator (`web_session_only_library_indicator`) whenever the browser folder cannot write through directly to disk.
   - Dispatches song loading to `SongLoaderController`, while `SongLoaderEffectsListener` handles success/error outcomes via a lifecycle-safe listener.
   - Uses responsive panel tabs on narrow screens and a side-by-side library on wide screens. When a gig song opens in set mode, it blocks library and tab input until **Close set** is selected.
   - Uses the centralized router for standalone lyrics, editor, charts, metadata, data-transfer, and preferences routes; the performance song display and Charts tab are embedded in `MainView`.
@@ -121,7 +121,7 @@ Domain Models
   - Listens to `autoScrollableTextProvider` state updates, including `pendingCommand`, to adjust active animations and handle jump requests.
   - Observes viewport metric changes so resize events trigger a fresh boundary check, keeping `isAtStart`, `isAtEnd`, and the scroll speed control state in sync with the layout.
   - Intercepts scroll notifications via `NotificationListener<ScrollNotification>` to detect user touches and naturally completed scrolls.
-  - Renders parsed song content through `SongFormatter` and `SongTextRenderer`, preserving plain text lyrics while adding ChordPro 6.101 metadata, instrument-profile directive filtering (`activeInstrument` from `songChartsControllerProvider`), left-handed mirrored chord diagrams, tap-to-inspect chord popovers (preferring saved favorites and disabled while scrolling), styling directives, and single-column auto-scrolling (`allowMultiColumnLayout: false`, since multi-column layout only suits songs that fit on one screen).
+  - Renders parsed song content through `SongFormatter` and `SongTextRenderer`, preserving plain text lyrics while adding ChordPro 6.101 metadata, instrument-profile directive filtering (`activeInstrument` from `songChartsControllerProvider`), transposed `{define}`/`{chord}` diagrams (resolved via `buildTransposedChordDefinitionResolver` with favorite preference, barre arcs, chromatic shift fallback, and deduplicated sibling keys), left-handed mirrored chord diagrams, tap-to-inspect chord popovers (preferring saved favorites and disabled while scrolling), styling directives, and single-column auto-scrolling (`allowMultiColumnLayout: false`, since multi-column layout only suits songs that fit on one screen).
 
 - **Supporting Widgets (`lib/src/core/widgets/`)**
   - `FretboardDiagramPainter`: Shared fretboard diagram `CustomPainter` (`FretboardDiagramSpec`, `FretboardBarreSpec`) supporting barre capsules, string labels, and horizontal left-handed mirroring, used by both `ChordDiagramWidget` and `SongTextRenderer`.
@@ -187,23 +187,26 @@ State management uses Riverpod:
   - Implements the repository boundary for file access.
   - Delegates file selection to a `SongFilePicker` and file-byte reading to a `SongFileReader`.
   - Returns `Song` models that carry a platform-neutral `SongFile` rather than a raw `dart:io File`.
-- **`io_song_library_scanner.dart` / `unsupported_song_library_scanner.dart`**
-  - Implements the pure-Dart `SongLibraryScanner` contract behind conditional IO/stub providers (`song_library_scanner_provider*.dart`).
-  - Recursively scans local directories or Android SAF `content://` trees for supported song files, captures unreadable-path `FileSystemException` warnings for display in `MainView`, sets `rootUnavailable: true` when a remembered root does not exist (retaining the path for later restoration while surfacing recovery guidance in `MainView`), and feeds gig load validation (`GigLoadValidator`).
-- **`song_library_directory_picker.dart`**
-  - Provides `SongLibraryDirectoryPickerHelper` to normalize and validate `initialDirectory` (walking up to the nearest existing ancestor, falling back safely, or omitting `initialDirectory`) and wrap Windows `DirectoryPicker` calls with a retry-without-`initialDirectory` guard against Win32 `SHCreateItemFromParsingName` failures (`HRESULT(0x80070002)`).
-- **`windows_song_file_picker.dart`**
-  - Configures the Windows file dialog with a single combined filter for allowed song files (`.cho`, `.crd`, `.chopro`, `.chordpro`, `.pro`, and `.txt`) so the dialog shows matching files without forcing the user to choose a specific type.
+- **`io_song_library_scanner.dart` / `web_song_library_scanner.dart` / `web_song_library_store.dart` / `web_directory_bridge*.dart`**
+  - Implements the pure-Dart `SongLibraryScanner` contract behind conditional IO/Web providers (`song_library_scanner_provider*.dart`).
+  - On native platforms, `IoSongLibraryScanner` recursively scans local directories (activating macOS/iOS security-scoped bookmarks via `AppleBookmarkLibrary` first when applicable) or Android SAF `content://` trees, captures unreadable-path warnings for display in `MainView`, sets `rootUnavailable: true` when a remembered root does not exist, and feeds gig load validation (`GigLoadValidator`).
+  - On Web, `WebSongLibraryScanner` and `WebSongFileReader` read from `WebSongLibraryStore` (scoped via `webSongLibraryStoreProvider`), backed by pure `dart:js_interop` File System Access API (`showDirectoryPicker` with IndexedDB handle persistence and `reconnectWebSongDirectory`) and `<input webkitdirectory>` fallback.
+- **`song_library_directory_picker.dart`, `cross_platform_song_file_picker.dart`, `android_saf_library.dart`, `apple_bookmark_library.dart`**
+  - `SongLibraryDirectoryPickerHelper` normalizes and validates `initialDirectory` (walking up to the nearest existing ancestor, falling back safely, or omitting `initialDirectory`), wraps Windows `file_picker` directory picking with a retry-without-`initialDirectory` guard, and wraps Linux XDG Desktop Portal picking with a `zenity` → `kdialog` → actionable `StateError` fallback.
+  - `CrossPlatformSongFilePicker` uses `file_picker` v13 across all native IO targets for single-file song selection (`.cho`, `.crd`, `.chopro`, `.chordpro`, `.pro`, `.txt`).
+  - `AndroidSafLibrary` (`bandmole/android_library`) handles Android SAF tree grants, background-thread scanning/reading, truncating writes (`"wt"` / `truncate(0)`), binary `writeBytes`, and `deleteDocument`.
+  - `AppleBookmarkLibrary` (`bandmole/apple_bookmarks`) persists and resolves native macOS/iOS security-scoped folder bookmarks (`MainFlutterWindow.swift` / `AppDelegate.swift`) across app restarts.
 
 - **`preference_service.dart`**
   - Loads and saves `themeData` by enum string representation via `AppSettingsRepository` (with `SharedPreferences` fallback).
 
-- **`sqlite_gig_repository.dart`**
-  - Persists gigs and sets transactionally in the shared native SQLite database (`bandmole.db`) through `GigRepository`, migrating legacy JSON gig records from `bandmole_gigs_store`.
+- **`sqlite_gig_repository.dart` / `shared_preferences_gig_repository.dart`**
+  - `SqliteGigRepository` persists gigs and sets transactionally in the shared native SQLite database (`bandmole.db`) through `GigRepository`, migrating legacy JSON gig records from `bandmole_gigs_store`.
+  - `SharedPreferencesGigRepository` persists gigs as JSON on Web (`localStorage`), catching storage quota errors to prune `metadataCacheRepositoryProvider` and retry once.
 
-- **`io_chordpro_song_store.dart` / `unsupported_chordpro_song_store.dart`**
-  - Implements the pure-Dart `ChordProSongStore` contract behind conditional IO/stub providers (`chordpro_song_store_provider*.dart`).
-  - Performs atomic temp-file-and-rename desktop writes (with fallback cleanup on Windows rename failure) and delegates Android SAF writes to `AndroidSafLibrary.writeSong`.
+- **`io_chordpro_song_store.dart` / `web_chordpro_song_store.dart`**
+  - Implements the pure-Dart `ChordProSongStore` contract behind conditional IO/Web providers (`chordpro_song_store_provider*.dart`).
+  - `IoChordProSongStore` performs atomic temp-file-and-rename desktop writes (with fallback cleanup on Windows rename failure and case-sensitive paths on Linux/macOS) and delegates Android SAF writes to `AndroidSafLibrary.writeSong`; `WebChordProSongStore` writes through `WebSongLibraryStore`.
 
 - **`sqlite_chordpro_preferences_repository.dart`**
   - Implements `ChordProPreferencesRepository` behind conditional IO/stub providers (`chordpro_preferences_provider*.dart`).
@@ -214,13 +217,13 @@ State management uses Riverpod:
   - Persists favorite chord charts keyed by instrument and canonical chord name in `bandmole.db` (`favorite_chord_charts`), with `SharedPreferencesChordChartFavoritesRepository` as a non-IO fallback.
 
 - **`musicbrainz_client.dart`, `rate_limiter.dart`, `sqlite_metadata_cache_repository.dart`, `shared_preferences_metadata_preferences_repository.dart`**
-  - `MusicBrainzClient` queries MusicBrainz WS/2 recordings and linked work relations via `package:http` through `RequestRateLimiter` (serialized FIFO queue with `>= 1000 ms` minimum spacing, default `1100 ms`), attaches a build-derived `User-Agent`, and performs a bounded single retry honoring `Retry-After` (`1–5 s`) on HTTP `503`/`429`.
+  - `MusicBrainzClient` queries MusicBrainz WS/2 recordings and linked work relations via `package:http` through `RequestRateLimiter` (serialized FIFO queue with `>= 1000 ms` minimum spacing, default `1100 ms`), attaches a build-derived `User-Agent` on native targets (omitted on Web via `omitUserAgentHeader: kIsWeb` for Fetch compliance), and performs a bounded single retry honoring `Retry-After` (`1–5 s`) on HTTP `503`/`429`.
   - `SqliteMetadataCacheRepository` stores search results (`metadata_lookup_cache`, bounded LRU `maxEntries = 250` with `pruneExpired()`) and independent recording credits (`metadata_work_credits_cache`) in `bandmole.db`, with `SharedPreferencesMetadataCacheRepository` as a non-IO fallback.
   - `SharedPreferencesMetadataPreferencesRepository` persists `MetadataPreferences` through `AppSettingsRepository` (`app_settings` on native, `SharedPreferences` on non-IO).
 
-- **`data_transfer_service.dart`, `io_data_transfer_file_gateway.dart`, `unsupported_data_transfer_file_gateway.dart`**
+- **`data_transfer_service.dart`, `io_data_transfer_file_gateway.dart`, `web_data_transfer_file_gateway.dart`**
   - `DataTransferService` orchestrates full and selective snapshot loading, portable settings filtering (excluding machine-local paths), ZIP encoding/decoding through `BandMoleArchiveCodec`, conflict detection across all five categories, silent byte-for-byte reuse of identical local song files, and atomic commit/rollback combining unified SQLite `BandMoleDatabase` transactions with `StagedSongImport` (plus full repository-level rollback when running without a unified SQLite handle).
-  - `IoDataTransferFileGateway` (behind conditional IO/stub providers `data_transfer_file_gateway*.dart`) integrates `file_picker` v13 (`saveFile`/`pickFile`), temp-directory staged file writes with backup/restore rollback on desktop, and `AndroidSafLibrary` staging/rollback on Android.
+  - `IoDataTransferFileGateway` (behind conditional IO/Web providers `data_transfer_file_gateway*.dart`) integrates `file_picker` v13 (`saveFile`/`pickFile`), temp-directory staged file writes with backup/restore rollback on desktop, and `AndroidSafLibrary` binary `writeBytes` staging/rollback on Android; `WebDataTransferFileGateway` exports `.zip` Blobs via DOM-attached `<a>` downloads, imports via `FilePicker.pickFile`, and stages Web writes with rollback.
 
 Jump navigation is carried by the shared notifier state rather than a separate `StreamController`.
 
@@ -278,7 +281,7 @@ Jump navigation is carried by the shared notifier state rather than a separate `
 ```text
 [User opens the Songs Panel]
   -> MainView restores or selects the persisted root directory
-  -> songLibraryScannerProvider (IoSongLibraryScanner) scans Android SAF or filesystem and returns files + warnings
+  -> songLibraryScannerProvider (IoSongLibraryScanner / WebSongLibraryScanner) scans Android SAF, native filesystem (with Apple bookmarks on macOS/iOS), or WebSongLibraryStore and returns files + warnings
   -> GigLoadValidator checks saved relative song references for missing files
   -> Missing assignments can be manually relinked; unresolved references remain broken links
   -> User selects a song and SongLoaderController loads it through SongRepository
@@ -342,4 +345,4 @@ Jump navigation is carried by the shared notifier state rather than a separate `
 
 1. `SongLoaderEffectsListener` owns the snackbar and navigation side effects for the song-loading flow, keeping the page layout focused on composition.
 2. The router uses a grouped route tree with payload guards on `lyrics` (`Song`), `editor` (`ChordProEditorRequest`), and `metadata` (`MetadataReviewRequest`), which keeps route ownership clear without adding unnecessary shells or authorization layers.
-3. On Windows desktop (`!kIsWeb && defaultTargetPlatform == TargetPlatform.windows`), `lib/src/app.dart` temporarily wraps `MaterialApp.router` in `ExcludeSemantics` to mitigate upstream Flutter `accessibility_bridge.cc` `ui::AXTree` errors while screen-reader support remains a later-phase goal (tracked in `R3-TD-06` in [release_3_tech_debt.md](release_3_tech_debt.md)).
+3. On Windows desktop (`!kIsWeb && defaultTargetPlatform == TargetPlatform.windows`), `lib/src/app.dart` wraps `MaterialApp.router` in `ExcludeSemantics` because Flutter `3.47.1` still triggers `accessibility_bridge.cc` `ui::AXTree` errors during interactive desktop sessions when Windows UI Automation attaches while screen-reader support remains a later-phase goal (tracked in `R3-TD-06` in [release_3_tech_debt.md](release_3_tech_debt.md) and `PTD-09` in [platform_review_tech_debt.md](platform_review_tech_debt.md)).

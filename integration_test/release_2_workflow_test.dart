@@ -33,7 +33,7 @@ void main() {
       final temporaryDirectory = await Directory.systemTemp.createTemp(
         'bandmole_release_2_integration',
       );
-      addTearDown(() => temporaryDirectory.delete(recursive: true));
+      addTearDown(() => deleteDirectoryWithRetry(temporaryDirectory));
       final sep = Platform.pathSeparator;
       final library = Directory('${temporaryDirectory.path}${sep}songs')
         ..createSync(recursive: true);
@@ -315,7 +315,7 @@ void main() {
     final temporaryDirectory = await Directory.systemTemp.createTemp(
       'bandmole_release_2_keyboard',
     );
-    addTearDown(() => temporaryDirectory.delete(recursive: true));
+    addTearDown(() => deleteDirectoryWithRetry(temporaryDirectory));
     final unifiedDb = createIsolatedBandMoleDb(temporaryDirectory);
     addTearDown(unifiedDb.close);
     final gigRepo = SqliteGigRepository.shared(

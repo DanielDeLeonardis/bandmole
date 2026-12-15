@@ -50,10 +50,17 @@ class _SongRelinkDialogState extends State<SongRelinkDialog> {
     final l10n = _l10n;
     final available = widget.availableSongs;
 
+    final listHeight = (MediaQuery.sizeOf(context).height * 0.28).clamp(
+      96.0,
+      200.0,
+    );
+
     return AlertDialog(
+      scrollable: true,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
       title: Text(l10n.relinkSong),
-      content: SizedBox(
-        width: 450,
+      content: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 450),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -81,10 +88,10 @@ class _SongRelinkDialogState extends State<SongRelinkDialog> {
                 style: const TextStyle(fontWeight: FontWeight.w600),
               ),
               const SizedBox(height: 6),
-              Flexible(
-                child: SizedBox(
-                  height: 180,
-                  child: ListView.builder(
+              SizedBox(
+                height: listHeight,
+                width: double.maxFinite,
+                child: ListView.builder(
                     itemCount: available.length,
                     itemBuilder: (context, index) {
                       final item = available[index];
@@ -104,7 +111,6 @@ class _SongRelinkDialogState extends State<SongRelinkDialog> {
                         },
                       );
                     },
-                  ),
                 ),
               ),
             ],

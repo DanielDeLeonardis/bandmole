@@ -6,6 +6,7 @@ import 'package:bandmole/src/features/metadata/data/rate_limiter.dart';
 import 'package:bandmole/src/features/metadata/domain/metadata_lookup_models.dart';
 import 'package:bandmole/src/features/metadata/domain/metadata_remote_source.dart';
 import 'package:bandmole/src/features/metadata/domain/song_metadata.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:http/http.dart' as http;
 
 class MusicBrainzClient implements MetadataRemoteSource {
@@ -17,6 +18,7 @@ class MusicBrainzClient implements MetadataRemoteSource {
     http.Client? httpClient,
     RequestRateLimiter? rateLimiter,
     this.userAgent = defaultUserAgent,
+    this.omitUserAgentHeader = kIsWeb,
     this.requestTimeout = const Duration(seconds: 10),
     this.baseUrl = 'https://musicbrainz.org/ws/2',
     this.maxRateLimitRetries = 1,
@@ -31,6 +33,7 @@ class MusicBrainzClient implements MetadataRemoteSource {
   final bool _ownsClient;
   final RequestRateLimiter _rateLimiter;
   final String userAgent;
+  final bool omitUserAgentHeader;
   final Duration requestTimeout;
   final String baseUrl;
   final int maxRateLimitRetries;
@@ -40,7 +43,7 @@ class MusicBrainzClient implements MetadataRemoteSource {
   static final RegExp _yearPattern = RegExp(r'\b(\d{4})\b');
 
   Map<String, String> get _headers => <String, String>{
-    'User-Agent': userAgent,
+    if (!omitUserAgentHeader) 'User-Agent': userAgent,
     'Accept': 'application/json',
   };
 

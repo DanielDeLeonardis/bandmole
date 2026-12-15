@@ -117,7 +117,7 @@ Redesign [preferences_view.dart](../lib/src/features/preferences/presentation/vi
 3. **Polished Active-Set Banner:**
    - Give the gig-navigation banner (`Previous` | `Gig • Set • 1/8` | `Next`) rounded corners, subtle tonal background (`colorScheme.surfaceContainerHigh`), and clean spacing from the lyrics below.
 4. **Helpful Empty States:**
-   - Songs Panel (no folder chosen): folder icon + *"Choose a folder containing your ChordPro or lyric files"* + `FilledButton.tonal` (**Choose song folder**).
+   - Songs Panel (no folder chosen): folder icon + *"Choose a folder containing your ChordPro or text music files."* + `FilledButton.tonal` (**Choose song folder**).
    - Song Panel (no song selected): music note icon + concise guidance (*"Select a song from your library or open a gig setlist to begin."*).
 
 ### 3.6 Cross-Panel Polish & Cleanup

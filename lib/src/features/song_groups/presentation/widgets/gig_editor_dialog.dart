@@ -87,9 +87,12 @@ class _GigEditorDialogState extends State<GigEditorDialog> {
     final isEditing = widget.existingGig != null;
 
     return AlertDialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
       title: Text(isEditing ? l10n.editGig : l10n.createGig),
-      content: SingleChildScrollView(
-        child: Form(
+      content: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 420),
+        child: SingleChildScrollView(
+          child: Form(
           key: _formKey,
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -125,6 +128,7 @@ class _GigEditorDialogState extends State<GigEditorDialog> {
                   ),
                   if (_selectedDate != null)
                     IconButton(
+                      tooltip: l10n.cancel,
                       icon: const Icon(Icons.clear),
                       onPressed: () => setState(() => _selectedDate = null),
                     ),
@@ -159,6 +163,7 @@ class _GigEditorDialogState extends State<GigEditorDialog> {
             ],
           ),
         ),
+      ),
       ),
       actions: [
         TextButton(

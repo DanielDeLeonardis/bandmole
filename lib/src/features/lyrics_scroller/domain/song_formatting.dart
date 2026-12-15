@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 enum SongSectionType { freeform, verse, chorus, bridge, intro, outro, tag }
 
 enum SongDiagramsPlacement { top, bottom, none }
@@ -123,6 +125,18 @@ class SongLineSegment {
   final String lyric;
 }
 
+class SongChordBarre {
+  const SongChordBarre({
+    required this.relativeFret,
+    required this.startString,
+    required this.endString,
+  });
+
+  final int relativeFret;
+  final int startString;
+  final int endString;
+}
+
 class SongChordDefinition {
   const SongChordDefinition({
     required this.name,
@@ -131,6 +145,7 @@ class SongChordDefinition {
     required this.diagramEnabled,
     this.displayName,
     this.fingers = const [],
+    this.barres = const [],
     this.keys = const [],
   });
 
@@ -139,6 +154,7 @@ class SongChordDefinition {
   final int baseFret;
   final List<String> frets;
   final List<String> fingers;
+  final List<SongChordBarre> barres;
   final List<int> keys;
   final bool diagramEnabled;
 
@@ -150,6 +166,12 @@ class SongChordDefinition {
   bool get hasDiagram =>
       diagramEnabled && (frets.isNotEmpty || keys.isNotEmpty);
 }
+
+typedef TransposedChordDefinitionResolver =
+    SongChordDefinition? Function(
+      String transposedChordName,
+      SongChordDefinition original,
+    );
 
 class SongFormatter {
   static const List<String> _sharpNotes = <String>[
@@ -229,6 +251,7 @@ class SongFormatter {
     String rawText, {
     int transposeSemitones = 0,
     String? activeInstrument,
+    TransposedChordDefinitionResolver? resolveTransposedChordDefinition,
   }) {
     final normalizedText = rawText
         .replaceAll('\r\n', '\n')
@@ -271,6 +294,7 @@ class SongFormatter {
     var hasRichFormatting = false;
     final definedChords = <String, SongChordDefinition>{};
     final definedChordOrder = <String>[];
+    final defineDirectiveTranspose = <String, int>{};
 
     void flushSection() {
       final section = builder.build();
@@ -395,6 +419,7 @@ class SongFormatter {
           final definition = _parseChordDefinition(value ?? '', definedChords);
           if (definition != null) {
             definedChords[definition.name] = definition;
+            defineDirectiveTranspose[definition.name] = directiveTranspose;
             definedChordOrder.remove(definition.name);
             definedChordOrder.add(definition.name);
           }
@@ -413,20 +438,11 @@ class SongFormatter {
               : parsed;
           if (resolved != null && resolved.hasDiagram) {
             final effectiveTranspose = transposeSemitones + directiveTranspose;
-            final transposedDef = effectiveTranspose == 0
-                ? resolved
-                : SongChordDefinition(
-                    name: resolved.name,
-                    displayName: transposeChord(
-                      resolved.label,
-                      effectiveTranspose,
-                    ),
-                    baseFret: resolved.baseFret,
-                    frets: resolved.frets,
-                    fingers: resolved.fingers,
-                    keys: resolved.keys,
-                    diagramEnabled: resolved.diagramEnabled,
-                  );
+            final transposedDef = transposeChordDefinition(
+              resolved,
+              effectiveTranspose,
+              resolver: resolveTransposedChordDefinition,
+            );
             builder.addLine(
               SongLine(segments: const [], inlineChord: transposedDef),
             );
@@ -470,8 +486,13 @@ class SongFormatter {
           case 'transpose':
             final parsedOffset = int.tryParse(value ?? '');
             directiveTranspose = parsedOffset ?? 0;
-            if (rawKey != null && sections.isEmpty && !builder.hasLines) {
-              keyDirectiveTranspose = directiveTranspose;
+            if (sections.isEmpty && !builder.hasLines) {
+              if (rawKey != null) {
+                keyDirectiveTranspose = directiveTranspose;
+              }
+              for (final name in definedChordOrder) {
+                defineDirectiveTranspose[name] = directiveTranspose;
+              }
             }
             hasRichFormatting = true;
             continue;
@@ -766,7 +787,13 @@ class SongFormatter {
       capo: capo,
       sections: sections,
       chordDefinitions: definedChordOrder
-          .map((name) => definedChords[name]!)
+          .map(
+            (name) => transposeChordDefinition(
+              definedChords[name]!,
+              transposeSemitones + (defineDirectiveTranspose[name] ?? 0),
+              resolver: resolveTransposedChordDefinition,
+            ),
+          )
           .toList(growable: false),
       diagramsPlacement: diagramsPlacement,
       titleFont: titleFont,
@@ -1026,6 +1053,135 @@ class SongFormatter {
       return token.substring(1, token.length - 1);
     }
     return token;
+  }
+
+  static SongChordDefinition transposeChordDefinition(
+    SongChordDefinition definition,
+    int semitones, {
+    TransposedChordDefinitionResolver? resolver,
+  }) {
+    if (semitones % 12 == 0) {
+      return definition;
+    }
+
+    final transposedName = transposeChord(definition.name, semitones);
+    final transposedDisplayName = definition.displayName == null
+        ? null
+        : transposeChord(definition.displayName!, semitones);
+
+    if (definition.frets.isEmpty && definition.keys.isNotEmpty) {
+      final rawShifted = definition.keys
+          .map((key) => key + semitones)
+          .toList(growable: false);
+      final minKey = rawShifted.reduce(math.min);
+      final octaveShift = (minKey / 12).floor() * 12;
+      final shiftedKeys = rawShifted
+          .map((key) => key - octaveShift)
+          .toList(growable: false);
+      return SongChordDefinition(
+        name: transposedName,
+        displayName: transposedDisplayName,
+        baseFret: definition.baseFret,
+        frets: const <String>[],
+        fingers: const <String>[],
+        keys: List<int>.unmodifiable(shiftedKeys),
+        diagramEnabled: definition.diagramEnabled,
+      );
+    }
+
+    if (definition.frets.isNotEmpty) {
+      if (resolver != null) {
+        final resolved = resolver(transposedName, definition);
+        if (resolved != null && resolved.hasDiagram) {
+          return SongChordDefinition(
+            name: transposedName,
+            displayName: transposedDisplayName,
+            baseFret: resolved.baseFret,
+            frets: resolved.frets,
+            fingers: resolved.fingers,
+            barres: resolved.barres,
+            keys: resolved.keys,
+            diagramEnabled: definition.diagramEnabled,
+          );
+        }
+      }
+
+      final absFrets = definition.frets
+          .map((raw) {
+            final value = raw.trim().toLowerCase();
+            if (value.isEmpty || value == 'x' || value == 'n' || value == '-1') {
+              return null;
+            }
+            final parsed = int.tryParse(value);
+            if (parsed == null || parsed < 0) return null;
+            if (parsed == 0) return 0;
+            return (definition.baseFret - 1) + parsed;
+          })
+          .toList(growable: false);
+
+      final nonMuted = absFrets.whereType<int>().toList(growable: false);
+      if (nonMuted.isNotEmpty) {
+        final minAbs = nonMuted.reduce(math.min);
+        final int shift;
+        if (semitones < 0 && minAbs + semitones >= 0) {
+          shift = semitones;
+        } else {
+          shift = ((semitones % 12) + 12) % 12;
+        }
+        final hadOpenShifted =
+            shift != 0 && nonMuted.any((fret) => fret == 0);
+        final shiftedAbs = absFrets
+            .map((fret) => fret == null ? null : fret + shift)
+            .toList(growable: false);
+        final positiveFrets = shiftedAbs
+            .whereType<int>()
+            .where((fret) => fret > 0)
+            .toList(growable: false);
+        final maxAbs = positiveFrets.isEmpty
+            ? 0
+            : positiveFrets.reduce(math.max);
+        final newBaseFret = maxAbs <= 4 ? 1 : positiveFrets.reduce(math.min);
+        final newFrets = shiftedAbs
+            .map((fret) {
+              if (fret == null) return 'x';
+              if (fret == 0) return '0';
+              return '${fret - newBaseFret + 1}';
+            })
+            .toList(growable: false);
+        final newBarres = definition.barres
+            .map((barre) {
+              final absBarre = definition.baseFret + barre.relativeFret - 1 + shift;
+              return SongChordBarre(
+                relativeFret: absBarre - newBaseFret + 1,
+                startString: barre.startString,
+                endString: barre.endString,
+              );
+            })
+            .where((barre) => barre.relativeFret >= 1)
+            .toList(growable: false);
+        return SongChordDefinition(
+          name: transposedName,
+          displayName: transposedDisplayName,
+          baseFret: newBaseFret,
+          frets: List<String>.unmodifiable(newFrets),
+          fingers: hadOpenShifted ? const <String>[] : definition.fingers,
+          barres: List<SongChordBarre>.unmodifiable(newBarres),
+          keys: definition.keys,
+          diagramEnabled: definition.diagramEnabled,
+        );
+      }
+    }
+
+    return SongChordDefinition(
+      name: transposedName,
+      displayName: transposedDisplayName,
+      baseFret: definition.baseFret,
+      frets: definition.frets,
+      fingers: definition.fingers,
+      barres: definition.barres,
+      keys: definition.keys,
+      diagramEnabled: definition.diagramEnabled,
+    );
   }
 
   static String transposeChord(String chord, int semitones) {

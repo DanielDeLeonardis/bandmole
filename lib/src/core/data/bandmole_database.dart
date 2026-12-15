@@ -1,6 +1,6 @@
 import 'dart:convert';
-import 'dart:io';
 
+import 'package:bandmole/src/core/data/legacy_db_path_helper.dart';
 import 'package:sqflite/sqlite_api.dart';
 
 typedef BandMoleDatabasePathProvider = Future<String> Function();
@@ -319,26 +319,23 @@ class BandMoleDatabase {
     );
     if (alreadyMigrated.isNotEmpty) return;
 
-    final dir = File(targetPath).parent;
-    final sep = Platform.pathSeparator;
-
     await _copyLegacyTable(
-      legacyPath: '${dir.path}${sep}bandmole_editor.db',
+      legacyPath: siblingDatabasePath(targetPath, 'bandmole_editor.db'),
       tableName: 'custom_directives',
       targetDb: targetDb,
     );
     await _copyLegacyTable(
-      legacyPath: '${dir.path}${sep}bandmole_editor.db',
+      legacyPath: siblingDatabasePath(targetPath, 'bandmole_editor.db'),
       tableName: 'editor_metadata',
       targetDb: targetDb,
     );
     await _copyLegacyTable(
-      legacyPath: '${dir.path}${sep}bandmole_charts.db',
+      legacyPath: siblingDatabasePath(targetPath, 'bandmole_charts.db'),
       tableName: 'favorite_chord_charts',
       targetDb: targetDb,
     );
     await _copyLegacyTable(
-      legacyPath: '${dir.path}${sep}bandmole_metadata_cache.db',
+      legacyPath: siblingDatabasePath(targetPath, 'bandmole_metadata_cache.db'),
       tableName: 'metadata_lookup_cache',
       targetDb: targetDb,
       transformRow: (row) => <String, Object?>{
@@ -354,12 +351,12 @@ class BandMoleDatabase {
   }
 
   Future<void> _copyLegacyTable({
-    required String legacyPath,
+    required String? legacyPath,
     required String tableName,
     required Database targetDb,
     Map<String, Object?> Function(Map<String, Object?> row)? transformRow,
   }) async {
-    if (!File(legacyPath).existsSync()) return;
+    if (legacyPath == null || !localFileExists(legacyPath)) return;
     Database? legacyDb;
     try {
       legacyDb = await _databaseFactory.openDatabase(

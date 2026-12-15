@@ -78,7 +78,7 @@ void main() {
     skip: Platform.isAndroid || Platform.isIOS,
     (tester) async {
       final tempDir = await Directory.systemTemp.createTemp('bandmole_meta_it');
-      addTearDown(() => tempDir.delete(recursive: true));
+      addTearDown(() => deleteDirectoryWithRetry(tempDir));
       final sep = Platform.pathSeparator;
 
       final songsDir = Directory('${tempDir.path}${sep}songs')
@@ -141,14 +141,31 @@ void main() {
       await tester.tap(
         find.byKey(const ValueKey<String>('metadata_apply_button')),
       );
+      // Wait for MainView._openMetadataImport() to finish saving, show the
+      // confirmation SnackBar, and finish reloading the updated song before
+      // reading the file from disk (avoids Windows ERROR_SHARING_VIOLATION).
+      await waitForFinder(
+        tester,
+        find.byType(SnackBar),
+        reason: 'Metadata applied confirmation SnackBar did not appear.',
+      );
+      await tester.pumpAndSettle();
       await waitUntil(
         tester,
-        () => songFile.readAsStringSync().contains('{artist: The Beatles}'),
+        () async {
+          try {
+            return (await songFile.readAsString()).contains(
+              '{artist: The Beatles}',
+            );
+          } on FileSystemException {
+            return false;
+          }
+        },
         reason: 'Applied metadata was not written back to the song file.',
       );
       await tester.pumpAndSettle();
 
-      final savedText = songFile.readAsStringSync();
+      final savedText = await readFileStringWithRetry(songFile);
       expect(savedText, contains('{title: Blackbird}'));
       expect(savedText, isNot(contains('2018 Mix')));
       expect(savedText, contains('{artist: The Beatles}'));
@@ -184,7 +201,7 @@ void main() {
         find.byKey(const ValueKey<String>('metadata_cancel_button')),
       );
       await tester.pumpAndSettle();
-      expect(songFile.readAsStringSync(), savedText);
+      expect(await readFileStringWithRetry(songFile), savedText);
     },
   );
 }

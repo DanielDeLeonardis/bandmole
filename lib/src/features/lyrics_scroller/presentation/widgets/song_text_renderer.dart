@@ -237,16 +237,23 @@ class _ChordDiagramWrap extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final nameCounts = <String, int>{};
     return Wrap(
       spacing: 12,
       runSpacing: 12,
       children: definitions
-          .map(
-            (definition) => _ChordDiagramCard(
+          .map((definition) {
+            final count = (nameCounts[definition.name] ?? 0) + 1;
+            nameCounts[definition.name] = count;
+            final cardKey = count == 1
+                ? 'chord-diagram-${definition.name}'
+                : 'chord-diagram-${definition.name}-$count';
+            return _ChordDiagramCard(
+              cardKey: cardKey,
               definition: definition,
               leftHanded: leftHanded,
-            ),
-          )
+            );
+          })
           .toList(growable: false),
     );
   }
@@ -273,10 +280,15 @@ class _MetadataChip extends StatelessWidget {
 }
 
 class _ChordDiagramCard extends StatelessWidget {
-  const _ChordDiagramCard({required this.definition, this.leftHanded = false});
+  const _ChordDiagramCard({
+    required this.definition,
+    this.leftHanded = false,
+    this.cardKey,
+  });
 
   final SongChordDefinition definition;
   final bool leftHanded;
+  final String? cardKey;
 
   List<int> _parseRelativeFrets(List<String> rawFrets) {
     return rawFrets
@@ -300,9 +312,9 @@ class _ChordDiagramCard extends StatelessWidget {
     final isKeyboard = definition.frets.isEmpty && definition.keys.isNotEmpty;
 
     return Container(
-      key: ValueKey<String>('chord-diagram-${definition.name}'),
-      width: 168,
-      padding: const EdgeInsets.all(12),
+      key: ValueKey<String>(cardKey ?? 'chord-diagram-${definition.name}'),
+      width: 156,
+      padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
         color: theme.colorScheme.surfaceContainerHighest,
         borderRadius: BorderRadius.circular(16),
@@ -329,6 +341,15 @@ class _ChordDiagramCard extends StatelessWidget {
                         relativeFrets: _parseRelativeFrets(definition.frets),
                         baseFret: definition.baseFret,
                         fingers: definition.fingers,
+                        barres: definition.barres
+                            .map(
+                              (barre) => FretboardBarreSpec(
+                                relativeFret: barre.relativeFret,
+                                startString: barre.startString,
+                                endString: barre.endString,
+                              ),
+                            )
+                            .toList(growable: false),
                         leftHanded: leftHanded,
                       ),
                       showFingers: true,

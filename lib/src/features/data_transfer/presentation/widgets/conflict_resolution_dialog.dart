@@ -25,60 +25,85 @@ class ConflictResolutionDialog extends StatelessWidget {
       conflict,
       l10n,
     );
-    return AlertDialog(
+    return Dialog(
       key: const ValueKey<String>('data_transfer_conflict_dialog'),
-      icon: Icon(
-        Icons.warning_amber_rounded,
-        color: theme.colorScheme.error,
-        size: 32,
-      ),
-      title: Text(l10n.dataTransferConflictTitle),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(l10n.dataTransferConflictBody(label)),
-          const SizedBox(height: 12),
-          Text(
-            l10n.dataTransferConflictExisting(existingSummary),
-            style: theme.textTheme.bodySmall,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 480),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Icon(
+                Icons.warning_amber_rounded,
+                color: theme.colorScheme.error,
+                size: 32,
+              ),
+              const SizedBox(height: 12),
+              Text(
+                l10n.dataTransferConflictTitle,
+                style: theme.textTheme.headlineSmall,
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 16),
+              Text(l10n.dataTransferConflictBody(label)),
+              const SizedBox(height: 12),
+              Text(
+                l10n.dataTransferConflictExisting(existingSummary),
+                style: theme.textTheme.bodySmall,
+              ),
+              const SizedBox(height: 4),
+              Text(
+                l10n.dataTransferConflictIncoming(incomingSummary),
+                style: theme.textTheme.bodySmall,
+              ),
+              const SizedBox(height: 20),
+              Wrap(
+                alignment: WrapAlignment.end,
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  TextButton(
+                    key: const ValueKey<String>('conflict_cancel_button'),
+                    onPressed: () =>
+                        Navigator.of(context).pop(ConflictDecision.cancel),
+                    child: Text(l10n.cancel),
+                  ),
+                  TextButton(
+                    key: const ValueKey<String>('conflict_skip_all_button'),
+                    onPressed: () =>
+                        Navigator.of(context).pop(ConflictDecision.skipAll),
+                    child: Text(l10n.dataTransferActionSkipAll),
+                  ),
+                  TextButton(
+                    key: const ValueKey<String>(
+                      'conflict_overwrite_all_button',
+                    ),
+                    onPressed: () => Navigator.of(
+                      context,
+                    ).pop(ConflictDecision.overwriteAll),
+                    child: Text(l10n.dataTransferActionOverwriteAll),
+                  ),
+                  OutlinedButton(
+                    key: const ValueKey<String>('conflict_skip_button'),
+                    onPressed: () =>
+                        Navigator.of(context).pop(ConflictDecision.skip),
+                    child: Text(l10n.dataTransferActionSkip),
+                  ),
+                  FilledButton(
+                    key: const ValueKey<String>('conflict_overwrite_button'),
+                    onPressed: () =>
+                        Navigator.of(context).pop(ConflictDecision.overwrite),
+                    child: Text(l10n.dataTransferActionOverwrite),
+                  ),
+                ],
+              ),
+            ],
           ),
-          const SizedBox(height: 4),
-          Text(
-            l10n.dataTransferConflictIncoming(incomingSummary),
-            style: theme.textTheme.bodySmall,
-          ),
-        ],
+        ),
       ),
-      actions: [
-        TextButton(
-          key: const ValueKey<String>('conflict_cancel_button'),
-          onPressed: () => Navigator.of(context).pop(ConflictDecision.cancel),
-          child: Text(l10n.cancel),
-        ),
-        TextButton(
-          key: const ValueKey<String>('conflict_skip_all_button'),
-          onPressed: () => Navigator.of(context).pop(ConflictDecision.skipAll),
-          child: Text(l10n.dataTransferActionSkipAll),
-        ),
-        TextButton(
-          key: const ValueKey<String>('conflict_overwrite_all_button'),
-          onPressed: () =>
-              Navigator.of(context).pop(ConflictDecision.overwriteAll),
-          child: Text(l10n.dataTransferActionOverwriteAll),
-        ),
-        OutlinedButton(
-          key: const ValueKey<String>('conflict_skip_button'),
-          onPressed: () => Navigator.of(context).pop(ConflictDecision.skip),
-          child: Text(l10n.dataTransferActionSkip),
-        ),
-        FilledButton(
-          key: const ValueKey<String>('conflict_overwrite_button'),
-          onPressed: () =>
-              Navigator.of(context).pop(ConflictDecision.overwrite),
-          child: Text(l10n.dataTransferActionOverwrite),
-        ),
-      ],
     );
   }
 }

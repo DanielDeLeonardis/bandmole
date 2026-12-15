@@ -182,6 +182,9 @@ class _ChartsPanelViewState extends ConsumerState<ChartsPanelView> {
         const SingleActivator(LogicalKeyboardKey.keyF, control: true): () {
           _searchFocusNode.requestFocus();
         },
+        const SingleActivator(LogicalKeyboardKey.keyF, meta: true): () {
+          _searchFocusNode.requestFocus();
+        },
         const SingleActivator(LogicalKeyboardKey.escape): () {
           if (_searchController.text.isNotEmpty) {
             _clearSearch();
@@ -206,7 +209,8 @@ class _ChartsPanelViewState extends ConsumerState<ChartsPanelView> {
           );
         },
       },
-      child: Padding(
+      child: SingleChildScrollView(
+        key: const ValueKey<String>('charts_results_scroll'),
         padding: const EdgeInsets.all(12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -217,23 +221,31 @@ class _ChartsPanelViewState extends ConsumerState<ChartsPanelView> {
               crossAxisAlignment: WrapCrossAlignment.center,
               alignment: WrapAlignment.spaceBetween,
               children: [
-                SegmentedButton<ChordInstrument>(
-                  key: const ValueKey<String>('charts_instrument_selector'),
-                  segments: ChordInstrument.values
-                      .map(
-                        (instrument) => ButtonSegment<ChordInstrument>(
-                          value: instrument,
-                          label: Text(_instrumentLabel(l10n, instrument)),
-                        ),
-                      )
-                      .toList(growable: false),
-                  selected: <ChordInstrument>{state.instrument},
-                  onSelectionChanged: (selection) {
-                    notifier.setInstrument(
-                      selection.first,
-                      repository: widget.favoritesRepository,
-                    );
-                  },
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: SegmentedButton<ChordInstrument>(
+                    key: const ValueKey<String>('charts_instrument_selector'),
+                    showSelectedIcon: false,
+                    segments: ChordInstrument.values
+                        .map(
+                          (instrument) => ButtonSegment<ChordInstrument>(
+                            value: instrument,
+                            label: Text(
+                              _instrumentLabel(l10n, instrument),
+                              maxLines: 1,
+                              softWrap: false,
+                            ),
+                          ),
+                        )
+                        .toList(growable: false),
+                    selected: <ChordInstrument>{state.instrument},
+                    onSelectionChanged: (selection) {
+                      notifier.setInstrument(
+                        selection.first,
+                        repository: widget.favoritesRepository,
+                      );
+                    },
+                  ),
                 ),
                 Text(
                   l10n.chartsStringTuning(tuning),
@@ -327,14 +339,12 @@ class _ChartsPanelViewState extends ConsumerState<ChartsPanelView> {
             const SizedBox(height: 8),
             _buildSummaryBanner(l10n, state, instrumentName, theme),
             const SizedBox(height: 8),
-            Expanded(
-              child: _buildResultsBody(
-                l10n: l10n,
-                state: state,
-                visibleCharts: visibleCharts,
-                instrumentName: instrumentName,
-                notifier: notifier,
-              ),
+            _buildResultsBody(
+              l10n: l10n,
+              state: state,
+              visibleCharts: visibleCharts,
+              instrumentName: instrumentName,
+              notifier: notifier,
             ),
           ],
         ),
@@ -419,23 +429,20 @@ class _ChartsPanelViewState extends ConsumerState<ChartsPanelView> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final maxWidth = constraints.maxWidth;
-        final columnCount = maxWidth >= 1000
-            ? 3
-            : maxWidth >= 620
-            ? 2
-            : 1;
+        final columnCount = (maxWidth / 340).floor().clamp(1, 5);
         final cardWidth = (maxWidth - ((columnCount - 1) * 12)) / columnCount;
+        final resolvedCardWidth = maxWidth <= 240.0
+            ? maxWidth
+            : cardWidth.clamp(240.0, maxWidth);
 
-        return SingleChildScrollView(
-          key: const ValueKey<String>('charts_results_scroll'),
-          child: Wrap(
-            spacing: 12,
-            runSpacing: 12,
-            children: visibleCharts
-                .map(
-                  (chart) => SizedBox(
-                    width: cardWidth.clamp(240.0, maxWidth),
-                    child: _ChordChartCard(
+        return Wrap(
+          spacing: 12,
+          runSpacing: 12,
+          children: visibleCharts
+              .map(
+                (chart) => SizedBox(
+                  width: resolvedCardWidth,
+                  child: _ChordChartCard(
                       chart: chart,
                       aspect: state.aspect,
                       isFavorite: state.isFavorite(chart),
@@ -471,7 +478,6 @@ class _ChartsPanelViewState extends ConsumerState<ChartsPanelView> {
                   ),
                 )
                 .toList(growable: false),
-          ),
         );
       },
     );

@@ -653,12 +653,15 @@ class _DataTransferViewState extends ConsumerState<DataTransferView>
                 ],
               ),
             ),
-            body: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 960),
-                child: TabBarView(
-                  controller: _tabController,
-                  children: [_buildExportTab(), _buildImportTab()],
+            body: SafeArea(
+              top: false,
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 960),
+                  child: TabBarView(
+                    controller: _tabController,
+                    children: [_buildExportTab(), _buildImportTab()],
+                  ),
                 ),
               ),
             ),

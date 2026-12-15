@@ -21,7 +21,7 @@ Depends on:
 
 Success signal:
 - The app prompts for a folder with a directory-only picker, remembers unavailable roots, and restores them when available again.
-- The library scans subdirectories, surfaces file and path warnings, and persists Android directory access; Web handle persistence belongs to the planned platform expansion.
+- The library scans subdirectories, surfaces file and path warnings, persists Android SAF directory access, supports Web IndexedDB `FileSystemDirectoryHandle` reconnect (with `<input webkitdirectory>` fallback), and persists macOS/iOS security-scoped bookmarks (`AppleBookmarkLibrary`). External CI and hardware sign-off gates are tracked in [release_signoff_checklist.md](release_signoff_checklist.md).
 - It restores expanded folders and the last selected song, and replaces the current song immediately when a file is selected.
 - Gig loading marks unresolved relative song references as broken links and supports manual relinking. Automatic filename-heuristic matching for renamed or moved songs remains planned.
 - The songs panel moves into a selectable tabbed layout on smaller screens.

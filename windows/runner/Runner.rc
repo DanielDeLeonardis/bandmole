@@ -89,13 +89,13 @@ BEGIN
     BEGIN
         BLOCK "040904e4"
         BEGIN
-            VALUE "CompanyName", "com.example" "\0"
-            VALUE "FileDescription", "bandmole" "\0"
+            VALUE "CompanyName", "BandMole" "\0"
+            VALUE "FileDescription", "BandMole - Offline Song Library & Lyrics Scroller" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
             VALUE "InternalName", "bandmole" "\0"
-            VALUE "LegalCopyright", "Copyright (C) 2026 com.example. All rights reserved." "\0"
+            VALUE "LegalCopyright", "Copyright (C) 2026 BandMole. All rights reserved." "\0"
             VALUE "OriginalFilename", "bandmole.exe" "\0"
-            VALUE "ProductName", "bandmole" "\0"
+            VALUE "ProductName", "BandMole" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END

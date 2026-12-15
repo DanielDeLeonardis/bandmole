@@ -63,6 +63,8 @@ class _SetEditorDialogState extends State<SetEditorDialog> {
     final isEditing = widget.existingSet != null;
 
     return AlertDialog(
+      scrollable: true,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
       title: Text(isEditing ? l10n.renameSet : l10n.addSet),
       content: Form(
         key: _formKey,

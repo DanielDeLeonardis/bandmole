@@ -30,7 +30,7 @@ void main() {
     skip: Platform.isAndroid || Platform.isIOS,
     (tester) async {
       final tempDir = await Directory.systemTemp.createTemp('bandmole_r6_it');
-      addTearDown(() => tempDir.delete(recursive: true));
+      addTearDown(() => deleteDirectoryWithRetry(tempDir));
       final sep = Platform.pathSeparator;
 
       final songsDir = Directory('${tempDir.path}${sep}songs')
@@ -187,8 +187,8 @@ void main() {
         findsOneWidget,
       );
       expect((await gigRepo.loadGigs()).single.venue, 'Archive Hall');
-      expect(diffSong.readAsStringSync(), contains('Archive lyrics'));
-      expect(sameSong.readAsStringSync(), contains('Keep identical'));
+      expect(await readFileStringWithRetry(diffSong), contains('Archive lyrics'));
+      expect(await readFileStringWithRetry(sameSong), contains('Keep identical'));
     },
   );
 }

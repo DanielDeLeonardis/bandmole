@@ -333,6 +333,34 @@ void main() {
         throwsA(isA<MetadataRemoteException>()),
       );
     });
+
+    test('omits User-Agent header when omitUserAgentHeader is true (Web Fetch compliance)', () async {
+      final capturedHeaders = <Map<String, String>>[];
+      final mockHttp = MockClient((request) async {
+        capturedHeaders.add(Map<String, String>.from(request.headers));
+        return http.Response(jsonEncode({'recordings': []}), 200);
+      });
+
+      final webClient = MusicBrainzClient(
+        httpClient: mockHttp,
+        rateLimiter: RequestRateLimiter(minInterval: Duration.zero),
+        omitUserAgentHeader: true,
+      );
+      await webClient.searchRecordings(const MetadataQuery(title: 'Test'));
+
+      expect(capturedHeaders, hasLength(1));
+      expect(capturedHeaders.single['Accept'], 'application/json');
+      expect(capturedHeaders.single.containsKey('User-Agent'), isFalse);
+
+      final nativeClient = MusicBrainzClient(
+        httpClient: mockHttp,
+        rateLimiter: RequestRateLimiter(minInterval: Duration.zero),
+        omitUserAgentHeader: false,
+      );
+      await nativeClient.searchRecordings(const MetadataQuery(title: 'Test'));
+      expect(capturedHeaders, hasLength(2));
+      expect(capturedHeaders.last['User-Agent'], MusicBrainzClient.defaultUserAgent);
+    });
   });
 
   group('SQLite & SharedPreferences cache and preferences repositories', () {

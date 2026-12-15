@@ -1,0 +1,8 @@
+# Copy this file to android/key.properties (ignored by git) and fill in your
+# release keystore details before building a signed Android release bundle/APK.
+# Alternatively, set BANDMOLE_KEYSTORE_PATH, BANDMOLE_KEYSTORE_PASSWORD,
+# BANDMOLE_KEY_ALIAS, and BANDMOLE_KEY_PASSWORD in your CI environment.
+storePassword=CHANGE_ME
+keyPassword=CHANGE_ME
+keyAlias=bandmole
+storeFile=bandmole-release.jks

@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -209,7 +208,10 @@ class IoDataTransferFileGateway implements DataTransferFileGateway {
     final rootPrefix = normalizedRoot.endsWith(Platform.pathSeparator)
         ? normalizedRoot
         : '$normalizedRoot${Platform.pathSeparator}';
-    if (!candidate.path.toLowerCase().startsWith(rootPrefix.toLowerCase())) {
+    final isContained = Platform.isWindows
+        ? candidate.path.toLowerCase().startsWith(rootPrefix.toLowerCase())
+        : candidate.path.startsWith(rootPrefix);
+    if (!isContained) {
       throw ArchiveValidationException(
         ArchiveValidationErrorCode.unsafePath,
         'Song destination "$safeRelativePath" escapes the configured song directory.',
@@ -314,8 +316,9 @@ class _SafStagedSongImport implements StagedSongImport {
   final List<ExportableSongEntry> songsToWrite;
   final AndroidSafLibrary safLibrary;
   final SongLibraryScanner scanner;
-  final List<({String relativePath, String? originalContent, String? uri})>
-      _applied = <({String relativePath, String? originalContent, String? uri})>[];
+  final List<({String relativePath, Uint8List? originalBytes, String? uri})>
+      _applied =
+          <({String relativePath, Uint8List? originalBytes, String? uri})>[];
 
   @override
   Future<void> commit() async {
@@ -331,25 +334,23 @@ class _SafStagedSongImport implements StagedSongImport {
           song.relativePath,
         );
         final existingUri = byRel[safePath.toLowerCase()];
-        String? previous;
+        Uint8List? previous;
         if (existingUri != null) {
-          previous = utf8.decode(
+          previous = Uint8List.fromList(
             await safLibrary.readBytes(existingUri),
-            allowMalformed: true,
           );
         }
-        final text = utf8.decode(song.bytes, allowMalformed: true);
-        final writtenUri = await safLibrary.writeSong(
+        final writtenUri = await safLibrary.writeBytes(
           treeUri: existingUri == null ? rootDirectory : null,
           uri: existingUri,
           relativePath: existingUri == null ? safePath : null,
-          text: text,
+          bytes: song.bytes,
           overwrite: true,
           createSubfolders: existingUri == null,
         );
         _applied.add((
           relativePath: safePath,
-          originalContent: previous,
+          originalBytes: previous,
           uri: writtenUri,
         ));
       }
@@ -365,10 +366,10 @@ class _SafStagedSongImport implements StagedSongImport {
       final uri = entry.uri;
       if (uri == null) continue;
       try {
-        if (entry.originalContent != null) {
-          await safLibrary.writeSong(
+        if (entry.originalBytes != null) {
+          await safLibrary.writeBytes(
             uri: uri,
-            text: entry.originalContent!,
+            bytes: entry.originalBytes!,
             overwrite: true,
           );
         } else {

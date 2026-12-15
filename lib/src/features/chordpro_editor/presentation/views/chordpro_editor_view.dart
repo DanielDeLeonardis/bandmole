@@ -11,6 +11,7 @@ import 'package:bandmole/src/features/chordpro_editor/presentation/widgets/chord
 import 'package:bandmole/src/features/chordpro_editor/presentation/widgets/chordpro_palettes.dart';
 import 'package:bandmole/src/features/lyrics_scroller/domain/song_formatting.dart';
 import 'package:bandmole/src/features/lyrics_scroller/presentation/widgets/song_text_renderer.dart';
+import 'package:bandmole/src/features/lyrics_scroller/presentation/widgets/transposed_chord_definition_resolver.dart';
 import 'package:bandmole/src/features/metadata/presentation/views/metadata_review_view.dart';
 import 'package:bandmole/src/features/song_charts/presentation/providers/song_charts_controller.dart';
 import 'package:bandmole/src/features/song_charts/presentation/views/charts_panel_view.dart';
@@ -419,76 +420,107 @@ class _ChordProEditorViewState extends ConsumerState<ChordProEditorView>
     return LayoutBuilder(
       builder: (context, constraints) {
         final allowWrap = constraints.maxHeight >= 520;
+        final isShort = constraints.maxHeight < 440;
+        final isCompactBar = MediaQuery.sizeOf(context).width < 600;
+        final sourceIsPlainText =
+            widget.request.song != null && !widget.request.song!.file.isChordPro;
+        final headerWidgets = <Widget>[
+          if (!_hintDismissed)
+            MaterialBanner(
+              content: Text(_l10n.editorHint),
+              actions: [
+                TextButton(
+                  onPressed: () async {
+                    await _preferencesRepository.setHintDismissed(true);
+                    if (mounted) setState(() => _hintDismissed = true);
+                  },
+                  child: Text(_l10n.editorDismiss),
+                ),
+              ],
+            ),
+          if (!_converted)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text(
+                    _l10n.editorReadOnlyBeforeConvert,
+                    key: const ValueKey<String>('chordpro_readonly_notice'),
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: Theme.of(context).colorScheme.primary,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  if (isCompactBar && sourceIsPlainText)
+                    FilledButton.tonal(
+                      key: const ValueKey<String>('chordpro_convert'),
+                      onPressed: _convertPlainText,
+                      child: Text(_l10n.editorConvert),
+                    ),
+                ],
+              ),
+            ),
+          ChordProChordPalette(
+            chords: chords,
+            enabled: _converted,
+            l10n: _l10n,
+            allowWrap: allowWrap,
+            onInsert: _insertTemplate,
+            onAddCustomChord: _addCustomChord,
+          ),
+          const SizedBox(height: 6),
+          ChordProDirectivePalette(
+            directiveNames: directiveNames,
+            globalCustomNames: _customNames.toSet(),
+            enabled: _converted,
+            l10n: _l10n,
+            allowWrap: allowWrap,
+            onInsert: _insertTemplate,
+            onAddCustomDirective: _addCustomDirective,
+            onRemoveGlobalDirective: _removeGlobalCustomDirective,
+          ),
+          const SizedBox(height: 6),
+        ];
+
+        final editorField = DragTarget<ChordProInsertTemplate>(
+          key: _dropTargetKey,
+          onWillAcceptWithDetails: (_) => _converted,
+          onAcceptWithDetails: _acceptTemplate,
+          builder: (context, candidates, rejected) => TextField(
+            key: const ValueKey<String>('chordpro_source'),
+            controller: _textController,
+            focusNode: _editorFocus,
+            readOnly: !_converted,
+            expands: !isShort,
+            minLines: isShort ? 6 : null,
+            maxLines: isShort ? 12 : null,
+            textAlignVertical: TextAlignVertical.top,
+            style: const TextStyle(fontFamily: 'monospace'),
+            decoration: InputDecoration(
+              border: const OutlineInputBorder(),
+              labelText: _l10n.editorSource,
+              filled: candidates.isNotEmpty,
+            ),
+          ),
+        );
+
+        if (isShort) {
+          return SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [...headerWidgets, editorField],
+            ),
+          );
+        }
+
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (!_hintDismissed)
-              MaterialBanner(
-                content: Text(_l10n.editorHint),
-                actions: [
-                  TextButton(
-                    onPressed: () async {
-                      await _preferencesRepository.setHintDismissed(true);
-                      if (mounted) setState(() => _hintDismissed = true);
-                    },
-                    child: Text(_l10n.editorDismiss),
-                  ),
-                ],
-              ),
-            if (!_converted)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 6),
-                child: Text(
-                  _l10n.editorReadOnlyBeforeConvert,
-                  key: const ValueKey<String>('chordpro_readonly_notice'),
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: Theme.of(context).colorScheme.primary,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-            ChordProChordPalette(
-              chords: chords,
-              enabled: _converted,
-              l10n: _l10n,
-              allowWrap: allowWrap,
-              onInsert: _insertTemplate,
-              onAddCustomChord: _addCustomChord,
-            ),
-            const SizedBox(height: 6),
-            ChordProDirectivePalette(
-              directiveNames: directiveNames,
-              globalCustomNames: _customNames.toSet(),
-              enabled: _converted,
-              l10n: _l10n,
-              allowWrap: allowWrap,
-              onInsert: _insertTemplate,
-              onAddCustomDirective: _addCustomDirective,
-              onRemoveGlobalDirective: _removeGlobalCustomDirective,
-            ),
-            const SizedBox(height: 6),
-            Expanded(
-              child: DragTarget<ChordProInsertTemplate>(
-                key: _dropTargetKey,
-                onWillAcceptWithDetails: (_) => _converted,
-                onAcceptWithDetails: _acceptTemplate,
-                builder: (context, candidates, rejected) => TextField(
-                  key: const ValueKey<String>('chordpro_source'),
-                  controller: _textController,
-                  focusNode: _editorFocus,
-                  readOnly: !_converted,
-                  expands: true,
-                  maxLines: null,
-                  textAlignVertical: TextAlignVertical.top,
-                  style: const TextStyle(fontFamily: 'monospace'),
-                  decoration: InputDecoration(
-                    border: const OutlineInputBorder(),
-                    labelText: _l10n.editorSource,
-                    filled: candidates.isNotEmpty,
-                  ),
-                ),
-              ),
-            ),
+            ...headerWidgets,
+            Expanded(child: editorField),
           ],
         );
       },
@@ -501,6 +533,7 @@ class _ChordProEditorViewState extends ConsumerState<ChordProEditorView>
       context: context,
       builder: (dialogContext) => Dialog(
         key: const ValueKey<String>('editor_charts_picker_dialog'),
+        insetPadding: const EdgeInsets.all(12),
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 820, maxHeight: 620),
           child: Column(
@@ -568,6 +601,10 @@ class _ChordProEditorViewState extends ConsumerState<ChordProEditorView>
     final previewSong = SongFormatter.parse(
       _document.text,
       activeInstrument: chartsState.instrument.id,
+      resolveTransposedChordDefinition: buildTransposedChordDefinitionResolver(
+        chartsState: chartsState,
+        searchService: ref.read(chordChartSearchServiceProvider),
+      ),
     );
     return SingleChildScrollView(
       key: const ValueKey<String>('chordpro_preview'),
@@ -620,31 +657,59 @@ class _ChordProEditorViewState extends ConsumerState<ChordProEditorView>
           },
           child: Scaffold(
             appBar: AppBar(
-              title: Text(_l10n.editorTitle),
+              title: Text(
+                _l10n.editorTitle,
+                overflow: TextOverflow.ellipsis,
+                maxLines: 1,
+              ),
               leading: IconButton(
                 tooltip: _l10n.editorClose,
                 icon: const Icon(Icons.arrow_back),
                 onPressed: _requestClose,
               ),
               actions: [
-                if (sourceIsPlainText && !_converted)
-                  TextButton(
-                    key: const ValueKey<String>('chordpro_convert'),
-                    onPressed: _convertPlainText,
-                    child: Text(_l10n.editorConvert),
+                if (MediaQuery.sizeOf(context).width >= 600) ...[
+                  if (sourceIsPlainText && !_converted)
+                    TextButton(
+                      key: const ValueKey<String>('chordpro_convert'),
+                      onPressed: _convertPlainText,
+                      child: Text(_l10n.editorConvert),
+                    ),
+                  IconButton(
+                    key: const ValueKey<String>('editor_open_metadata'),
+                    tooltip: _l10n.metadataOpenAction,
+                    icon: const Icon(Icons.manage_search),
+                    onPressed: _converted ? _openMetadataImport : null,
                   ),
-                IconButton(
-                  key: const ValueKey<String>('editor_open_metadata'),
-                  tooltip: _l10n.metadataOpenAction,
-                  icon: const Icon(Icons.manage_search),
-                  onPressed: _converted ? _openMetadataImport : null,
-                ),
-                IconButton(
-                  key: const ValueKey<String>('editor_open_charts'),
-                  tooltip: _l10n.chartsOpenPicker,
-                  icon: const Icon(Icons.grid_on),
-                  onPressed: _converted ? _openChartsPicker : null,
-                ),
+                  IconButton(
+                    key: const ValueKey<String>('editor_open_charts'),
+                    tooltip: _l10n.chartsOpenPicker,
+                    icon: const Icon(Icons.grid_on),
+                    onPressed: _converted ? _openChartsPicker : null,
+                  ),
+                ] else
+                  PopupMenuButton<String>(
+                    key: const ValueKey<String>('editor_more_actions'),
+                    onSelected: (action) {
+                      if (action == 'metadata') {
+                        _openMetadataImport();
+                      } else if (action == 'charts') {
+                        _openChartsPicker();
+                      }
+                    },
+                    itemBuilder: (_) => [
+                      PopupMenuItem<String>(
+                        value: 'metadata',
+                        enabled: _converted,
+                        child: Text(_l10n.metadataOpenAction),
+                      ),
+                      PopupMenuItem<String>(
+                        value: 'charts',
+                        enabled: _converted,
+                        child: Text(_l10n.chartsOpenPicker),
+                      ),
+                    ],
+                  ),
                 TextButton(
                   key: const ValueKey<String>('chordpro_save'),
                   onPressed: _saving || !_converted ? null : _save,
@@ -652,59 +717,70 @@ class _ChordProEditorViewState extends ConsumerState<ChordProEditorView>
                 ),
               ],
             ),
-            body: Padding(
-              padding: const EdgeInsets.all(10),
-              child: Column(
-                children: [
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 360),
-                    child: TextField(
-                      key: const ValueKey<String>('chordpro_filename'),
-                      controller: _nameController,
-                      enabled: _converted && _workingFile?.isChordPro != true,
-                      decoration: InputDecoration(
-                        labelText: _l10n.editorFilename,
-                        suffixText: filenameSuffix,
+            body: SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.all(10),
+                child: Column(
+                  children: [
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 360),
+                      child: TextField(
+                        key: const ValueKey<String>('chordpro_filename'),
+                        controller: _nameController,
+                        enabled: _converted && _workingFile?.isChordPro != true,
+                        decoration: InputDecoration(
+                          labelText: _l10n.editorFilename,
+                          suffixText: filenameSuffix,
+                          isDense: true,
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 8),
-                  Expanded(
-                    child: LayoutBuilder(
-                      builder: (context, constraints) {
-                        if (constraints.maxWidth < 900) {
-                          return Column(
-                            children: [
-                              TabBar(
-                                controller: _narrowTabController,
-                                tabs: [
-                                  Tab(text: _l10n.editorTitle),
-                                  Tab(text: _l10n.editorPreview),
-                                  Tab(text: _l10n.editorOutline),
-                                ],
-                              ),
-                              Expanded(
-                                child: TabBarView(
+                    const SizedBox(height: 8),
+                    Expanded(
+                      child: LayoutBuilder(
+                        builder: (context, constraints) {
+                          if (constraints.maxWidth < 900) {
+                            return Column(
+                              children: [
+                                TabBar(
                                   controller: _narrowTabController,
-                                  children: [_editor(), _preview(), _outline()],
+                                  labelPadding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                  ),
+                                  tabs: [
+                                    Tab(text: _l10n.editorTitle),
+                                    Tab(text: _l10n.editorPreview),
+                                    Tab(text: _l10n.editorOutline),
+                                  ],
                                 ),
-                              ),
+                                Expanded(
+                                  child: TabBarView(
+                                    controller: _narrowTabController,
+                                    children: [
+                                      _editor(),
+                                      _preview(),
+                                      _outline(),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            );
+                          }
+                          return Row(
+                            children: [
+                              Expanded(flex: 2, child: _editor()),
+                              const SizedBox(width: 8),
+                              Expanded(child: _preview()),
+                              const SizedBox(width: 8),
+                              SizedBox(width: 260, child: _outline()),
                             ],
                           );
-                        }
-                        return Row(
-                          children: [
-                            Expanded(flex: 2, child: _editor()),
-                            const SizedBox(width: 8),
-                            Expanded(child: _preview()),
-                            const SizedBox(width: 8),
-                            SizedBox(width: 260, child: _outline()),
-                          ],
-                        );
-                      },
+                        },
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),

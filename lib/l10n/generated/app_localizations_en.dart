@@ -1079,7 +1079,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get noLibraryEmptyGuidance =>
-      'Choose a folder containing your ChordPro or lyric files.';
+      'Choose a folder containing your ChordPro or text music files.';
 
   @override
   String get songControlsText => 'TEXT';
@@ -1092,4 +1092,8 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get songControlsSpeed => 'SPEED';
+
+  @override
+  String get webSessionOnlyLibraryHint =>
+      'Browser session only — edits stay in memory until you export a backup or switch to Chrome/Edge for direct folder writes.';
 }

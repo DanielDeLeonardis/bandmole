@@ -25,7 +25,7 @@ BandMole adapts automatically to your screen size: a dedicated top toolbar keeps
 ### 2. Song Performance View
 - **Hands-free auto-scrolling**: Tap **Play** to start smooth, steady vertical scrolling, and tap **Stop** (or simply touch/drag the lyrics) to pause immediately.
 - **Adjust on the fly**: Use the labelled control rail on wide screens—or the compact bottom control bar on narrow screens so lyrics span the full width—to change **scroll speed** (`1` to `99`), adjust **text size** (your preferred default size is remembered across sessions), or jump straight to the **Start** or **End** of the song. Scroll controls automatically disable when a song already fits on one screen.
-- **Transpose chords**: For ChordPro songs, step the key up or down by semitones at any time (plain-text songs keep transposition disabled).
+- **Transpose chords**: For ChordPro songs, step the key up or down by semitones at any time (plain-text songs keep transposition disabled). Both `{define}` and inline `{chord}` diagrams transpose automatically alongside the lyrics—resolving playable voicings, barre arcs, and saved favorites for your active instrument.
 - **Tap any chord to inspect**: While scrolling is paused, tap any chord name above the lyrics to pop up its fretboard diagram for your active instrument—preferring your saved favorite shape—and star or unstar it right from the popover.
 
 ### 3. Gigs & Sets (Setlist Planning & Stage Mode)
@@ -94,7 +94,7 @@ See the [roadmap](docs/roadmap.md) and the release technical debt registers unde
 - **Networking**: [http](https://pub.dev/packages/http) for rate-limited MusicBrainz WS/2 metadata lookups (offline-first; never blocks core workflows)
 - **Archives**: [archive](https://pub.dev/packages/archive) + [file_picker](https://pub.dev/packages/file_picker) for versioned `.zip` backup creation, validation, and selective restore
 - **Storage**: Unified native SQLite database (`bandmole.db` via `BandMoleDatabase` and `sqflite` / `sqflite_common_ffi`) storing gigs/sets, global custom ChordPro directives, editor chord palette, favorite chord charts, instrument tunings & starter chords, MusicBrainz search & work-credits caches, ignored filename tokens, and `app_settings` (`AppSettingsRepository`), with automatic migration from legacy split databases and `SharedPreferences`. [shared_preferences](https://pub.dev/packages/shared_preferences) is retained as the non-IO/Web fallback and test-isolation layer.
-- **File System**: Repository-based, platform-specific directory scanning, file reading, atomic song writes, and staged ZIP file imports (`SongLibraryScanner`, `SongRepository`, `ChordProSongStore`, `DataTransferFileGateway`), with `filepicker_windows` used only by the Windows song/folder picker implementation.
+- **File System**: Repository-based, platform-specific directory scanning, file reading, atomic song writes, and staged ZIP file imports (`SongLibraryScanner`, `SongRepository`, `ChordProSongStore`, `DataTransferFileGateway`), using `file_picker` v13 (`CrossPlatformSongFilePicker` + `SongLibraryDirectoryPickerHelper` with Windows initial-directory validation and Linux `zenity`/`kdialog` fallback), `AndroidSafLibrary` on Android, `AppleBookmarkLibrary` (`bandmole/apple_bookmarks`) on macOS/iOS, and `WebSongLibraryStore` (File System Access API / `<input webkitdirectory>` + IndexedDB handle reconnect) on Web.
 
 ---
 
@@ -110,6 +110,7 @@ lib/
     |   |-- app_version.dart
     |   |-- data/
     |   |   |-- bandmole_database.dart
+    |   |   |-- legacy_db_path_helper*.dart
     |   |   `-- sqlite_app_settings_repository.dart
     |   |-- domain/
     |   |   `-- app_settings_repository.dart
@@ -122,16 +123,16 @@ lib/
     |       `-- fretboard_diagram_painter.dart
     |-- features/
     |   |-- chordpro_editor/
-    |   |   |-- data/             # Io/unsupported song stores, SQLite directives & chord palette
+    |   |   |-- data/             # IO/SAF & Web song stores, SQLite directives & chord palette
     |   |   |-- domain/           # ChordProDocument, store and preferences contracts
     |   |   `-- presentation/     # Editor view, palettes, outline, dialogs, providers
     |   |-- data_transfer/
-    |   |   |-- data/             # DataTransferService, IO/SAF staged ZIP file gateway
+    |   |   |-- data/             # DataTransferService, IO/SAF & Web staged ZIP file gateways
     |   |   |-- domain/           # Archive codec, migrator, path validator, selection/conflict models
     |   |   `-- presentation/     # DataTransferView, ConflictResolutionDialog, providers
     |   |-- lyrics_scroller/
     |   |   |-- domain/           # AutoScrollableText (Freezed), SongFormatter
-    |   |   `-- presentation/     # SongView, AutoScrollableTextWidget, SongTextRenderer, providers
+    |   |   `-- presentation/     # SongView, AutoScrollableTextWidget, SongTextRenderer, transposed chord resolver, providers
     |   |-- metadata/
     |   |   |-- data/             # MusicBrainz client, rate limiter, SQLite cache & prefs repos
     |   |   |-- domain/           # Metadata models, filename parser, ChordPro merger, lookup service
@@ -145,11 +146,11 @@ lib/
     |   |   |-- domain/           # Chord parser, built-in library, generator, ranking, search service
     |   |   `-- presentation/     # ChartsPanelView, ChordDiagramWidget, controller, providers
     |   |-- song_groups/
-    |   |   |-- data/             # SQLite repository and load validation
+    |   |   |-- data/             # SQLite & SharedPreferences (Web) repositories, platform file checks, load validation
     |   |   |-- domain/           # Gig, set, song assignment, repository contract
     |   |   `-- presentation/     # Gigs controller, panel, dialogs, localization
     |   `-- song_loader/
-    |       |-- data/             # SAF library, IO/unsupported scanners, safe Windows folder picker helper, readers, pickers
+    |       |-- data/             # Android SAF & Apple bookmark libraries, IO/Web scanners & readers, Web directory bridge, cross-platform file picker, Windows/Linux folder picker helper
     |       |-- domain/           # Song, SongFile, SongLibrary, SongLibraryScanner, SongPathUtils
     |       `-- presentation/     # MainView, SongLoaderController, SongLoaderEffectsListener, providers
     `-- navigation/
@@ -164,7 +165,11 @@ lib/
 ### Prerequisites
 
 - [Flutter SDK](https://docs.flutter.dev/get-started/install) `3.47.1` (or FVM using `.fvmrc`); the current Dart SDK constraint is `^3.13.1`
-- Supported desktop/mobile platform toolchain, for example Windows C++ build tools for Windows desktop
+- Supported desktop/mobile platform toolchain:
+  - **Windows**: Visual Studio C++ desktop build tools
+  - **Linux**: `clang`, `cmake`, `ninja-build`, `pkg-config`, `libgtk-3-dev`, `liblzma-dev`, `libsqlite3-dev`, plus `xdg-desktop-portal` (or `zenity`/`kdialog` fallback) at runtime for native folder/file dialogs
+  - **Android**: Android SDK + JDK 17 (API 29+ / Android 10+ target for SAF). For signed release builds, copy `android/key.properties.example` to `android/key.properties` (gitignored) or set `BANDMOLE_KEYSTORE_*` environment variables. On Windows hosts where `PUB_CACHE` and this repository live on different drive letters (e.g. `C:\` and `F:\`), add `kotlin.incremental=false` to your local gitignored `android/local.properties`.
+  - **Web**: Compiles cleanly via `flutter build web` (JS + Wasm dry run verified); supports browser folder picking (File System Access API `showDirectoryPicker` with IndexedDB handle reconnect and `<input webkitdirectory>` session-only fallback), reading/editing/saving songs, browser-persisted gigs (`localStorage` with quota cache-pruning retry), and `.zip` backup export/import (see [Platform Review](docs/platform_review.md))
 
 ### Installation
 
@@ -259,3 +264,6 @@ Comprehensive product and technical documentation is maintained in the [`docs/`]
 - [Release 6 Technical Debt](docs/release_6_tech_debt.md) — Release 6 review, resolved fixes, verification baseline, and final-release sign-off items
 - [User Interface Polish](docs/user_interface_polish.md) — Implemented UI simplification, top application toolbar, Light/Dark mode toggle, and contextual controls
 - [Test Suite Review](docs/tests_review.md) — Soundness audit, 90% branch-coverage gate upgrade, hardened integration suites, and verified results
+- [Platform Implementations & Responsive Layout Review](docs/platform_review.md) — Cross-platform audit, mobile/tablet responsive fixes, Android SAF hardening, Web support, and multi-platform CI matrix
+- [Platform Review Technical Debt](docs/platform_review_tech_debt.md) — Post-implementation technical debt audit, solutions, and remaining hardware/CI sign-off items
+- [Multi-Platform Release Sign-Off Checklist](docs/release_signoff_checklist.md) — Executable verification runbook for the 7 CI jobs, physical Android 10+ SAF checks, multi-browser Web verification, and macOS/iPadOS Xcode testing

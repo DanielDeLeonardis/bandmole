@@ -463,13 +463,15 @@ class _MetadataReviewViewState extends ConsumerState<MetadataReviewView>
     return ListView(
       padding: const EdgeInsets.all(12),
       children: [
-        Row(
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 8,
+          runSpacing: 4,
           children: [
-            Expanded(
-              child: Text(
-                l10n.metadataReviewSection,
-                style: theme.textTheme.titleMedium,
-              ),
+            Text(
+              l10n.metadataReviewSection,
+              style: theme.textTheme.titleMedium,
             ),
             TextButton(
               key: const ValueKey<String>('metadata_select_missing_only'),
@@ -516,6 +518,7 @@ class _MetadataReviewViewState extends ConsumerState<MetadataReviewView>
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Checkbox(
                         key: ValueKey<String>(
@@ -531,9 +534,33 @@ class _MetadataReviewViewState extends ConsumerState<MetadataReviewView>
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(
-                              _fieldLabel(field),
-                              style: theme.textTheme.titleSmall,
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 4,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                Text(
+                                  _fieldLabel(field),
+                                  style: theme.textTheme.titleSmall,
+                                ),
+                                if (badgeText != null)
+                                  Chip(
+                                    visualDensity: VisualDensity.compact,
+                                    backgroundColor: hasExisting
+                                        ? theme.colorScheme.errorContainer
+                                        : theme.colorScheme.secondaryContainer,
+                                    label: Text(
+                                      badgeText,
+                                      style: TextStyle(
+                                        color: hasExisting
+                                            ? theme.colorScheme.onErrorContainer
+                                            : theme
+                                                  .colorScheme
+                                                  .onSecondaryContainer,
+                                      ),
+                                    ),
+                                  ),
+                              ],
                             ),
                             Text(
                               hasExisting
@@ -544,21 +571,6 @@ class _MetadataReviewViewState extends ConsumerState<MetadataReviewView>
                           ],
                         ),
                       ),
-                      if (badgeText != null)
-                        Chip(
-                          visualDensity: VisualDensity.compact,
-                          backgroundColor: hasExisting
-                              ? theme.colorScheme.errorContainer
-                              : theme.colorScheme.secondaryContainer,
-                          label: Text(
-                            badgeText,
-                            style: TextStyle(
-                              color: hasExisting
-                                  ? theme.colorScheme.onErrorContainer
-                                  : theme.colorScheme.onSecondaryContainer,
-                            ),
-                          ),
-                        ),
                     ],
                   ),
                   const SizedBox(height: 6),
@@ -620,6 +632,9 @@ class _MetadataReviewViewState extends ConsumerState<MetadataReviewView>
         const SingleActivator(LogicalKeyboardKey.keyF, control: true): () {
           _titleQueryFocus.requestFocus();
         },
+        const SingleActivator(LogicalKeyboardKey.keyF, meta: true): () {
+          _titleQueryFocus.requestFocus();
+        },
         const SingleActivator(LogicalKeyboardKey.escape): () {
           Navigator.of(context).pop();
         },
@@ -628,42 +643,57 @@ class _MetadataReviewViewState extends ConsumerState<MetadataReviewView>
         autofocus: true,
         child: Scaffold(
           appBar: AppBar(title: Text(l10n.metadataTitle)),
-          body: LayoutBuilder(
-            builder: (context, constraints) {
-              if (constraints.maxWidth >= _wideBreakpoint) {
-                return Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    SizedBox(
-                      width: (constraints.maxWidth * 0.42).clamp(320.0, 440.0),
-                      child: _buildSearchPane(prefs),
-                    ),
-                    const VerticalDivider(width: 1),
-                    Expanded(child: _buildReviewPane(prefs)),
-                  ],
-                );
-              }
-              return Column(
-                children: [
-                  TabBar(
-                    controller: _narrowTabController,
-                    tabs: [
-                      Tab(text: l10n.metadataSearchSection),
-                      Tab(text: l10n.metadataReviewSection),
+          body: SafeArea(
+            top: false,
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                if (constraints.maxWidth >= _wideBreakpoint) {
+                  return Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      SizedBox(
+                        width: (constraints.maxWidth * 0.42).clamp(
+                          320.0,
+                          440.0,
+                        ),
+                        child: _buildSearchPane(prefs),
+                      ),
+                      const VerticalDivider(width: 1),
+                      Expanded(
+                        child: Align(
+                          alignment: Alignment.topCenter,
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 960),
+                            child: _buildReviewPane(prefs),
+                          ),
+                        ),
+                      ),
                     ],
-                  ),
-                  Expanded(
-                    child: TabBarView(
+                  );
+                }
+                return Column(
+                  children: [
+                    TabBar(
                       controller: _narrowTabController,
-                      children: [
-                        _buildSearchPane(prefs),
-                        _buildReviewPane(prefs),
+                      labelPadding: const EdgeInsets.symmetric(horizontal: 8),
+                      tabs: [
+                        Tab(text: l10n.metadataSearchSection),
+                        Tab(text: l10n.metadataReviewSection),
                       ],
                     ),
-                  ),
-                ],
-              );
-            },
+                    Expanded(
+                      child: TabBarView(
+                        controller: _narrowTabController,
+                        children: [
+                          _buildSearchPane(prefs),
+                          _buildReviewPane(prefs),
+                        ],
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
           ),
           bottomNavigationBar: SafeArea(
             child: Column(

@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:bandmole/src/core/providers/app_settings_provider.dart';
 import 'package:bandmole/src/features/chordpro_editor/domain/chordpro_document.dart';
 import 'package:bandmole/src/features/chordpro_editor/presentation/providers/chordpro_song_store_provider.dart';
@@ -13,13 +11,13 @@ import 'package:bandmole/src/features/preferences/presentation/providers/app_the
 import 'package:bandmole/src/features/song_loader/domain/song.dart';
 import 'package:bandmole/src/features/song_loader/domain/song_file.dart';
 import 'package:bandmole/src/features/song_loader/domain/song_path_utils.dart';
-import 'package:bandmole/src/features/song_loader/data/android_saf_library.dart';
-import 'package:bandmole/src/features/song_loader/data/song_library_directory_picker.dart';
+import 'package:bandmole/src/features/song_loader/presentation/providers/song_library_directory_picker_provider.dart';
 import 'package:bandmole/src/features/song_loader/presentation/providers/song_library_scanner_provider.dart';
 import 'package:bandmole/src/features/song_loader/presentation/providers/song_loader_controller.dart';
+import 'package:bandmole/src/features/song_loader/presentation/providers/web_song_library_store_provider.dart';
 import 'package:bandmole/src/features/song_loader/presentation/widgets/song_loader_effects_listener.dart';
 import 'package:bandmole/src/navigation/app_routes.dart';
-import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -62,7 +60,7 @@ class _MainViewState extends ConsumerState<MainView>
   final Set<String> _expandedFolders = <String>{};
   List<SongFile> _songs = const <SongFile>[];
   bool _isRootUnavailable = false;
-  final AndroidSafLibrary _safLibrary = const AndroidSafLibrary();
+  bool _isWideLayout = false;
 
   AppLocalizations get _l10n =>
       Localizations.of<AppLocalizations>(context, AppLocalizations) ??
@@ -164,7 +162,7 @@ class _MainViewState extends ConsumerState<MainView>
       ref.read(autoScrollableTextProvider.notifier).setScrollSpeed(speed);
     }
     setState(() => _selectedSong = song);
-    if (MediaQuery.sizeOf(context).width >= _wideLayoutBreakpoint) {
+    if (_isWideLayout) {
       _widePanelTabController.animateTo(0);
     } else {
       _panelTabController.animateTo(1);
@@ -291,25 +289,10 @@ class _MainViewState extends ConsumerState<MainView>
     await _refreshSongs();
   }
 
-  Future<String?> _pickDirectoryDialog() async {
-    final l10n = _l10n;
-    if (Platform.isWindows) {
-      return SongLibraryDirectoryPickerHelper.pickWindowsDirectory(
-        title: l10n.selectSongLibraryFolder,
-        initialDirectory: _rootDir,
-        fallbackDirectory: Directory.current.path,
-      );
-    }
-
-    if (Platform.isAndroid) {
-      return _safLibrary.pickRoot(initialUri: _rootDir);
-    }
-
-    return FilePicker.getDirectoryPath(
-      dialogTitle: l10n.selectSongLibraryFolder,
-      initialDirectory: SongLibraryDirectoryPickerHelper.resolveInitialDirectory(
-        _rootDir,
-      ),
+  Future<String?> _pickDirectoryDialog() {
+    return ref.read(songLibraryDirectoryPickerProvider)(
+      title: _l10n.selectSongLibraryFolder,
+      initialDirectory: _rootDir,
     );
   }
 
@@ -329,7 +312,7 @@ class _MainViewState extends ConsumerState<MainView>
 
   void _closeGigSet() {
     ref.read(gigsControllerProvider.notifier).closeSet();
-    if (MediaQuery.sizeOf(context).width < _wideLayoutBreakpoint) {
+    if (!_isWideLayout) {
       _panelTabController.animateTo(0);
     }
   }
@@ -338,7 +321,7 @@ class _MainViewState extends ConsumerState<MainView>
     return SongPathUtils.relativePath(
       song,
       _rootDir,
-      caseInsensitive: Platform.isWindows,
+      caseInsensitive: !kIsWeb && defaultTargetPlatform == TargetPlatform.windows,
     );
   }
 
@@ -484,10 +467,14 @@ class _MainViewState extends ConsumerState<MainView>
 
   String _resolveFullPath(String relativePath) {
     final root = _rootDir;
-    if (root == null || root.isEmpty) return relativePath;
+    if (root == null || root.isEmpty || root.startsWith('content://')) {
+      return relativePath;
+    }
+    final separator =
+        !kIsWeb && defaultTargetPlatform == TargetPlatform.windows ? '\\' : '/';
     return root.endsWith('/') || root.endsWith('\\')
         ? '$root$relativePath'
-        : '$root${Platform.pathSeparator}$relativePath';
+        : '$root$separator$relativePath';
   }
 
   void _onSongSelectedFromGig(GigSong gigSong, int setIndex, int songIndex) {
@@ -561,22 +548,35 @@ class _MainViewState extends ConsumerState<MainView>
       onTap: setModeActive ? null : () => _onSongTapped(file),
     );
 
-    return Draggable<SongFile>(
-      data: file,
-      feedback: Material(
-        elevation: 4,
-        borderRadius: BorderRadius.circular(8),
-        color: Theme.of(context).colorScheme.primaryContainer,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          child: Text(
-            relativePath.split('/').last,
-            style: TextStyle(
-              color: Theme.of(context).colorScheme.onPrimaryContainer,
-            ),
+    final feedback = Material(
+      elevation: 4,
+      borderRadius: BorderRadius.circular(8),
+      color: Theme.of(context).colorScheme.primaryContainer,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        child: Text(
+          relativePath.split('/').last,
+          style: TextStyle(
+            color: Theme.of(context).colorScheme.onPrimaryContainer,
           ),
         ),
       ),
+    );
+    final isTouchPlatform =
+        !kIsWeb &&
+        (defaultTargetPlatform == TargetPlatform.android ||
+            defaultTargetPlatform == TargetPlatform.iOS);
+    if (isTouchPlatform) {
+      return LongPressDraggable<SongFile>(
+        data: file,
+        feedback: feedback,
+        childWhenDragging: Opacity(opacity: 0.5, child: tile),
+        child: tile,
+      );
+    }
+    return Draggable<SongFile>(
+      data: file,
+      feedback: feedback,
       childWhenDragging: Opacity(opacity: 0.5, child: tile),
       child: tile,
     );
@@ -615,8 +615,8 @@ class _MainViewState extends ConsumerState<MainView>
       child: Row(
         children: [
           Expanded(
-            child: SizedBox(
-              height: 44,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 44),
               child: TextField(
                 controller: _searchController,
                 onChanged: (query) => setState(() => _searchQuery = query),
@@ -666,7 +666,7 @@ class _MainViewState extends ConsumerState<MainView>
     if (selectedSong == null || selectedSong.text == null) {
       final theme = Theme.of(context);
       return Center(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -794,17 +794,34 @@ class _MainViewState extends ConsumerState<MainView>
         ? l10n.editorEditSong
         : l10n.editorConvertSong;
 
-    final closeSetButton = FilledButton.tonalIcon(
-      key: const ValueKey<String>('close_gig_set_button'),
-      style: FilledButton.styleFrom(
-        backgroundColor: colorScheme.errorContainer,
-        foregroundColor: colorScheme.onErrorContainer,
-        visualDensity: VisualDensity.compact,
-      ),
-      onPressed: _closeGigSet,
-      icon: const Icon(Icons.close, size: 18),
-      label: Text(l10n.closeSet),
-    );
+    final isVeryNarrow = MediaQuery.sizeOf(context).width < 380;
+    final closeSetButton = isVeryNarrow
+        ? Tooltip(
+            message: l10n.closeSet,
+            child: FilledButton.tonal(
+              key: const ValueKey<String>('close_gig_set_button'),
+              style: FilledButton.styleFrom(
+                backgroundColor: colorScheme.errorContainer,
+                foregroundColor: colorScheme.onErrorContainer,
+                visualDensity: VisualDensity.compact,
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                minimumSize: const Size(40, 36),
+              ),
+              onPressed: _closeGigSet,
+              child: const Icon(Icons.close, size: 18),
+            ),
+          )
+        : FilledButton.tonalIcon(
+            key: const ValueKey<String>('close_gig_set_button'),
+            style: FilledButton.styleFrom(
+              backgroundColor: colorScheme.errorContainer,
+              foregroundColor: colorScheme.onErrorContainer,
+              visualDensity: VisualDensity.compact,
+            ),
+            onPressed: _closeGigSet,
+            icon: const Icon(Icons.close, size: 18),
+            label: Text(l10n.closeSet),
+          );
 
     final themeToggleButton = IconButton(
       key: const ValueKey<String>('toolbar_theme_toggle_button'),
@@ -820,7 +837,6 @@ class _MainViewState extends ConsumerState<MainView>
     return AppBar(
       key: const ValueKey<String>('main_top_toolbar'),
       automaticallyImplyLeading: false,
-      toolbarHeight: 54,
       titleSpacing: 12,
       title: Row(
         mainAxisSize: MainAxisSize.min,
@@ -1020,10 +1036,11 @@ class _MainViewState extends ConsumerState<MainView>
 
     return LayoutBuilder(
       builder: (context, outerConstraints) {
-        final isCompactToolbar = outerConstraints.maxWidth < 600;
+        _isWideLayout = outerConstraints.maxWidth >= _wideLayoutBreakpoint;
+        final isCompactToolbar = outerConstraints.maxWidth < 680;
         final songList = treeEntries.isEmpty
             ? Center(
-                child: Padding(
+                child: SingleChildScrollView(
                   padding: const EdgeInsets.all(20),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
@@ -1139,6 +1156,22 @@ class _MainViewState extends ConsumerState<MainView>
                           ),
                         ),
                       ),
+                      if (kIsWeb &&
+                          !_isRootUnavailable &&
+                          !ref.watch(webSongLibraryStoreProvider).canWriteThrough) ...[
+                        const SizedBox(width: 6),
+                        Tooltip(
+                          message: l10n.webSessionOnlyLibraryHint,
+                          child: Icon(
+                            Icons.info_outline,
+                            key: const ValueKey<String>(
+                              'web_session_only_library_indicator',
+                            ),
+                            size: 16,
+                            color: colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
                     ],
                   ],
                 ),
@@ -1169,118 +1202,124 @@ class _MainViewState extends ConsumerState<MainView>
             isDarkMode: isDarkMode,
             isCompactToolbar: isCompactToolbar,
           ),
-          body: Padding(
-            padding: const EdgeInsets.all(10.0),
-            child: Column(
-              children: [
-                SongLoaderEffectsListener(onSongLoaded: _onSongLoaded),
-                Expanded(
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  if (constraints.maxWidth >= _wideLayoutBreakpoint) {
-                    final libraryWidth = (constraints.maxWidth * 0.34).clamp(
-                      300.0,
-                      380.0,
-                    );
-                    return Row(
-                      children: [
-                        SizedBox(
-                          width: libraryWidth,
-                          child: interactiveLibraryPanel,
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
+          body: SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.all(10.0),
+              child: Column(
+                children: [
+                  SongLoaderEffectsListener(onSongLoaded: _onSongLoaded),
+                  Expanded(
+                    child: LayoutBuilder(
+                      builder: (context, constraints) {
+                        if (_isWideLayout) {
+                          final libraryWidth = (constraints.maxWidth * 0.34)
+                              .clamp(300.0, 380.0);
+                          return Row(
                             children: [
-                              ExcludeFocus(
-                                excluding: setModeActive,
-                                child: AbsorbPointer(
-                                  key: const ValueKey<String>(
-                                    'panel_tabs_guard',
-                                  ),
-                                  absorbing: setModeActive,
-                                  child: TabBar(
-                                    controller: _widePanelTabController,
-                                    tabs: [
-                                      Tab(text: l10n.songTab),
-                                      Tab(
-                                        key: const ValueKey<String>('gigs_tab'),
-                                        text: l10n.gigsTab,
-                                      ),
-                                      Tab(
-                                        key: const ValueKey<String>(
-                                          'charts_tab',
-                                        ),
-                                        text: l10n.chartsTab,
-                                      ),
-                                    ],
-                                  ),
-                                ),
+                              SizedBox(
+                                width: libraryWidth,
+                                child: interactiveLibraryPanel,
                               ),
+                              const SizedBox(width: 12),
                               Expanded(
-                                child: TabBarView(
-                                  controller: _widePanelTabController,
-                                  physics: setModeActive
-                                      ? const NeverScrollableScrollPhysics()
-                                      : null,
+                                child: Column(
                                   children: [
-                                    _buildSongPanel(),
-                                    _buildGigsPanel(),
-                                    _buildChartsPanel(),
+                                    ExcludeFocus(
+                                      excluding: setModeActive,
+                                      child: AbsorbPointer(
+                                        key: const ValueKey<String>(
+                                          'panel_tabs_guard',
+                                        ),
+                                        absorbing: setModeActive,
+                                        child: TabBar(
+                                          controller: _widePanelTabController,
+                                          tabs: [
+                                            Tab(text: l10n.songTab),
+                                            Tab(
+                                              key: const ValueKey<String>(
+                                                'gigs_tab',
+                                              ),
+                                              text: l10n.gigsTab,
+                                            ),
+                                            Tab(
+                                              key: const ValueKey<String>(
+                                                'charts_tab',
+                                              ),
+                                              text: l10n.chartsTab,
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                    Expanded(
+                                      child: TabBarView(
+                                        controller: _widePanelTabController,
+                                        physics: setModeActive
+                                            ? const NeverScrollableScrollPhysics()
+                                            : null,
+                                        children: [
+                                          _buildSongPanel(),
+                                          _buildGigsPanel(),
+                                          _buildChartsPanel(),
+                                        ],
+                                      ),
+                                    ),
                                   ],
                                 ),
                               ),
                             ],
-                          ),
-                        ),
-                      ],
-                    );
-                  }
+                          );
+                        }
 
-                  return Column(
-                    children: [
-                      ExcludeFocus(
-                        excluding: setModeActive,
-                        child: AbsorbPointer(
-                          key: const ValueKey<String>('panel_tabs_guard'),
-                          absorbing: setModeActive,
-                          child: TabBar(
-                            controller: _panelTabController,
-                            tabs: [
-                              Tab(text: l10n.songsTab),
-                              Tab(text: l10n.songTab),
-                              Tab(
-                                key: const ValueKey<String>('gigs_tab'),
-                                text: l10n.gigsTab,
-                              ),
-                              Tab(
-                                key: const ValueKey<String>('charts_tab'),
-                                text: l10n.chartsTab,
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                      Expanded(
-                        child: TabBarView(
-                          controller: _panelTabController,
-                          physics: setModeActive
-                              ? const NeverScrollableScrollPhysics()
-                              : null,
+                        return Column(
                           children: [
-                            interactiveLibraryPanel,
-                            _buildSongPanel(),
-                            _buildGigsPanel(),
-                            _buildChartsPanel(),
+                            ExcludeFocus(
+                              excluding: setModeActive,
+                              child: AbsorbPointer(
+                                key: const ValueKey<String>('panel_tabs_guard'),
+                                absorbing: setModeActive,
+                                child: TabBar(
+                                  controller: _panelTabController,
+                                  labelPadding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                  ),
+                                  tabs: [
+                                    Tab(text: l10n.songsTab),
+                                    Tab(text: l10n.songTab),
+                                    Tab(
+                                      key: const ValueKey<String>('gigs_tab'),
+                                      text: l10n.gigsTab,
+                                    ),
+                                    Tab(
+                                      key: const ValueKey<String>('charts_tab'),
+                                      text: l10n.chartsTab,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                            Expanded(
+                              child: TabBarView(
+                                controller: _panelTabController,
+                                physics: setModeActive
+                                    ? const NeverScrollableScrollPhysics()
+                                    : null,
+                                children: [
+                                  interactiveLibraryPanel,
+                                  _buildSongPanel(),
+                                  _buildGigsPanel(),
+                                  _buildChartsPanel(),
+                                ],
+                              ),
+                            ),
                           ],
-                        ),
-                      ),
-                    ],
-                  );
-                },
+                        );
+                      },
+                    ),
+                  ),
+                ],
               ),
-            ),
-              ],
             ),
           ),
         );

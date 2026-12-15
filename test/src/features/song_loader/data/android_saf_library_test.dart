@@ -96,4 +96,56 @@ void main() {
       isTrue,
     );
   });
+
+  test('scanWithWarnings handles map payload with warnings and writeBytes validates URI', () async {
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method == 'scan') {
+        return {
+          'songs': [
+            {
+              'uri': 'content://library/document/two',
+              'displayPath': 'Encore/two.chopro',
+            },
+          ],
+          'warnings': ['Could not read Restricted/'],
+        };
+      }
+      if (call.method == 'writeBytes') {
+        expect(call.arguments, {
+          'uri': null,
+          'treeUri': 'content://library/root',
+          'relativePath': 'Encore/two.chopro',
+          'bytes': Uint8List.fromList([0xEF, 0xBB, 0xBF, 65]),
+          'overwrite': true,
+          'createSubfolders': true,
+        });
+        return 'content://library/document/written-bytes';
+      }
+      return null;
+    });
+
+    final scanResult = await const AndroidSafLibrary().scanWithWarnings(
+      'content://library/root',
+    );
+    expect(scanResult.songs.single.displayPath, 'Encore/two.chopro');
+    expect(scanResult.warnings, ['Could not read Restricted/']);
+
+    final savedUri = await const AndroidSafLibrary().writeBytes(
+      treeUri: 'content://library/root',
+      relativePath: 'Encore/two.chopro',
+      bytes: Uint8List.fromList([0xEF, 0xBB, 0xBF, 65]),
+      overwrite: true,
+      createSubfolders: true,
+    );
+    expect(savedUri, 'content://library/document/written-bytes');
+
+    messenger.setMockMethodCallHandler(channel, (call) async => null);
+    await expectLater(
+      () => const AndroidSafLibrary().writeBytes(
+        uri: 'content://library/document/two',
+        bytes: Uint8List.fromList([65]),
+      ),
+      throwsA(isA<StateError>()),
+    );
+  });
 }
