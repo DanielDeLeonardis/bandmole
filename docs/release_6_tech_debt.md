@@ -33,7 +33,7 @@ Resolved.
 
 ### R6-TD-03 (High): Android SAF import parity (all supported extensions, nested subfolder creation, and delete-on-rollback)
 Resolved in code *(device verification tracked in `FR-01`)*.
-- Updated [MainActivity.kt](../android/app/src/main/kotlin/com/example/bandmole/MainActivity.kt) so `writeSong` accepts all supported song extensions (`.cho`, `.crd`, `.chopro`, `.chordpro`, `.pro`, `.txt`), supports optional `createSubfolders = true` via `DocumentsContract.createDocument(..., MIME_TYPE_DIR, ...)`, and exposes a `deleteDocument` channel handler.
+- Updated [MainActivity.kt](../android/app/src/main/kotlin/com/bandmole/app/MainActivity.kt) so `writeSong` accepts all supported song extensions (`.cho`, `.crd`, `.chopro`, `.chordpro`, `.pro`, `.txt`), supports optional `createSubfolders = true` via `DocumentsContract.createDocument(..., MIME_TYPE_DIR, ...)`, and exposes a `deleteDocument` channel handler.
 - Updated [android_saf_library.dart](../lib/src/features/song_loader/data/android_saf_library.dart) and `_SafStagedSongImport` in [io_data_transfer_file_gateway.dart](../lib/src/features/data_transfer/data/io_data_transfer_file_gateway.dart) to pass `createSubfolders: true` for new imported songs and delete newly created SAF URIs during rollback.
 - Covered by unit tests in [android_saf_library_test.dart](../test/src/features/song_loader/data/android_saf_library_test.dart) and [data_transfer_service_test.dart](../test/src/features/data_transfer/data/data_transfer_service_test.dart).
 

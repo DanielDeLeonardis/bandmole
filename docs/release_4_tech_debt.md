@@ -39,7 +39,7 @@ Resolved.
 
 ### R4-TD-06: Decoupled `song_loader` scanner and deduplicated relative-path helpers
 Resolved for domain/data boundaries.
-- Removed `dart:io` from [song_library.dart](../lib/src/features/song_loader/domain/song_library.dart), introduced pure-Dart [song_library_scanner.dart](../lib/src/features/song_loader/domain/song_library_scanner.dart) with [io_song_library_scanner.dart](../lib/src/features/song_loader/data/io_song_library_scanner.dart) (capturing per-directory `FileSystemException` warnings surfaced via snackbar) and [unsupported_song_library_scanner.dart](../lib/src/features/song_loader/data/unsupported_song_library_scanner.dart) behind conditional providers.
+- Removed `dart:io` from [song_library.dart](../lib/src/features/song_loader/domain/song_library.dart), introduced pure-Dart [song_library_scanner.dart](../lib/src/features/song_loader/domain/song_library_scanner.dart) with [io_song_library_scanner.dart](../lib/src/features/song_loader/data/io_song_library_scanner.dart) (capturing per-directory `FileSystemException` warnings surfaced via snackbar) and `unsupported_song_library_scanner.dart` *(later replaced by [web_song_library_scanner.dart](../lib/src/features/song_loader/data/web_song_library_scanner.dart))* behind conditional providers.
 - Extracted [song_path_utils.dart](../lib/src/features/song_loader/domain/song_path_utils.dart) (`SongPathUtils.relativePath`) and removed duplicated `_relativeSongPath` methods from `main_view.dart`, `gigs_panel_view.dart`, and `song_relink_dialog.dart`.
 
 ### R4-TD-07 (Localized dialogs & coverage tests)

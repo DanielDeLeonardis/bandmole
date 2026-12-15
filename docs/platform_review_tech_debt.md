@@ -88,7 +88,7 @@ This post-implementation audit identified **10 technical debt items and outstand
   2. Add optional `List<FretboardBarre> barres` to `SongChordDefinition` (populated from `ChordChart.barres` in `buildTransposedChordDefinitionResolver`) and forward it into `FretboardDiagramSpec` inside `_ChordDiagramCard`.
 
 #### PTD-07 — Android Build Config (`kotlin.incremental=false`) & Placeholder Application Identifiers
-- **Location**: [android/gradle.properties:8](../android/gradle.properties#L8), [android/app/build.gradle.kts:8, 19, 32-38](../android/app/build.gradle.kts#L8), [MainActivity.kt:1](../android/app/src/main/kotlin/com/example/bandmole/MainActivity.kt#L1), [linux/CMakeLists.txt:10](../linux/CMakeLists.txt#L10), `ios/Runner.xcodeproj/project.pbxproj`, `macos/Runner.xcodeproj/project.pbxproj`
+- **Location**: [android/gradle.properties](../android/gradle.properties), [android/app/build.gradle.kts](../android/app/build.gradle.kts), [MainActivity.kt:1](../android/app/src/main/kotlin/com/bandmole/app/MainActivity.kt#L1), [linux/CMakeLists.txt:10](../linux/CMakeLists.txt#L10), `ios/Runner.xcodeproj/project.pbxproj`, `macos/Runner.xcodeproj/project.pbxproj`
 - **Issue**:
   1. `kotlin.incremental=false` was added globally in `android/gradle.properties` to avoid Kotlin's cross-drive Windows bug (`C:\` Pub Cache vs `F:\` repo root), which disables incremental Kotlin compilation even on macOS/Linux/CI and single-drive Windows setups.
   2. All native targets still use the Flutter template identifier `com.example.bandmole`, and Android release builds still sign with the debug keystore.
@@ -120,9 +120,9 @@ This post-implementation audit identified **10 technical debt items and outstand
 
 #### PTD-10 — Unused `unsupported_*.dart` Production Classes
 - **Location**:
-  - [unsupported_song_library_scanner.dart](../lib/src/features/song_loader/data/unsupported_song_library_scanner.dart)
-  - [unsupported_chordpro_song_store.dart](../lib/src/features/chordpro_editor/data/unsupported_chordpro_song_store.dart)
-  - [unsupported_data_transfer_file_gateway.dart](../lib/src/features/data_transfer/data/unsupported_data_transfer_file_gateway.dart)
+  - `lib/src/features/song_loader/data/unsupported_song_library_scanner.dart` *(removed)*
+  - `lib/src/features/chordpro_editor/data/unsupported_chordpro_song_store.dart` *(removed)*
+  - `lib/src/features/data_transfer/data/unsupported_data_transfer_file_gateway.dart` *(removed)*
   - [unsupported_song_file_picker.dart](../lib/src/features/song_loader/data/unsupported_song_file_picker.dart) (only referenced in `song_repository_provider_stub.dart`, where `MainView` never invokes single-file picking)
 - **Issue**: Following Phase 5 Web implementation, three `Unsupported*` classes are no longer wired in any production provider and exist only as test-covered dead code.
 - **Recommended Solution**: Remove `UnsupportedSongLibraryScanner`, `UnsupportedChordProSongStore`, and `UnsupportedDataTransferFileGateway` (replacing the one test override in `main_view_test.dart:1372` with a local test double), or keep them intentionally documented only if another non-IO/non-Web embedder target is planned.
