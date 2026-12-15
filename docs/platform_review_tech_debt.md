@@ -131,9 +131,9 @@ This post-implementation audit identified **10 technical debt items and outstand
 
 ## 3. Outstanding Verification & Release Sign-Off Items
 
-These items are **not code defects**, but remain **open verification gates** before tagging a multi-platform release:
+These items are **not code defects**, but remain **open external verification gates** before tagging a multi-platform release. Step-by-step execution instructions and sign-off tables are maintained in [release_signoff_checklist.md](release_signoff_checklist.md):
 
-1. **Remote GitHub Actions CI Run**: Push the branch / open a PR so GitHub Actions executes and passes all 7 jobs in [.github/workflows/quality.yml](../.github/workflows/quality.yml):
+1. **Remote GitHub Actions CI Run**: Push `platform_review` (`git push -u origin platform_review` from an SSH/HTTPS-authenticated shell; commit `f584105` is ready locally) so GitHub Actions executes and passes all 7 jobs in [.github/workflows/quality.yml](../.github/workflows/quality.yml):
    - `flutter` (`ubuntu-latest`: `dart analyze`, `flutter test --coverage --branch-coverage`, 90% branch gate)
    - `windows-integration` (`windows-latest`: `release_1..6_workflow_test.dart -d windows`)
    - `android-build` (`ubuntu-latest`: `flutter build apk --debug`)
@@ -141,13 +141,13 @@ These items are **not code defects**, but remain **open verification gates** bef
    - `web-build` (`ubuntu-latest`: `flutter build web --no-pub`)
    - `ios-build` (`macos-latest`: `flutter build ios --debug --no-codesign`)
    - `macos-build` (`macos-latest`: `flutter build macos --debug`)
-2. **Android 10+ Physical Device Manual Sign-Off**:
-   - Select a shared-storage folder via SAF, verify recursive scan and song playback, force-stop & reboot the device, and confirm the persisted SAF grant still opens the library.
-   - Verify `.chopro` creation, in-place shorter overwrite (confirming no trailing stale bytes on API 29+), `.txt` → `.chopro` conversion, ZIP backup export/import/rollback, and live MusicBrainz HTTPS lookup.
+2. **Android 10+ Physical Device Manual Sign-Off** *(emulator baseline passed)*:
+   - **Verified on Android 11 emulator (`BandMole_Phone_API_30`, API 30)**: `com.bandmole.app` APK install, launch, `am force-stop`, cold relaunch (0 runtime errors), and `flutter test integration_test/release_1_workflow_test.dart -d emulator-5554` (**2/2 PASS**).
+   - **Still open on a physical Android 10+ device**: Select a shared-storage folder via SAF, verify recursive scan and song playback, force-stop & reboot the physical device, confirm persisted SAF grant reopens the library, and verify `.chopro` creation, in-place shorter overwrite (zero trailing stale bytes on API 29+), `.txt` → `.chopro` conversion, ZIP backup export/import/rollback, and live MusicBrainz HTTPS lookup.
 3. **Web Multi-Browser Verification**:
-   - Verify Firefox & Safari `<input webkitdirectory>` fallback and `.zip` Blob download after applying **PTD-04**, plus MusicBrainz lookup behavior under browser CORS (**PTD-01**).
+   - Verify Chrome/Edge (`showDirectoryPicker`, IndexedDB reconnect, `.zip` Blob download, live MusicBrainz CORS under **PTD-01**) and Firefox/Safari (`<input webkitdirectory>` fallback, cancel behavior, session-only indicator, and `.zip` Blob download under **PTD-04**).
 4. **Interactive macOS / iPadOS Verification**:
-   - Build and run on a Mac with Xcode (iPad Simulator & macOS desktop) once Apple targets are prioritized and **PTD-08** bookmarks are implemented.
+   - Build and run on a Mac with Xcode (iPad Simulator & macOS desktop) to interactively verify **PTD-08** security-scoped bookmarks across app restarts and iPadOS touch layouts.
 
 ---
 
