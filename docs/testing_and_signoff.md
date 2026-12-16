@@ -1,7 +1,8 @@
 # Testing Strategy, Coverage Policy & Release Sign-Off
 
 > Last updated: 2026-12-16  
-> Quality gate: `dart analyze` **0 issues** · **≥ 90.0%** per-area branch coverage across all 10 tracked areas · 6 functional integration suites · 7 GitHub Actions CI jobs.
+> Quality gate: `dart analyze` **0 issues** · **≥ 90.0%** per-area branch coverage across all 10 tracked areas · 6 functional integration suites · 7 GitHub Actions CI jobs.  
+> For feature-by-feature manual QA test cases, see the [Functional Test Plan](functional_test_plan.md).
 
 ---
 

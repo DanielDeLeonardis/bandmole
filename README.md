@@ -1,6 +1,6 @@
 # BandMole
 
-Start here: [Docs index](docs/index.md)
+Start here: [User Guide](docs/user_guide.md) · [Functional Test Plan](docs/functional_test_plan.md) · [Docs index](docs/index.md)
 
 ---
 
@@ -246,6 +246,8 @@ Android library access uses a persisted Storage Access Framework tree grant. The
 
 Comprehensive product and technical documentation is maintained in the [`docs/`](docs/index.md) directory:
 
+- [User Guide](docs/user_guide.md) — Step-by-step illustrated user walkthrough with 17 screenshots, platform notes, and keyboard shortcuts
+- [Functional Test Plan](docs/functional_test_plan.md) — Feature-by-feature manual QA test cases and master end-to-end test sweep checklist
 - [Documentation Index](docs/index.md) — Directory map and live feature/platform status matrix
 - [Requirements & Product Scope](docs/requirements.md) — Product goals, feature specifications, acceptance criteria, and cross-cutting technical requirements
 - [Architecture](docs/architecture.md) — Component breakdown, state flows, layered architecture, and UI conventions

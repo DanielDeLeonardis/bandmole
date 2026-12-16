@@ -1,7 +1,7 @@
 # BandMole Documentation
 
 > Start here for an overview of BandMole's documentation and current implementation status.  
-> For end-user instructions and screenshots, see [README.md](../README.md).
+> For step-by-step end-user instructions and screenshots, see the [User Guide](./user_guide.md) or [README.md](../README.md); for manual QA checklists, see the [Functional Test Plan](./functional_test_plan.md).
 
 ---
 
@@ -9,6 +9,8 @@
 
 | Document | Purpose |
 | --- | --- |
+| [User Guide](./user_guide.md) | Illustrated end-user walkthrough with 17 screenshots, platform notes, and keyboard shortcuts. |
+| [Functional Test Plan](./functional_test_plan.md) | Feature-by-feature manual QA test cases and end-to-end functional test sweep checklist. |
 | [Requirements & Product Scope](./requirements.md) | Product goals, non-goals, feature specifications, acceptance criteria, and cross-cutting technical requirements. |
 | [Architecture](./architecture.md) | System layers, Riverpod state management, unified SQLite & Web persistence, data/control flows, and UI design conventions. |
 | [Multi-Platform & Responsive Design](./platforms.md) | Platform matrix (Windows, Android, Linux, Web, macOS, iOS), native file/bookmark integrations, build config, and responsive layout rules. |
