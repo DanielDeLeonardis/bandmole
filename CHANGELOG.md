@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- **Functional Integration Test Reorganization & Documentation Consolidation**:
+  - Renamed the 6 integration test suites in `integration_test/` by functionality (`song_library_and_playback_test.dart`, `gigs_and_sets_test.dart`, `chordpro_editor_test.dart`, `song_charts_test.dart`, `metadata_import_test.dart`, `data_transfer_test.dart`) and updated `.github/workflows/quality.yml`, `README.md`, `AGENTS.md`, and `docs/`.
+  - Merged all 7 per-release and platform technical debt files into a single `docs/tech_debt.md`, and consolidated `docs/` into 6 core living documents (`index.md`, `requirements.md`, `architecture.md`, `platforms.md`, `testing_and_signoff.md`, `tech_debt.md`).
+
 ### Added
 - **Multi-Platform Readiness, Android SAF Hardening & Responsive Layouts (`docs/platform_review.md`)**:
   - Added automated multi-viewport responsive regression coverage in `test/responsive_layout_matrix_test.dart` covering phone portrait (`320×568`, `360×640`, `390×844`), phone landscape (`640×360`, `844×390`), tablet & `960–979px` boundary (`600×960`, `768×1024`, `970×720`, `1024×768`), desktop/ultra-wide (`1280×720`, `2560×1440`), software keyboard open (`viewInsets.bottom: 280`), and `1.5x`/`2.0x` text scaling across all 8 views and dialogs.

@@ -26,7 +26,7 @@ void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
   testWidgets(
-    'Release 6 exports full ZIP backup and selectively restores with conflict resolution and identical-song reuse',
+    'Data transfer exports full ZIP backup and selectively restores with conflict resolution and identical-song reuse',
     skip: Platform.isAndroid || Platform.isIOS,
     (tester) async {
       final tempDir = await Directory.systemTemp.createTemp('bandmole_r6_it');

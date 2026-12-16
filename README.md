@@ -81,7 +81,7 @@ BandMole implements:
 - **Release 5 (Metadata)**: Rate-limited MusicBrainz lookup with `Retry-After` handling, unified SQLite offline caching (with LRU/TTL pruning and work-credits cache), mandatory review UI with directive preview, configurable preferences, and attribution. *(Desktop verified; Android device verification remains open.)*
 - **Release 6 (Data Import and Export)**: Full and granular `.zip` backup and restore for gigs/sets, favorite chord charts, global custom directives, portable settings, and relative-path song files, with schema-version migration hooks, strict path validation, silent reuse of identical songs, interactive conflict resolution (`Overwrite`, `Skip`, `Overwrite All`, `Skip All`, `Cancel`), broken-link warnings, and atomic SQLite + staged file rollback. *(Desktop verified; Android SAF device verification remains open.)*
 
-See the [roadmap](docs/roadmap.md) and the release technical debt registers under [`docs/`](docs/index.md) for details and verification limits.
+See the [Documentation Index](docs/index.md) for the live feature/platform matrix and [Technical Debt & Decisions](docs/tech_debt.md) for verification limits and deferred items.
 
 ---
 
@@ -169,7 +169,7 @@ lib/
   - **Windows**: Visual Studio C++ desktop build tools
   - **Linux**: `clang`, `cmake`, `ninja-build`, `pkg-config`, `libgtk-3-dev`, `liblzma-dev`, `libsqlite3-dev`, plus `xdg-desktop-portal` (or `zenity`/`kdialog` fallback) at runtime for native folder/file dialogs
   - **Android**: Android SDK + JDK 17 (API 29+ / Android 10+ target for SAF). For signed release builds, copy `android/key.properties.example` to `android/key.properties` (gitignored) or set `BANDMOLE_KEYSTORE_*` environment variables. On Windows hosts where `PUB_CACHE` and this repository live on different drive letters (e.g. `C:\` and `F:\`), add `kotlin.incremental=false` to your local gitignored `android/local.properties`.
-  - **Web**: Compiles cleanly via `flutter build web` (JS + Wasm dry run verified); supports browser folder picking (File System Access API `showDirectoryPicker` with IndexedDB handle reconnect and `<input webkitdirectory>` session-only fallback), reading/editing/saving songs, browser-persisted gigs (`localStorage` with quota cache-pruning retry), and `.zip` backup export/import (see [Platform Review](docs/platform_review.md))
+  - **Web**: Compiles cleanly via `flutter build web` (JS + Wasm dry run verified); supports browser folder picking (File System Access API `showDirectoryPicker` with IndexedDB handle reconnect and `<input webkitdirectory>` session-only fallback), reading/editing/saving songs, browser-persisted gigs (`localStorage` with quota cache-pruning retry), and `.zip` backup export/import (see [Multi-Platform & Responsive Design](docs/platforms.md))
 
 ### Installation
 
@@ -214,34 +214,29 @@ powershell -ExecutionPolicy Bypass -File tool/coverage.ps1
 ```
 The gate requires LCOV `BRDA` branch records and exits clearly when the active collector only emits line coverage.
 
-Run the Release 1 integration workflow on a connected platform:
+Run the functional integration suites on a connected platform:
 ```bash
-flutter test integration_test/release_1_workflow_test.dart -d windows
-flutter test integration_test/release_1_workflow_test.dart -d <android-device-id>
-```
-This runs against an isolated unified `BandMoleDatabase` and exercises recursive scanning, search, song playback/scroll/font controls, Light/Dark toolbar persistence, keyboard focus traversal, and unavailable persisted root recovery.
+# Song library scanning, playback, scrolling, Light/Dark toggle & unavailable root recovery
+flutter test integration_test/song_library_and_playback_test.dart -d windows
+flutter test integration_test/song_library_and_playback_test.dart -d <android-device-id>
 
-Run the Release 2 gig/set workflow on Windows:
-```bash
-flutter test integration_test/release_2_workflow_test.dart -d windows
-```
-This exercises setlist CRUD, song/set reordering, Set Mode locking, Next/Previous navigation, contextual **Close set**, unified SQLite reopening, broken-link manual relinking, and keyboard-only gig/set creation.
+# Gigs, sets, Set Mode locking, cross-set navigation, broken-link relinking & keyboard use
+flutter test integration_test/gigs_and_sets_test.dart -d windows
 
-Run the Release 3 desktop editor round-trip:
-```bash
-flutter test integration_test/release_3_workflow_test.dart -d windows
-```
-This exercises read-only `.txt` conversion, keyboard section reordering, unified SQLite custom-directive persistence, `Ctrl+S`/`Esc` shortcuts, gig broken-link refresh, `scroll_speed` reload, and explicit overwrite confirmation.
+# ChordPro editor, plain-text conversion, outline reordering, SQLite directives & overwrite guard
+flutter test integration_test/chordpro_editor_test.dart -d windows
 
-Run the Release 4 (Song Charts), Release 5 (Metadata), and Release 6 (Data Import and Export) workflows on Windows:
-```bash
-flutter test integration_test/release_4_workflow_test.dart -d windows
-flutter test integration_test/release_5_workflow_test.dart -d windows
-flutter test integration_test/release_6_workflow_test.dart -d windows
-```
-Release 4 exercises performance chord popovers, built-in and dynamically generated chord searches across guitar, ukulele, and bass guitar, unified aspect filtering, keyboard shortcuts (`Alt+1/3`, `Esc`), All-Instruments favorites, Left-handed mode persistence, and unified SQLite favorites reopen. Release 5 exercises the unified `BandMoleDatabase`, MusicBrainz lookup/review, fill-missing-first defaults, repeated composer/lyricist directive writes, SQLite offline cache fallback, and cancel safety. Release 6 exercises full ZIP backup export, local edits, selective restore with conflict resolution (`Overwrite All`), silent reuse of identical local song files, and atomic SQLite + file persistence.
+# Song Charts search, left-handed mode, shortcuts, chord popovers & SQLite favorites
+flutter test integration_test/song_charts_test.dart -d windows
 
-The 90% branch-coverage gate is enforced by `tool/check_coverage.dart` across `core`, all 8 active feature areas (`song_loader`, `lyrics_scroller`, `preferences`, `song_groups`, `chordpro_editor`, `song_charts`, `metadata`, `data_transfer`), and shared `navigation` (10 areas total). See [Test Suite Review](docs/tests_review.md) for the verified baseline.
+# MusicBrainz metadata import, review, repeated directives, SQLite cache & safe cancel
+flutter test integration_test/metadata_import_test.dart -d windows
+
+# Full and selective ZIP backup export, conflict resolution & atomic restore
+flutter test integration_test/data_transfer_test.dart -d windows
+```
+
+All integration suites run against isolated unified `BandMoleDatabase` instances. The 90% branch-coverage gate is enforced by `tool/check_coverage.dart` across `core`, all 8 active feature areas (`song_loader`, `lyrics_scroller`, `preferences`, `song_groups`, `chordpro_editor`, `song_charts`, `metadata`, `data_transfer`), and shared `navigation` (10 areas total). See [Testing & Release Sign-Off](docs/testing_and_signoff.md) for the verified coverage baseline and multi-platform sign-off checklist.
 
 Android library access uses a persisted Storage Access Framework tree grant. The device workflow should select a shared-storage folder, verify nested song browsing and loading, force-stop and relaunch, then verify the same root remains available. Cancelled selections and revoked grants are surfaced as recoverable warnings and can be reselected through the folder button.
 
@@ -251,19 +246,9 @@ Android library access uses a persisted Storage Access Framework tree grant. The
 
 Comprehensive product and technical documentation is maintained in the [`docs/`](docs/index.md) directory:
 
-- [Documentation Index](docs/index.md) — Directory map and reading guide
-- [Roadmap](docs/roadmap.md) — Release sequence, milestones, and priority tiers
-- [Product Requirements Document](docs/prd.md) — Product goals, scope, and technical constraints
-- [Requirements](docs/requirements.md) — Detailed feature specifications, success criteria, and edge cases
-- [Architecture](docs/architecture.md) — Component breakdown, state flows, and layered architecture
-- [Architecture Recommendations](docs/architecture_recommendations.md) — Modularity guidelines and implemented refactoring roadmap
-- [Release 2 Technical Debt](docs/release_2_tech_debt.md) — Resolved cross-cutting findings and verification limits
-- [Release 3 Technical Debt](docs/release_3_tech_debt.md) — Final Release 3 review, resolved findings, verification baseline, and remaining open items
-- [Release 4 Technical Debt](docs/release_4_tech_debt.md) — Release 4 review, resolved findings, implemented improvements, verification baseline, and remaining items
-- [Release 5 Technical Debt](docs/release_5_tech_debt.md) — Release 5 review, unified SQLite consolidation, resolved findings, hard-coded values DB audit, and verification baseline
-- [Release 6 Technical Debt](docs/release_6_tech_debt.md) — Release 6 review, resolved fixes, verification baseline, and final-release sign-off items
-- [User Interface Polish](docs/user_interface_polish.md) — Implemented UI simplification, top application toolbar, Light/Dark mode toggle, and contextual controls
-- [Test Suite Review](docs/tests_review.md) — Soundness audit, 90% branch-coverage gate upgrade, hardened integration suites, and verified results
-- [Platform Implementations & Responsive Layout Review](docs/platform_review.md) — Cross-platform audit, mobile/tablet responsive fixes, Android SAF hardening, Web support, and multi-platform CI matrix
-- [Platform Review Technical Debt](docs/platform_review_tech_debt.md) — Post-implementation technical debt audit, solutions, and remaining hardware/CI sign-off items
-- [Multi-Platform Release Sign-Off Checklist](docs/release_signoff_checklist.md) — Executable verification runbook for the 7 CI jobs, physical Android 10+ SAF checks, multi-browser Web verification, and macOS/iPadOS Xcode testing
+- [Documentation Index](docs/index.md) — Directory map and live feature/platform status matrix
+- [Requirements & Product Scope](docs/requirements.md) — Product goals, feature specifications, acceptance criteria, and cross-cutting technical requirements
+- [Architecture](docs/architecture.md) — Component breakdown, state flows, layered architecture, and UI conventions
+- [Multi-Platform & Responsive Design](docs/platforms.md) — Platform matrix (Windows, Android, Linux, Web, macOS, iOS), native integrations, and responsive layout rules
+- [Testing & Release Sign-Off](docs/testing_and_signoff.md) — Unit/widget/functional integration suites, 90% branch-coverage gate, CI matrix, and manual hardware/browser sign-off checklist
+- [Technical Debt & Decisions](docs/tech_debt.md) — Consolidated register of open technical debt, deferred enhancements, hard-coded-values database status, and resolved engineering decisions

@@ -25,7 +25,7 @@ void main() {
   });
 
   testWidgets(
-    'Release 2 creates, orders, navigates set mode, relinks broken songs, and restores from unified SQLite',
+    'Gigs and sets create, order, navigate set mode, relink broken songs, and restore from unified SQLite',
     (tester) async {
       addTearDown(() => tester.binding.setSurfaceSize(null));
       await tester.binding.setSurfaceSize(const Size(1280, 900));
@@ -307,7 +307,7 @@ void main() {
     },
   );
 
-  testWidgets('Release 2 gig and set creation supports keyboard-only use', (
+  testWidgets('Gig and set creation supports keyboard-only use', (
     tester,
   ) async {
     addTearDown(() => tester.binding.setSurfaceSize(null));
