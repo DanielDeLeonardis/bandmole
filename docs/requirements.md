@@ -1,14 +1,35 @@
-# Requirements
+# Product & Feature Requirements
 
 ## Product Overview
 
-BandMole is an offline-first song management and performance app for solo musicians and bands, with the primary focus on an individual musician. Core features must remain available when network access is not available. Network-enabled features should degrade gracefully to offline-only behavior.
+BandMole is an offline-first song management and performance application for solo musicians and bands, with the primary emphasis on an individual musician workflow. Core features remain fully usable without network access, and network-backed features degrade gracefully offline.
 
-> Current implementation status: Releases 1, 2, 4, 5, and 6 are implemented on desktop for the song library, lyric playback, gig/set workflows, Song Charts (guitar, bass guitar, ukulele), MusicBrainz Metadata lookup/review, and Data Import and Export (with Linux, Web, and macOS/iOS bookmark support implemented under `com.bandmole.app`); physical Android SAF device write verification for Releases 3 and 6 remains open. See [Release 2 Technical Debt](release_2_tech_debt.md), [Release 3 Technical Debt](release_3_tech_debt.md), [Release 4 Technical Debt](release_4_tech_debt.md), [Release 5 Technical Debt](release_5_tech_debt.md), [Release 6 Technical Debt](release_6_tech_debt.md), [Platform Review](platform_review.md), [Platform Review Technical Debt](platform_review_tech_debt.md), and [Release Sign-Off Checklist](release_signoff_checklist.md) for cross-cutting verification limits and sign-off gates.
+> **Implementation status:** All six core feature areas (Songs Panel & Lyrics Performance, Song Groups, ChordPro Editor, Song Charts, MusicBrainz Metadata Import, and Data Import/Export) are implemented across Windows, Linux, Android, and Web (`com.bandmole.app`), with macOS/iOS configurations and security-scoped bookmarks in place. See [index.md](index.md) for the live feature/platform matrix, [tech_debt.md](tech_debt.md) for deferred items and known limits, and [testing_and_signoff.md](testing_and_signoff.md) for remaining external hardware/CI sign-off gates.
 
-## Release Plan
+### Product Goals
+- Help musicians organize local lyric and ChordPro song libraries.
+- Build, reorder, and perform gig setlists with stage-safe Set Mode locking.
+- Author, preview, outline, and safely convert plain-text songs to ChordPro 6.101.
+- Look up, generate, and favorite chord diagrams/voicings/fingerings for Guitar, Bass Guitar, and Ukulele.
+- Enrich songs with reviewed, rate-limited, cached MusicBrainz metadata.
+- Export and restore libraries portably via validated `.zip` archives with conflict protection and atomic rollback.
 
-Each major feature area is planned as a separate release for the first-release platforms. Every release includes both user-facing success criteria and implementation-level acceptance checks.
+### Non-Goals (Current Scope)
+- Multiple simultaneous root song libraries.
+- Full screen-reader accessibility at launch (deferred to a later pass; see **TD-01** in [tech_debt.md](tech_debt.md)).
+- Automatic metadata overwriting without user review.
+- Unsupported instruments beyond Guitar, Bass Guitar, and Ukulele.
+- Speculative AI conversion that guesses beyond the source material.
+
+### Target Users & Priority Tiers
+- **Target users**: Solo musicians managing personal songbooks, bands planning shared setlists, and performers authoring/cleaning up ChordPro charts.
+- **Priority 0**: Offline app shell, persistent SQLite storage, Songs Panel & Lyrics Scroller, Song Groups (Gigs & Sets).
+- **Priority 1**: ChordPro Editor, Song Charts.
+- **Priority 2**: MusicBrainz Metadata Import, Data Import/Export (ZIP Backup & Restore), multi-platform expansion (Linux, Web, macOS/iOS).
+
+## Feature Specifications
+
+Every feature area below defines both user-facing success criteria and implementation-level acceptance checks.
 
 ## Release 1: Songs Panel
 
@@ -133,7 +154,7 @@ Failure cases and edge cases:
 
 ## Release 3: ChordPro Editor
 
-Status: implemented on desktop with full Release 3 ChordPro 6.101 directive support, conservative conversion with ambiguity notices, chord and directive palettes, SQLite-backed global and per-song custom directives, keyboard shortcuts and section reordering, read-only plain-text preview prior to conversion, explicit overwrite confirmation, gig broken-link refresh on save, and unsaved-change protection. Android SAF write validation on a physical/emulated Android device remains open; see [Release 3 Technical Debt](release_3_tech_debt.md).
+Status: implemented on desktop with full ChordPro 6.101 directive support, conservative conversion with ambiguity notices, chord and directive palettes, SQLite-backed global and per-song custom directives, keyboard shortcuts and section reordering, read-only plain-text preview prior to conversion, explicit overwrite confirmation, gig broken-link refresh on save, and unsaved-change protection. Physical Android SAF write sign-off remains open; see [Technical Debt](tech_debt.md) and [Testing & Release Sign-Off](testing_and_signoff.md).
 
 ### Goal
 
@@ -187,7 +208,7 @@ Failure cases and edge cases:
 
 ## Release 4: Song Charts
 
-Status: implemented with unified chord search across diagrams, voicings, and fingerings for guitar, bass guitar, and ukulele, curated built-in shapes, dynamic fretboard generation with multi-factor ranking and confidence/difficulty badges, SQLite-persisted favorites, persisted instrument/left-handed diagram mode, ChordPro 6.101 instrument-profile filtering, an integrated ChordPro Editor `{define}` picker, and performance tap-to-inspect chord popovers. See [Release 4 Technical Debt](release_4_tech_debt.md).
+Status: implemented with unified chord search across diagrams, voicings, and fingerings for guitar, bass guitar, and ukulele, curated built-in shapes, dynamic fretboard generation with multi-factor ranking and confidence/difficulty badges, SQLite-persisted favorites, persisted instrument/left-handed diagram mode, ChordPro 6.101 instrument-profile filtering, an integrated ChordPro Editor `{define}` picker, and performance tap-to-inspect chord popovers. See [Technical Debt](tech_debt.md).
 
 ### Goal
 
@@ -223,7 +244,7 @@ Failure cases and edge cases:
 
 ## Release 5: Metadata
 
-Status: implemented with rate-limited MusicBrainz recording/work lookup (`Retry-After` single retry), unified SQLite offline caching (with LRU/TTL pruning and work-credits cache), filename and manual search, configurable lookup preferences in `PreferenceView`, mandatory review (`MetadataReviewView` / `MetadataReviewController` via `/metadata` with inline directive preview), fill-missing-first defaults with explicit overwrite opt-in, manual editing on no-match, repeated `{composer}`/`{lyricist}` directive write-back (with UTF-8 BOM and `{meta: key: value}` support), and MusicBrainz attribution. See [Release 5 Technical Debt](release_5_tech_debt.md).
+Status: implemented with rate-limited MusicBrainz recording/work lookup (`Retry-After` single retry), unified SQLite offline caching (with LRU/TTL pruning and work-credits cache), filename and manual search, configurable lookup preferences in `PreferenceView`, mandatory review (`MetadataReviewView` / `MetadataReviewController` via `/metadata` with inline directive preview), fill-missing-first defaults with explicit overwrite opt-in, manual editing on no-match, repeated `{composer}`/`{lyricist}` directive write-back (with UTF-8 BOM and `{meta: key: value}` support), and MusicBrainz attribution. See [Technical Debt](tech_debt.md).
 
 ### Goal
 

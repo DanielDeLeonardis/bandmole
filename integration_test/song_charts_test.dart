@@ -20,7 +20,7 @@ void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
   testWidgets(
-    'Release 4 searches charts across instruments, filters views, toggles left-handed & shortcuts, opens song chord popover, and persists SQLite favorites',
+    'Song charts search across instruments, filter views, toggle left-handed & shortcuts, open song chord popover, and persist SQLite favorites',
     skip: Platform.isAndroid || Platform.isIOS,
     (tester) async {
       final tempDir = await Directory.systemTemp.createTemp(

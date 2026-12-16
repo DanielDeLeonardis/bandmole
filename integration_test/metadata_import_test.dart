@@ -74,7 +74,7 @@ void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
   testWidgets(
-    'Release 5 imports MusicBrainz metadata with review, repeated directives, SQLite cache offline fallback, and safe cancel',
+    'Metadata import searches MusicBrainz with review, writes repeated directives, falls back to SQLite cache offline, and cancels safely',
     skip: Platform.isAndroid || Platform.isIOS,
     (tester) async {
       final tempDir = await Directory.systemTemp.createTemp('bandmole_meta_it');

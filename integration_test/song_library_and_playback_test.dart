@@ -23,7 +23,7 @@ void main() {
   });
 
   testWidgets(
-    'Release 1 scans library recursively, opens and scrolls songs, persists Light/Dark toggle, and supports keyboard focus traversal',
+    'Song library scans recursively, opens and scrolls songs, persists Light/Dark toggle, and supports keyboard focus traversal',
     (tester) async {
       await tester.binding.setSurfaceSize(const Size(1280, 900));
       addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -126,7 +126,7 @@ void main() {
   );
 
   testWidgets(
-    'Release 1 surfaces unavailable persisted root guidance and recovers when folder is re-selected',
+    'Song library surfaces unavailable persisted root guidance and recovers when folder is re-selected',
     (tester) async {
       await tester.binding.setSurfaceSize(const Size(1280, 900));
       addTearDown(() => tester.binding.setSurfaceSize(null));

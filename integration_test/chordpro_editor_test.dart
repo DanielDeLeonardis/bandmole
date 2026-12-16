@@ -22,7 +22,7 @@ void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
   testWidgets(
-    'Release 3 converts, saves, overwrites, uses keyboard actions, persists directives in unified SQLite, and clears gig broken links',
+    'ChordPro editor converts, saves, overwrites, uses keyboard actions, persists directives in unified SQLite, and clears gig broken links',
     skip: Platform.isAndroid || Platform.isIOS,
     (tester) async {
       final tempDir = await Directory.systemTemp.createTemp(
