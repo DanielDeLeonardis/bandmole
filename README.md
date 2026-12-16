@@ -252,3 +252,4 @@ Comprehensive product and technical documentation is maintained in the [`docs/`]
 - [Multi-Platform & Responsive Design](docs/platforms.md) — Platform matrix (Windows, Android, Linux, Web, macOS, iOS), native integrations, and responsive layout rules
 - [Testing & Release Sign-Off](docs/testing_and_signoff.md) — Unit/widget/functional integration suites, 90% branch-coverage gate, CI matrix, and manual hardware/browser sign-off checklist
 - [Technical Debt & Decisions](docs/tech_debt.md) — Consolidated register of open technical debt, deferred enhancements, hard-coded-values database status, and resolved engineering decisions
+- [Extended Functionality Plan](docs/extended_functionality.md) — Phased specification and success criteria for upcoming editor, charts, music theory, licks, file hygiene, and online song discovery expansions

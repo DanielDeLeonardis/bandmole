@@ -14,6 +14,7 @@
 | [Multi-Platform & Responsive Design](./platforms.md) | Platform matrix (Windows, Android, Linux, Web, macOS, iOS), native file/bookmark integrations, build config, and responsive layout rules. |
 | [Testing & Release Sign-Off](./testing_and_signoff.md) | Unit, widget, and functional integration test suites, 90% branch-coverage policy, CI matrix, and manual hardware/browser sign-off checklist. |
 | [Technical Debt & Decisions](./tech_debt.md) | Consolidated register of open technical debt, deferred enhancements, hard-coded-values database status, and resolved engineering decisions. |
+| [Extended Functionality Plan](./extended_functionality.md) | Phased roadmap and success criteria for full ChordPro 6.101 authoring, smart text conversion, multi-instrument/alternate-tuning charts, theory studio (scales/modes/Circle of Fifths), licks, file character hygiene, and online ChordPro discovery. |
 | [Changelog](../CHANGELOG.md) | Chronological record of notable user-facing and engineering changes. |
 
 ---
