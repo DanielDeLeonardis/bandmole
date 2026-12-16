@@ -1,0 +1,118 @@
+# BandMole Functional Test Plan
+
+> Comprehensive manual QA test cases covering every user-facing feature, dialog, keyboard shortcut, responsive layout, and edge case in BandMole.  
+> For visual walkthroughs and UI screenshots referenced by each section, see the [User Guide](user_guide.md). For automated test suites, coverage gates, and CI/hardware release sign-off, see [Testing & Release Sign-Off](testing_and_signoff.md).
+
+---
+
+## 1. Song Library & Folder Management
+
+- [ ] **First launch:** Empty panel shows *"Choose a folder containing your ChordPro or text music files."* and the **Choose song library folder** button.
+- [ ] **Recursive scan:** Choose a folder containing nested subfolders with `.chopro`, `.txt`, and non-song files (e.g., `.pdf`); confirm only supported music files (`.cho`, `.crd`, `.chopro`, `.chordpro`, `.pro`, `.txt`) appear, sorted cleanly, with accurate song count.
+- [ ] **Cancel folder picker:** Open the folder picker and press **Cancel**; confirm the existing library and selected song remain unchanged.
+- [ ] **Search & `aA` toggle:** Filter by partial filename/folder name, verify case-insensitive match by default, enable **`aA`** to verify case-sensitive filtering, then clear search with `×`.
+- [ ] **Restart persistence:** Expand a subfolder, select a song, close and reopen BandMole; verify folder path, expanded state, and selected song restore.
+- [ ] **Unavailable root recovery:** Rename or temporarily move the selected library folder, relaunch BandMole, verify the unavailable-root banner and red folder indicator appear (zero crashes) while keeping the remembered path, then choose a valid folder to recover.
+
+---
+
+## 2. Song Performance View & Auto-Scrolling
+
+- [ ] **ChordPro vs. plain text:** Open a `.chopro` song (transpose buttons enabled, metadata chips and chords formatted) and then a `.txt` song (transpose resets to `0` and buttons disable; raw lyrics preserved).
+- [ ] **Auto-scroll lifecycle:** Tap **Play**, verify smooth downward scrolling; drag the lyrics manually and confirm scrolling pauses immediately; tap **Play** again and let it reach the bottom (auto-stops); tap **Go to start** and **Go to end** and verify boundary buttons disable at top/bottom.
+- [ ] **Short song guard:** Open a 3-line song that fits on one screen; confirm scroll speed controls disable automatically; increase font size until scrolling is needed and verify they re-enable.
+- [ ] **Default font size & `{scroll_speed}`:** Adjust font size and restart BandMole to confirm it persists; open a `.chopro` song declaring `{scroll_speed: 8}` and confirm speed updates automatically.
+- [ ] **Transposition & chord diagrams:** Transpose a song with `{key}` and `{define}` diagrams up `+1` / `+2` semitones; confirm lyric chords, `{key}` chip, and diagram cards all update (including barre capsules on chords like `F` or `A#`), then press **Reset** to return to the original key.
+- [ ] **Tap-to-inspect chord popover:** With scrolling paused, tap a chord above a lyric line; verify the chord diagram popover opens and lets you toggle favorite; verify tapping chords during active auto-scrolling does not open popovers.
+
+---
+
+## 3. Gigs, Sets & Stage Set Mode
+
+- [ ] **Unique titles:** Create gig `"Friday Live"`, then try creating `"  friday   live "` → confirm duplicate error rejects it. Perform the same check for duplicate set titles inside one gig.
+- [ ] **Duplicate song guard:** Add Song A to Set 1, then attempt adding Song A to Set 1 or Set 2 of the same gig → confirm duplicate-song warning appears.
+- [ ] **Reordering & numbering:** Add two sets and three songs; reorder sets and songs via arrows and drag-and-drop (long-press drag on mobile); verify set numbers auto-update and order persists after restart.
+- [ ] **Broken-link handling:** Delete or move an assigned song on disk, reopen BandMole, verify the song is highlighted in red with its relative path, then click **Relink** to point it at another song (or remove it with `×`).
+- [ ] **Set Mode lock & navigation:** Open the first song of Set 1 from a 2-set gig; verify Songs panel and panel tabs are locked (including keyboard focus and swipes) and **Close set** appears in the top toolbar; tap **Next** across the Set 1 → Set 2 boundary and **Previous** back; toggle Light/Dark mode while in Set Mode; click **Close set** and verify tabs/library unlock and **Close set** disappears.
+- [ ] **Delete gig safety:** Delete a gig (test **Cancel** first, then **Confirm**); verify the gig disappears while all song files remain untouched on disk.
+
+---
+
+## 4. ChordPro Editor & Plain-Text Conversion
+
+- [ ] **New song & save:** Create a new song, enter a filename, insert `{title}`, `{key}`, `{scroll_speed: 8}`, `{start_of_verse}`…`{end_of_verse}`, and chords; verify Live Preview and Outline update live; press `Ctrl+S` (`Cmd+S` on macOS) and verify the new `.chopro` appears in the Songs panel and opens with scroll speed `8`.
+- [ ] **Custom chord & directive persistence:** Add a custom chord (e.g., `Cmaj9`) and a global custom directive (e.g., `x_stage_cue`), restart BandMole, reopen Editor, and verify both persist (and test deleting a global custom directive).
+- [ ] **Outline reordering:** Reorder Verse 1 below Chorus using the outline move buttons; confirm both the source text and preview reflect Chorus before Verse 1.
+- [ ] **Insert `{define}` from Charts picker:** Click the Charts grid icon in the editor toolbar, search `Cm7` on Ukulele, tap the insert **`+`** button, and confirm `{define: Cm7 ...}` is inserted and rendered in the preview.
+- [ ] **Plain-text conversion safety:** Open a `.txt` song in Editor, verify typing is blocked until **Convert to ChordPro** is clicked, convert and save, verify a separate `.chopro` file is created and the original `.txt` file is completely unchanged. Re-convert and save again to confirm the **Overwrite** confirmation dialog appears.
+- [ ] **Gig broken-link sync on save:** Save a `.chopro` file matching a missing gig song path and confirm the broken link clears automatically in the Gigs panel.
+- [ ] **Unsaved-change guard:** Edit a song without saving, press `Esc`, click **Cancel** (stays in editor), press `Esc` again and click **Discard** (returns to MainView without modifying the file).
+
+---
+
+## 5. Chord Charts (Guitar, Bass Guitar & Ukulele)
+
+- [ ] **All three instruments:** Search `G`, `Cm7`, `D/F#`, `F#m7`, `Bm7b5`, `Cdim7` across **Guitar**, **Bass Guitar**, and **Ukulele**; confirm tuning labels (`E A D G B E`, `E A D G`, `G C E A`) and string counts (`6`, `4`, `4`) update accurately.
+- [ ] **Aspect filters:** Toggle **Diagrams**, **Voicings**, **Fingerings**, and **All**; confirm card content updates cleanly.
+- [ ] **Left-handed mirroring:** Enable **Left-handed** on Ukulele (`Cm7`) and Guitar (`G`); confirm string labels reverse (`A E C G` / `E B G D A E`), barre/dots mirror horizontally, the setting persists across restart, and diagrams in **Song** view and **Editor Preview** also mirror.
+- [ ] **Favorites & All instruments:** Star charts on Guitar and Ukulele, open **Favorites**, toggle **All instruments**, filter favorites via search, tap **All voicings** on a favorite card, restart BandMole, and verify all favorites remain saved.
+- [ ] **Copy `{define}` & shortcuts:** Tap **Copy** on a chord card and paste into a text field to verify valid `{define: ...}` syntax; test `Ctrl+F` (focuses search), `Esc` (clears search), and `Alt+1`/`Alt+2`/`Alt+3` (switches instruments).
+
+---
+
+## 6. Metadata Import (MusicBrainz)
+
+- [ ] **Pre-fill & live lookup:** Open a ChordPro song missing `artist`/`album`/`year`, open **Import Metadata**, click **Fill from filename** and **Search MusicBrainz**; verify candidates, release selector, and MusicBrainz attribution appear.
+- [ ] **Fill-missing-first safety:** Verify existing fields (e.g., `Title`) are unchecked by default while missing fields (`Album`, `Year`, `Duration`) are checked; confirm toggling **Allow overwriting existing fields** unlocks overwrite checkboxes.
+- [ ] **Manual edit preservation across release switch:** Edit the `Artist` or `Composer` text box manually, switch the **Release** dropdown, and verify your manual edit stays intact while `Album`/`Year` update.
+- [ ] **Directive preview & repeated directives:** Enter two composers (`John Lennon, Paul McCartney`), verify the **ChordPro directives to write** preview card, click **Apply Selected Metadata**, and verify two separate `{composer: ...}` directives were written without altering lyrics, comments, or UTF-8 BOM.
+- [ ] **Offline fallback & Cancel safety:** Disconnect network, search the same song to verify cached results load cleanly (with **Cached** badge); make a manual edit and click **Cancel** (or `Esc`) to verify the file on disk is untouched.
+
+---
+
+## 7. Preferences & Appearance
+
+- [ ] **Theme sync & persistence:** Toggle **Dark mode** in Preferences, press `Esc` to return to MainView, and confirm the top toolbar icon and theme match; restart BandMole to confirm persistence.
+- [ ] **Metadata preferences persistence:** Change filename matching, automatic lookup, multiple-release mode, and no-match behavior; restart BandMole and verify every setting persisted.
+- [ ] **Clear cache:** Click **Clear cache**, confirm feedback appears, and verify subsequent offline lookups no longer return cleared cached hits.
+
+---
+
+## 8. Backup & Restore (ZIP Import / Export)
+
+- [ ] **Full export:** Export all categories to a `.zip` file; inspect the archive externally to confirm it contains `manifest.json`, `data/*.json`, and relative-path `songs/*` entries (with no machine-local root path).
+- [ ] **Granular export/import:** Export only 1 gig and 1 song; verify only those items appear on the Import tab.
+- [ ] **Identical-song silent reuse:** Re-import the exact same backup without changing local songs; verify identical local songs are retained without prompting and reported in the completion summary.
+- [ ] **Conflict dialog actions:** Edit a local gig and local song, import the backup, and test **Skip** (local item preserved), **Overwrite** (archive item replaces local), **Overwrite All** / **Skip All** (applies to remaining conflicts without re-prompting), and **Cancel** (rolls back ALL database and file changes atomically).
+- [ ] **Invalid archive rejection:** Attempt importing a renamed non-ZIP text file or corrupted ZIP; confirm BandMole shows a clear localized validation error and makes zero database/file changes.
+- [ ] **Post-import live refresh:** After overwriting an active song or gig via Import, navigate back to `MainView` and confirm the updated lyrics, gig details, broken links, and theme appear immediately without restarting.
+
+---
+
+## 9. Responsive Layouts, Platforms & Keyboard Navigation
+
+- [ ] **Viewport scaling:** Resize from `390×844` (or `320×568`) through `960 px` breakpoint up to `1280×720`+ (and landscape phone `640×360`); confirm zero RenderFlex overflows, narrow toolbar collapses to **`⋮` More actions**, and `SongView` switches cleanly between side rail and bottom control bar.
+- [ ] **Keyboard-only desktop/Web navigation:** Navigate toolbar, tabs, Songs search, gig creation, editor (`Ctrl+S`, `Esc`), Charts (`Ctrl+F`, `Alt+1/2/3`, `Esc`), Metadata (`Ctrl+F`, `Esc`), and Preferences/Backup (`Esc`) without using a mouse.
+- [ ] **Web session-only vs. read-write:** On Chrome/Edge, verify `showDirectoryPicker` read/write and IndexedDB reconnect across reload; on Firefox/Safari, verify `<input webkitdirectory>` cancel resolves cleanly, session-only info indicator appears, and ZIP Blob download works.
+
+---
+
+## 10. Master End-to-End Test Sweep Summary
+
+| # | Area | Scenario | Expected Result | Pass |
+| --- | --- | --- | --- | --- |
+| 1 | **Onboarding** | Fresh launch with no folder chosen | Empty guidance (*"Choose a folder containing your ChordPro or text music files."*) & Choose folder button visible | [ ] |
+| 2 | **Library** | Pick nested folder, search (`aA` off/on), expand folder, restart app | Subfolders, songs, expanded state, and selected song restore cleanly | [ ] |
+| 3 | **Recovery** | Move/disconnect library folder, relaunch, pick new folder | Unavailable folder banner shown without crash; picking new folder recovers immediately | [ ] |
+| 4 | **Playback** | Open `.chopro` song, Play/Stop, manual touch pause, Start/End, Speed, Font size | Smooth scrolling, manual touch pauses immediately, font size persists across sessions | [ ] |
+| 5 | **Transposition** | Transpose `.chopro` `+1`/`+2` and Reset; open `.txt` song | Chords, `{key}`, and `{define}` diagrams (with barres) transpose cleanly; `.txt` resets to `0` and disables controls | [ ] |
+| 6 | **Chord Popover** | Tap chord while paused vs. while scrolling | Popover opens with diagram & favorite star when paused; ignored while scrolling | [ ] |
+| 7 | **Gigs & Sets** | Create gig & 2 sets, test duplicate title/song guards, reorder sets/songs | Duplicates blocked; set numbers auto-update; order persists across restart | [ ] |
+| 8 | **Broken Links** | Delete assigned song on disk, verify red highlight, Relink or Remove | Gig stays editable; Relink clears red highlight cleanly | [ ] |
+| 9 | **Set Mode** | Open gig song, navigate Next/Prev across sets, toggle theme, click Close set | Library/tabs locked during Set Mode; **Close set** visible only during Set Mode and unlocks everything | [ ] |
+| 10 | **Editor** | Create `.chopro`, insert palettes/custom directive/`{define}` from Charts, reorder outline, save | Preview & Outline stay synced; `Ctrl+S` saves; custom directives & `{scroll_speed}` persist | [ ] |
+| 11 | **Plain-Text Convert** | Open `.txt`, confirm read-only, click **Convert to ChordPro**, save & test overwrite dialog | Separate `.chopro` saved; original `.txt` untouched; overwrite dialog guards existing targets | [ ] |
+| 12 | **Charts** | Search Guitar/Bass/Ukulele, filter aspects, enable Left-handed, star favorites | Accurate diagrams/voicings/fingerings; Left-handed mirrors all views; favorites persist | [ ] |
+| 13 | **Metadata** | Lookup MusicBrainz, verify fill-missing-first, switch release, apply, test offline cache & Cancel | Attribution shown; existing fields protected by default; repeated composers/lyricists written; offline cache works; Cancel leaves file untouched | [ ] |
+| 14 | **Backup & Restore** | Export full ZIP, modify local data, import with Skip/Overwrite/Cancel, test corrupt ZIP | Identical songs skipped silently; conflict dialog works; Cancel rolls back atomically; corrupt ZIP rejected; live UI refreshes after import | [ ] |
+| 15 | **Responsive & Keyboard** | Resize from `390×844` to `1280×720`+ and navigate with keyboard (`Tab`, `Ctrl+S`, `Alt+1/3`, `Esc`) | Zero layout overflows; narrow toolbar collapses to `More actions`; bottom control bar & 4 tabs work cleanly | [ ] |
