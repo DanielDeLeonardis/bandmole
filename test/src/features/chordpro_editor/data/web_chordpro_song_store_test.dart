@@ -129,6 +129,23 @@ void main() {
       '[Em]Edited in place',
     );
 
+    // Save repaired plain text in place without converting to .chopro.
+    final repairedPlain = await songStore.save(
+      rootDirectory: 'web://Songs',
+      fileName: 'plain',
+      text: "Don't stop",
+      sourceFile: const SongFile(
+        path: 'web://Songs/Acoustic/plain.txt',
+        displayPath: 'Acoustic/plain.txt',
+      ),
+      preservePlainText: true,
+    );
+    expect(repairedPlain.displayPath, 'Acoustic/plain.txt');
+    expect(
+      utf8.decode(store.readBytes('Acoustic/plain.txt')!),
+      "Don't stop",
+    );
+
     // Delegate write failures map to writeFailed on both in-place and new saves.
     failWrites = true;
     await expectLater(

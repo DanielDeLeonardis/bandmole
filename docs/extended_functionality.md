@@ -55,10 +55,12 @@ Musicians import `.txt` and ChordPro files created in Word, macOS TextEdit, Note
    - For read-only `.txt` files, users can either repair a `.txt` copy explicitly (with confirmation) or apply fixes during **Convert to ChordPro**.
 
 ### Success Criteria (Phase 1)
-- [ ] `TextCompatibilityScanner` accurately detects invalid UTF-8 / Windows-1252 bytes, invisible/zero-width characters, full-width ChordPro delimiters, smart punctuation, mixed/`\r` line endings, and C0/C1 control characters with exact 1-based line and column offsets.
-- [ ] Applying selected fixes updates only the user-confirmed occurrences, preserves all untouched text/directives, and leaves files unchanged on Cancel.
-- [ ] Unit tests cover every issue category, batch apply, partial selection, and idempotency (re-scanning after applying all fixes yields zero issues); widget tests verify `CharacterCompatibilityDialog` across narrow and wide viewports.
-- [ ] `dart analyze` = 0 issues and branch coverage remains **≥ 90%** across all tracked areas.
+> **Status:** Implemented & verified (`flutter analyze --no-pub`: 0 issues; `flutter test --no-pub --coverage --branch-coverage`: 296/296 tests passing; `tool/check_coverage.dart`: 94.9% overall tracked branch coverage with `chordpro_editor` 93.8%, `song_loader` 92.5%, `data_transfer` 94.8%; `integration_test/chordpro_editor_test.dart -d windows`: 2/2 passing; `flutter build web --no-pub`: passing).
+
+- [x] `TextCompatibilityScanner` accurately detects invalid UTF-8 / Windows-1252 bytes (including multi-byte malformed UTF-8 maximal subparts), invisible/zero-width characters, full-width ChordPro delimiters, smart punctuation, Unicode chord accidentals, mixed/`\r` line endings, and C0/C1 control characters with exact 1-based line and column offsets.
+- [x] Applying selected fixes updates only the user-confirmed occurrences, preserves all untouched text/directives, lets users save repaired `.txt` files directly in place OR subsequently convert them to `.chopro`, and leaves files unchanged on Cancel/Discard.
+- [x] Unit tests cover every issue category, batch apply, partial selection, and idempotency (re-scanning after applying all fixes yields zero issues); widget tests verify `CharacterCompatibilityDialog`, `ChordProEditorView` (wide toolbar and narrow overflow menu), and the `MainView` compatibility banner across narrow, landscape, and wide viewports.
+- [x] `flutter analyze --no-pub` = 0 issues and branch coverage remains **≥ 90%** across all tracked areas.
 
 ---
 

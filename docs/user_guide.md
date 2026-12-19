@@ -176,6 +176,14 @@ When you open a plain-text `.txt` file in the editor:
 - Press **`Ctrl+S`** (or click **Save**) to save. If a `.chopro` file with the same name already exists when creating/converting, BandMole asks for explicit **Overwrite confirmation** before replacing it.
 - Press **`Esc`** (or the Back arrow) to exit. If you have unsaved edits, BandMole prompts **Save**, **Discard**, or **Cancel** (returning focus to your edits).
 
+### Checking & Repairing Cross-Platform Characters
+
+Song files imported from older editors or word processors can contain UTF-16LE/UTF-16BE encodings, invalid Windows-1252 bytes, unrecoverable `U+FFFD` replacement symbols, invisible zero-width characters, full-width brackets/braces (`［］｛｝：`), smart quotes, typographic dashes, Unicode `♯`/`♭` inside ChordPro chords or `{key}`/`{define}`/`{chord}` directives, or mixed / classic-Mac (`\r`) line endings that break rendering across devices.
+
+- **Automatic Notice in Performance View:** When an open song (outside Set Mode) has malformed encoding or blocking/syntax-breaking characters, BandMole shows an **Inspect & Fix Characters** banner above the song without altering your file. Clicking it opens the song in the editor with the inspection dialog ready.
+- **On-Demand Check in the Editor:** Click the **Check characters** icon in the editor toolbar (or `More actions` → **Check characters** on narrow screens) to inspect the current buffer.
+- **Guided Confirmation:** Issues are grouped by category (*Encoding & Corrupt Bytes*, *Syntax-Breaking & Invisible Characters*, *Typography & Font Portability*, *Line Endings*) with per-category toggle checkboxes, exact line/column locations, code points, highlighted visible markers (such as `[ZWSP]`, `[NBSP]`, `[CR]`, and `[U+0007]`), a **Jump to line** icon to focus that line in the editor, and inline custom replacement inputs for unrecoverable `U+FFFD` / unmapped bytes. Toggle individual checkboxes or categories, use **Select all safe fixes** or **Clear selection**, then click **Apply selected** (updating the editor buffer so you can review and save) or **Cancel** (leaving your text untouched). Unchecked mixed/legacy line endings stay preserved on save. For plain-text `.txt` files, applying character fixes lets you either **Save** the repaired `.txt` file directly without converting, or click **Convert to ChordPro** afterwards to save a separate `.chopro` file.
+
 ---
 
 ## 6. Chord Charts (Guitar, Bass Guitar & Ukulele)

@@ -537,6 +537,7 @@ class _NoopSongStore implements ChordProSongStore {
     required String text,
     SongFile? sourceFile,
     bool overwrite = false,
+    bool preservePlainText = false,
   }) async => SongFile(path: '$rootDirectory/$fileName.chopro');
 }
 

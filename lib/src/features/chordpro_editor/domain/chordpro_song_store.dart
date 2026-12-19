@@ -31,5 +31,6 @@ abstract interface class ChordProSongStore {
     required String text,
     SongFile? sourceFile,
     bool overwrite = false,
+    bool preservePlainText = false,
   });
 }

@@ -44,6 +44,7 @@ class WebChordProSongStore implements ChordProSongStore {
     required String text,
     SongFile? sourceFile,
     bool overwrite = false,
+    bool preservePlainText = false,
   }) async {
     if (!_store.hasRoot(rootDirectory)) {
       throw ChordProSaveException(
@@ -54,8 +55,8 @@ class WebChordProSongStore implements ChordProSongStore {
 
     final bytes = Uint8List.fromList(utf8.encode(text));
 
-    // Editing an existing ChordPro file updates it in place.
-    if (sourceFile != null && sourceFile.isChordPro) {
+    // Editing an existing ChordPro file or saving repaired plain text updates it in place.
+    if (sourceFile != null && (sourceFile.isChordPro || preservePlainText)) {
       final relPath = _extractRelativePath(rootDirectory, sourceFile);
       try {
         await _store.writeBytes(rootDirectory, relPath, bytes);

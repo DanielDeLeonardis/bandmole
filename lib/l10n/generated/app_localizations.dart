@@ -2001,6 +2001,210 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Browser session only — edits stay in memory until you export a backup or switch to Chrome/Edge for direct folder writes.'**
   String get webSessionOnlyLibraryHint;
+
+  /// No description provided for @charCheckAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Check characters'**
+  String get charCheckAction;
+
+  /// No description provided for @charCheckInspectAndFix.
+  ///
+  /// In en, this message translates to:
+  /// **'Inspect & Fix Characters'**
+  String get charCheckInspectAndFix;
+
+  /// No description provided for @charCheckBannerSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 character compatibility issue detected in this song.} other{{count} character compatibility issues detected in this song.}}'**
+  String charCheckBannerSummary(int count);
+
+  /// No description provided for @charCheckDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Character Compatibility Check'**
+  String get charCheckDialogTitle;
+
+  /// No description provided for @charCheckNoIssues.
+  ///
+  /// In en, this message translates to:
+  /// **'No character compatibility issues found. This file is clean across platforms.'**
+  String get charCheckNoIssues;
+
+  /// No description provided for @charCheckSelectAllSafe.
+  ///
+  /// In en, this message translates to:
+  /// **'Select all safe fixes'**
+  String get charCheckSelectAllSafe;
+
+  /// No description provided for @charCheckClearSelection.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear selection'**
+  String get charCheckClearSelection;
+
+  /// No description provided for @charCheckApplySelected.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply selected ({count})'**
+  String charCheckApplySelected(int count);
+
+  /// No description provided for @charCheckAppliedMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Applied 1 character fix. Review and save when ready.} other{Applied {count} character fixes. Review and save when ready.}}'**
+  String charCheckAppliedMessage(int count);
+
+  /// No description provided for @charCheckReadOnlyPlainTextNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Applying fixes repairs the text buffer so you can save this plain-text file directly, or click Convert to ChordPro to save a separate .chopro copy.'**
+  String get charCheckReadOnlyPlainTextNote;
+
+  /// No description provided for @charCheckPlainTextRepairedNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Character fixes applied. Save to update this text file, or choose Convert to ChordPro to save a separate .chopro file.'**
+  String get charCheckPlainTextRepairedNotice;
+
+  /// No description provided for @charCheckCategoryEncoding.
+  ///
+  /// In en, this message translates to:
+  /// **'Encoding & Corrupt Bytes'**
+  String get charCheckCategoryEncoding;
+
+  /// No description provided for @charCheckCategorySyntax.
+  ///
+  /// In en, this message translates to:
+  /// **'Syntax-Breaking & Invisible Characters'**
+  String get charCheckCategorySyntax;
+
+  /// No description provided for @charCheckCategoryTypography.
+  ///
+  /// In en, this message translates to:
+  /// **'Typography & Font Portability'**
+  String get charCheckCategoryTypography;
+
+  /// No description provided for @charCheckCategoryLineEndings.
+  ///
+  /// In en, this message translates to:
+  /// **'Line Endings'**
+  String get charCheckCategoryLineEndings;
+
+  /// No description provided for @charCheckLineCol.
+  ///
+  /// In en, this message translates to:
+  /// **'Line {line}, Col {col} · {codePoint}'**
+  String charCheckLineCol(int line, int col, String codePoint);
+
+  /// No description provided for @charCheckReplaceWith.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace with: {replacement}'**
+  String charCheckReplaceWith(String replacement);
+
+  /// No description provided for @charCheckRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove character'**
+  String get charCheckRemove;
+
+  /// No description provided for @charCheckDescInvalidUtf8.
+  ///
+  /// In en, this message translates to:
+  /// **'Invalid UTF-8 byte (likely Windows-1252 / Latin-1) that may display as a replacement symbol.'**
+  String get charCheckDescInvalidUtf8;
+
+  /// No description provided for @charCheckDescReplacementChar.
+  ///
+  /// In en, this message translates to:
+  /// **'Replacement character (U+FFFD) indicating previously lost encoding data.'**
+  String get charCheckDescReplacementChar;
+
+  /// No description provided for @charCheckDescZeroWidth.
+  ///
+  /// In en, this message translates to:
+  /// **'Invisible zero-width or mid-file BOM character that can break search or formatting.'**
+  String get charCheckDescZeroWidth;
+
+  /// No description provided for @charCheckDescControlChar.
+  ///
+  /// In en, this message translates to:
+  /// **'Non-printable control character that may render inconsistently across platforms.'**
+  String get charCheckDescControlChar;
+
+  /// No description provided for @charCheckDescNbsp.
+  ///
+  /// In en, this message translates to:
+  /// **'Non-breaking space that can disrupt word wrapping or ChordPro directive parsing.'**
+  String get charCheckDescNbsp;
+
+  /// No description provided for @charCheckDescFullWidth.
+  ///
+  /// In en, this message translates to:
+  /// **'Full-width delimiter that prevents ChordPro chords or directives from being recognized.'**
+  String get charCheckDescFullWidth;
+
+  /// No description provided for @charCheckDescSmartQuote.
+  ///
+  /// In en, this message translates to:
+  /// **'Curly/smart quote that may render inconsistently in monospace or legacy fonts.'**
+  String get charCheckDescSmartQuote;
+
+  /// No description provided for @charCheckDescTypographicDash.
+  ///
+  /// In en, this message translates to:
+  /// **'Typographic dash (en/em dash) that can be normalized to a standard hyphen.'**
+  String get charCheckDescTypographicDash;
+
+  /// No description provided for @charCheckDescEllipsis.
+  ///
+  /// In en, this message translates to:
+  /// **'Single-character ellipsis that can be normalized to three standard periods.'**
+  String get charCheckDescEllipsis;
+
+  /// No description provided for @charCheckDescUnicodeAccidental.
+  ///
+  /// In en, this message translates to:
+  /// **'Unicode sharp/flat inside a chord or key directive; ASCII #/b is universally supported.'**
+  String get charCheckDescUnicodeAccidental;
+
+  /// No description provided for @charCheckDescLineEnding.
+  ///
+  /// In en, this message translates to:
+  /// **'Legacy or mixed line ending that can cause inconsistent display across operating systems.'**
+  String get charCheckDescLineEnding;
+
+  /// No description provided for @charCheckDescUtf16.
+  ///
+  /// In en, this message translates to:
+  /// **'File is UTF-16 encoded instead of UTF-8. Converting to UTF-8 restores readable text across all platforms.'**
+  String get charCheckDescUtf16;
+
+  /// No description provided for @charCheckConvertUtf16.
+  ///
+  /// In en, this message translates to:
+  /// **'Convert file from {encoding} to UTF-8'**
+  String charCheckConvertUtf16(String encoding);
+
+  /// No description provided for @charCheckJumpToLine.
+  ///
+  /// In en, this message translates to:
+  /// **'Jump to line {line}'**
+  String charCheckJumpToLine(int line);
+
+  /// No description provided for @charCheckCustomReplacementHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Replacement text (optional)'**
+  String get charCheckCustomReplacementHint;
+
+  /// No description provided for @charCheckToggleCategory.
+  ///
+  /// In en, this message translates to:
+  /// **'Toggle all in category'**
+  String get charCheckToggleCategory;
 }
 
 class _AppLocalizationsDelegate

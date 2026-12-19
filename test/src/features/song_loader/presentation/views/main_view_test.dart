@@ -1705,6 +1705,7 @@ class _SyncDiskChordProSongStore implements ChordProSongStore {
     required String text,
     SongFile? sourceFile,
     bool overwrite = false,
+    bool preservePlainText = false,
   }) async {
     final normalizedName = fileName.endsWith('.chopro')
         ? fileName
