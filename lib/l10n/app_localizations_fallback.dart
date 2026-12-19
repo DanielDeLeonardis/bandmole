@@ -693,4 +693,95 @@ class EnglishAppLocalizations extends AppLocalizations {
   @override
   String get webSessionOnlyLibraryHint =>
       'Browser session only — edits stay in memory until you export a backup or switch to Chrome/Edge for direct folder writes.';
+  @override
+  String get charCheckAction => 'Check characters';
+  @override
+  String get charCheckInspectAndFix => 'Inspect & Fix Characters';
+  @override
+  String charCheckBannerSummary(int count) => count == 1
+      ? '1 character compatibility issue detected in this song.'
+      : '$count character compatibility issues detected in this song.';
+  @override
+  String get charCheckDialogTitle => 'Character Compatibility Check';
+  @override
+  String get charCheckNoIssues =>
+      'No character compatibility issues found. This file is clean across platforms.';
+  @override
+  String get charCheckSelectAllSafe => 'Select all safe fixes';
+  @override
+  String get charCheckClearSelection => 'Clear selection';
+  @override
+  String charCheckApplySelected(int count) => 'Apply selected ($count)';
+  @override
+  String charCheckAppliedMessage(int count) => count == 1
+      ? 'Applied 1 character fix. Review and save when ready.'
+      : 'Applied $count character fixes. Review and save when ready.';
+  @override
+  String get charCheckReadOnlyPlainTextNote =>
+      'Applying fixes repairs the text buffer so you can save this plain-text file directly, or click Convert to ChordPro to save a separate .chopro copy.';
+  @override
+  String get charCheckPlainTextRepairedNotice =>
+      'Character fixes applied. Save to update this text file, or choose Convert to ChordPro to save a separate .chopro file.';
+  @override
+  String get charCheckCategoryEncoding => 'Encoding & Corrupt Bytes';
+  @override
+  String get charCheckCategorySyntax =>
+      'Syntax-Breaking & Invisible Characters';
+  @override
+  String get charCheckCategoryTypography => 'Typography & Font Portability';
+  @override
+  String get charCheckCategoryLineEndings => 'Line Endings';
+  @override
+  String charCheckLineCol(int line, int col, String codePoint) =>
+      'Line $line, Col $col · $codePoint';
+  @override
+  String charCheckReplaceWith(String replacement) =>
+      'Replace with: $replacement';
+  @override
+  String get charCheckRemove => 'Remove character';
+  @override
+  String get charCheckDescInvalidUtf8 =>
+      'Invalid UTF-8 byte (likely Windows-1252 / Latin-1) that may display as a replacement symbol.';
+  @override
+  String get charCheckDescReplacementChar =>
+      'Replacement character (U+FFFD) indicating previously lost encoding data.';
+  @override
+  String get charCheckDescZeroWidth =>
+      'Invisible zero-width or mid-file BOM character that can break search or formatting.';
+  @override
+  String get charCheckDescControlChar =>
+      'Non-printable control character that may render inconsistently across platforms.';
+  @override
+  String get charCheckDescNbsp =>
+      'Non-breaking space that can disrupt word wrapping or ChordPro directive parsing.';
+  @override
+  String get charCheckDescFullWidth =>
+      'Full-width delimiter that prevents ChordPro chords or directives from being recognized.';
+  @override
+  String get charCheckDescSmartQuote =>
+      'Curly/smart quote that may render inconsistently in monospace or legacy fonts.';
+  @override
+  String get charCheckDescTypographicDash =>
+      'Typographic dash (en/em dash) that can be normalized to a standard hyphen.';
+  @override
+  String get charCheckDescEllipsis =>
+      'Single-character ellipsis that can be normalized to three standard periods.';
+  @override
+  String get charCheckDescUnicodeAccidental =>
+      'Unicode sharp/flat inside a chord or key directive; ASCII #/b is universally supported.';
+  @override
+  String get charCheckDescLineEnding =>
+      'Legacy or mixed line ending that can cause inconsistent display across operating systems.';
+  @override
+  String get charCheckDescUtf16 =>
+      'File is UTF-16 encoded instead of UTF-8. Converting to UTF-8 restores readable text across all platforms.';
+  @override
+  String charCheckConvertUtf16(String encoding) =>
+      'Convert file from $encoding to UTF-8';
+  @override
+  String charCheckJumpToLine(int line) => 'Jump to line $line';
+  @override
+  String get charCheckCustomReplacementHint => 'Replacement text (optional)';
+  @override
+  String get charCheckToggleCategory => 'Toggle all in category';
 }

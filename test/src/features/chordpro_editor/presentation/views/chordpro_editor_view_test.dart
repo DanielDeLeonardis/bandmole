@@ -841,6 +841,7 @@ class _RecordingSongStore implements ChordProSongStore {
     required String text,
     SongFile? sourceFile,
     bool overwrite = false,
+    bool preservePlainText = false,
   }) async {
     if (errorToThrow != null) {
       throw errorToThrow!;

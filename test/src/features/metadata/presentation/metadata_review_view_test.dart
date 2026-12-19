@@ -151,6 +151,7 @@ class _DummyStore implements ChordProSongStore {
     required String text,
     SongFile? sourceFile,
     bool overwrite = false,
+    bool preservePlainText = false,
   }) async {
     if (saveError != null) throw saveError!;
     savedText = text;

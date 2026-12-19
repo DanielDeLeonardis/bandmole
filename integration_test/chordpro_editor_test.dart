@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:bandmole/main.dart';
@@ -248,6 +249,118 @@ void main() {
       );
       expect(await reopenedPrefs.loadGlobalCustomDirectives(), ['stage_note']);
       expect(await reopenedPrefs.isHintDismissed(), isTrue);
+    },
+  );
+
+  testWidgets(
+    'Character compatibility banner repairs .txt in place, handles Discard cleanly, and still allows subsequent Convert to ChordPro',
+    skip: Platform.isAndroid || Platform.isIOS,
+    (tester) async {
+      final tempDir = await Directory.systemTemp.createTemp(
+        'bandmole_char_hygiene_it',
+      );
+      addTearDown(() => deleteDirectoryWithRetry(tempDir));
+      final sep = Platform.pathSeparator;
+      final root = Directory('${tempDir.path}${sep}songs')
+        ..createSync(recursive: true);
+
+      final dirtyFile = File('${root.path}${sep}legacy.txt');
+      final rawBytes = <int>[
+        ...utf8.encode('[Verse]\rG\rIt'),
+        0x92,
+        ...utf8.encode('s\u200B alive'),
+      ];
+      await dirtyFile.writeAsBytes(rawBytes);
+
+      SharedPreferences.setMockInitialValues({});
+
+      final unifiedDb = createIsolatedBandMoleDb(tempDir);
+      addTearDown(() => unifiedDb.close());
+      final settingsRepo = SqliteAppSettingsRepository(
+        openDatabase: () => unifiedDb.database,
+      );
+      await settingsRepo.setString('song_root_directory', root.path);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [bandMoleDatabaseProvider.overrideWithValue(unifiedDb)],
+          child: const MyApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Open the file with Windows-1252 byte 0x92, classic-Mac CR, and ZWSP.
+      await waitForFinder(tester, find.text('legacy.txt'));
+      await tester.tap(find.text('legacy.txt'));
+      await waitForFinder(
+        tester,
+        find.byKey(const ValueKey<String>('main_character_compatibility_banner')),
+      );
+
+      // Open via Inspect & Fix Characters -> apply fixes -> Discard -> zero errors, file untouched.
+      await tester.tap(
+        find.byKey(const ValueKey<String>('main_inspect_characters_button')),
+      );
+      await waitForFinder(
+        tester,
+        find.byKey(const ValueKey<String>('character_compatibility_dialog')),
+      );
+      await tester.tap(
+        find.byKey(const ValueKey<String>('char_check_apply_button')),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byTooltip('Close editor'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Discard'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(await dirtyFile.readAsBytes(), rawBytes);
+
+      // Re-open, apply fixes, and Save directly as repaired .txt (no .chopro yet).
+      await tester.tap(
+        find.byKey(const ValueKey<String>('main_inspect_characters_button')),
+      );
+      await waitForFinder(
+        tester,
+        find.byKey(const ValueKey<String>('character_compatibility_dialog')),
+      );
+      await tester.tap(
+        find.byKey(const ValueKey<String>('char_check_apply_button')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey<String>('chordpro_save')));
+      await waitForFinder(tester, find.text('Song saved.'));
+      await tester.pumpAndSettle();
+
+      expect(await readFileStringWithRetry(dirtyFile), "[Verse]\nG\nIt's alive");
+      final choproFile = File('${root.path}${sep}legacy.chopro');
+      expect(await choproFile.exists(), isFalse);
+
+      // Close editor -> MainView reloads clean .txt and compatibility banner is gone.
+      await tester.tap(find.byTooltip('Close editor'));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey<String>('main_character_compatibility_banner')),
+        findsNothing,
+      );
+
+      // Re-open clean .txt in editor, Convert to ChordPro, and Save separate .chopro.
+      await tester.tap(
+        find.byKey(const ValueKey<String>('edit_chordpro_button')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey<String>('chordpro_convert')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey<String>('chordpro_save')));
+      await waitForFinder(tester, find.text('Song saved.'));
+      await tester.pumpAndSettle();
+
+      expect(await choproFile.exists(), isTrue);
+      expect(
+        await readFileStringWithRetry(choproFile),
+        contains("[G]It's alive"),
+      );
     },
   );
 }

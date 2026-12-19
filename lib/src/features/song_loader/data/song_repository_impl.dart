@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:bandmole/src/features/song_loader/data/song_file_picker.dart';
 import 'package:bandmole/src/features/song_loader/data/song_file_reader.dart';
@@ -42,6 +43,7 @@ class SongRepositoryImpl implements SongRepository {
       file: file,
       text: songText,
       isMalformed: isMalformed,
+      rawBytes: bytes is Uint8List ? bytes : Uint8List.fromList(bytes),
     );
   }
 }

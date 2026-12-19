@@ -169,11 +169,11 @@ class _DataTransferViewState extends ConsumerState<DataTransferView>
   }
 
   Future<ConflictDecision> _promptConflict(ImportConflict conflict) async {
+    final l10n = _l10n;
     final choice = await showDialog<ConflictDecision>(
       context: context,
       barrierDismissible: false,
-      builder: (dialogContext) =>
-          ConflictResolutionDialog(conflict: conflict, l10n: _l10n),
+      builder: (_) => ConflictResolutionDialog(conflict: conflict, l10n: l10n),
     );
     return choice ?? ConflictDecision.cancel;
   }

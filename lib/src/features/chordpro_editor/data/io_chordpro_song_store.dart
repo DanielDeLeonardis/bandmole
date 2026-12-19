@@ -23,9 +23,10 @@ class IoChordProSongStore implements ChordProSongStore {
     required String text,
     SongFile? sourceFile,
     bool overwrite = false,
+    bool preservePlainText = false,
   }) async {
-    if (sourceFile?.isChordPro == true) {
-      final source = sourceFile!;
+    if (sourceFile != null && (sourceFile.isChordPro || preservePlainText)) {
+      final source = sourceFile;
       if (source.path.startsWith('content://')) {
         try {
           await safLibrary.writeSong(

@@ -25,7 +25,7 @@ The application is structured into five primary vertical tiers:
 ```text
 Presentation Layer
   - Views: MainView, GigsPanelView, SongView, ChordProEditorView, ChartsPanelView, MetadataReviewView, DataTransferView, PreferenceView
-  - Widgets: AutoScrollableTextWidget, SongTextRenderer, ChordDiagramWidget, FretboardDiagramPainter, ChordProChordPalette, ChordProDirectivePalette, ChordProOutlinePanel, chordpro_editor_dialogs, ConflictResolutionDialog
+  - Widgets: AutoScrollableTextWidget, SongTextRenderer, ChordDiagramWidget, FretboardDiagramPainter, ChordProChordPalette, ChordProDirectivePalette, ChordProOutlinePanel, CharacterCompatibilityDialog, chordpro_editor_dialogs, ConflictResolutionDialog
   - Reads and writes Riverpod state
 
 Navigation & Routing
@@ -57,7 +57,7 @@ Services & Infrastructure
   - DataTransferService + DataTransferFileGateway (IoDataTransferFileGateway with desktop temp-dir staging and Android SAF binary staging / WebDataTransferFileGateway with Blob `.zip` download and staged rollback)
 
 Domain Models
-  - AppSettingsRepository, Song, SongFile, SongRepository, SongLibrary, SongLibraryScanner, SongLibraryScanResult, SongPathUtils, Gig, SongSet, GigSong, GigRepository, ChordProDocument, ChordProSongStore, ChordProPreferencesRepository, ChordInstrument, ParsedChord, ChordChart, ChordVoicingType, BuiltInChordLibrary, ChordChartGenerator, ChordChartSearchService, ChordChartFavoritesRepository, SongMetadata, MetadataPreferences, MetadataQuery, MetadataCandidate, MetadataReleaseOption, FilenameMetadataParser, ChordProMetadataMerger, MetadataLookupService, MetadataCacheRepository, MetadataRemoteSource, DataTransferManifest, DataTransferBundle, DataTransferSelection, ExportableSongEntry, ImportConflict, ImportSummary, ArchivePathValidator, ArchiveMigrator, BandMoleArchiveCodec, DataTransferFileGateway, AutoScrollableText (Freezed), SongFormattingResult, AppTheme
+  - AppSettingsRepository, Song, SongFile, SongRepository, SongLibrary, SongLibraryScanner, SongLibraryScanResult, SongPathUtils, Gig, SongSet, GigSong, GigRepository, ChordProDocument, TextCompatibilityScanner, TextCompatibilityReport, TextCompatibilityIssue, ChordProSongStore, ChordProPreferencesRepository, ChordInstrument, ParsedChord, ChordChart, ChordVoicingType, BuiltInChordLibrary, ChordChartGenerator, ChordChartSearchService, ChordChartFavoritesRepository, SongMetadata, MetadataPreferences, MetadataQuery, MetadataCandidate, MetadataReleaseOption, FilenameMetadataParser, ChordProMetadataMerger, MetadataLookupService, MetadataCacheRepository, MetadataRemoteSource, DataTransferManifest, DataTransferBundle, DataTransferSelection, ExportableSongEntry, ImportConflict, ImportSummary, ArchivePathValidator, ArchiveMigrator, BandMoleArchiveCodec, DataTransferFileGateway, AutoScrollableText (Freezed), SongFormattingResult, AppTheme
 ```
 
 ---
@@ -70,7 +70,7 @@ Domain Models
   - Renders a dedicated top `AppBar` toolbar (`main_top_toolbar`) housing library/song actions (collapsing into a `More actions` overflow menu below `600 px`), a one-tap **Light / Dark mode** toggle (`toolbar_theme_toggle_button`, usable even in set mode), **Preferences**, and a contextual **Close set** button (`close_gig_set_button`) rendered **only** while working on an active gig set.
   - Hosts the Songs library (showing folder basename with full-path tooltip, song count badge, search + `aA` case-sensitivity toggle, and unavailable-library guidance with an inline folder-recovery action when the remembered root is missing), embedded song display, Gigs panel, and Charts panel (`ChartsPanelView`).
   - Persists root directory, selected song, and expanded folders via `appSettingsRepositoryProvider`, and delegates folder picking to `songLibraryDirectoryPickerProvider` (`SongLibraryDirectoryPickerHelper` + `file_picker` v13 on Windows/Linux with `zenity`/`kdialog` fallback, `AndroidSafLibrary` on Android, `AppleBookmarkLibrary` on macOS/iOS, and `reconnectWebSongDirectory` / `pickWebSongDirectory` on Web). On Web, displays a localized session-only info indicator (`web_session_only_library_indicator`) whenever the browser folder cannot write through directly to disk.
-  - Dispatches song loading to `SongLoaderController`, while `SongLoaderEffectsListener` handles success/error outcomes via a lifecycle-safe listener.
+  - Dispatches song loading to `SongLoaderController`, while `SongLoaderEffectsListener` handles success/error outcomes via a lifecycle-safe listener. On load, runs `TextCompatibilityScanner.scan` (`isChordPro: song.file.isChordPro`) and surfaces an actionable **Inspect & Fix Characters** banner (`main_character_compatibility_banner`, clamped to `>= 1` issue count when `isMalformed`) above `SongView` outside Set Mode when encoding or syntax-breaking issues are detected.
   - Uses responsive panel tabs on narrow screens and a side-by-side library on wide screens. When a gig song opens in set mode, it blocks library and tab input until **Close set** is selected.
   - Uses the centralized router for standalone lyrics, editor, charts, metadata, data-transfer, and preferences routes; the performance song display and Charts tab are embedded in `MainView`.
   - Resets transpose state before opening non-ChordPro songs so the lyrics view starts at concert pitch for plain text files.
@@ -80,11 +80,11 @@ Domain Models
   - `GigsController` holds selected gig, set, and active song indices; previous/next navigation crosses set boundaries without wrapping after the last set.
 
 - **`ChordProEditorView` (`lib/src/features/chordpro_editor/presentation/views/chordpro_editor_view.dart`)**
-  - Coordinates raw ChordPro editing, instrument-aware/left-handed live `SongTextRenderer` preview, and modular child widgets: `ChordProChordPalette`, `ChordProDirectivePalette` (`chordpro_palettes.dart`), `ChordProOutlinePanel` (`chordpro_outline_panel.dart`), and editor dialogs (`chordpro_editor_dialogs.dart`).
-  - Integrates a **Chord charts** toolbar button (`editor_open_charts`) that opens `ChartsPanelView` in picker mode to insert a `{define: ...}` directive directly into the active ChordPro document, plus an **Import metadata** button (`editor_open_metadata`) opening `/metadata`.
+  - Coordinates raw ChordPro editing, instrument-aware/left-handed live `SongTextRenderer` preview, and modular child widgets: `ChordProChordPalette`, `ChordProDirectivePalette` (`chordpro_palettes.dart`), `ChordProOutlinePanel` (`chordpro_outline_panel.dart`), `CharacterCompatibilityDialog` (`character_compatibility_dialog.dart`), and editor dialogs (`chordpro_editor_dialogs.dart`).
+  - Integrates a **Check characters** action (`editor_check_characters` / narrow overflow item, also launchable automatically via `ChordProEditorRequest.openCharacterCheckOnStart`) opening the virtualized `CharacterCompatibilityDialog` (`CustomScrollView` + `SliverList.builder` with per-category toggles, highlighted visible markers, jump-to-line navigation, and custom `U+FFFD` replacement inputs), a **Chord charts** toolbar button (`editor_open_charts`) that opens `ChartsPanelView` in picker mode to insert a `{define: ...}` directive directly into the active ChordPro document, and an **Import metadata** button (`editor_open_metadata`) opening `/metadata`.
   - Consumes `ChordProSongStore` and `ChordProPreferencesRepository` (persisting both global custom directives and the custom chord palette in SQLite) via Riverpod providers (`chordpro_song_store_provider*.dart`, `chordpro_preferences_provider*.dart`) without importing `dart:io` or `SharedPreferences` directly.
-  - `ChordProDocument` preserves comments, unknown directives, whitespace, and line endings, and performs conservative, explicit conversion from plain-text sheets (`convertDetailed`, reporting ambiguous lines and keeping plain-text source read-only until conversion is triggered). `ChordProSongStore` writes a separate `.chopro` file while leaving the source intact, with an explicit overwrite confirmation dialog when the destination already exists.
-  - Supports keyboard shortcuts (`Ctrl+S`, `Esc`), keyboard-accessible section reordering, and a dirty-editor guard (Save, Discard, or Cancel restoring focus). When returning to `MainView` after a save, `MainView._openEditor` refreshes the song library and re-validates gigs so newly created `.chopro` files clear matching broken links immediately. Android SAF write behavior still requires device-level verification.
+  - `ChordProDocument` preserves comments, unknown directives, whitespace, and line endings, and performs conservative, explicit conversion from plain-text sheets (`convertDetailed`, reporting ambiguous lines and keeping plain-text source read-only until conversion is triggered). Confirmed character repairs on `.txt` files set `_plainTextRepaired` without forcing conversion, allowing direct UTF-8 `.txt` saves (`ChordProSongStore.save(..., preservePlainText: true)`) or subsequent **Convert to ChordPro** saving into a separate `.chopro` file (with explicit overwrite confirmation if the destination exists). Unchecked mixed/legacy line endings are preserved verbatim on save (`TextCompatibilityScanner.hasMixedOrLegacyLineEndings`).
+  - Captures `AppLocalizations` before every `showDialog` call (same pattern in `DataTransferView._promptConflict`) so Discard/Cancel route pops under `GoRouter` never look up ancestors on a deactivated `BuildContext`. Supports keyboard shortcuts (`Ctrl+S`, `Esc`), keyboard-accessible section reordering, and a dirty-editor guard (Save, Discard, or Cancel restoring focus). When returning to `MainView` after a save, `MainView._openEditor` refreshes the song library and re-validates gigs so newly created `.chopro` files clear matching broken links immediately. Android SAF write behavior still requires device-level verification.
 
 - **`ChartsPanelView` (`lib/src/features/song_charts/presentation/views/charts_panel_view.dart`)**
   - Embedded in `MainView`'s **Charts** tab, reachable via the `/charts` route, and reusable as a `{define}` picker inside `ChordProEditorView`.
@@ -206,7 +206,7 @@ State management uses Riverpod:
 
 - **`io_chordpro_song_store.dart` / `web_chordpro_song_store.dart`**
   - Implements the pure-Dart `ChordProSongStore` contract behind conditional IO/Web providers (`chordpro_song_store_provider*.dart`).
-  - `IoChordProSongStore` performs atomic temp-file-and-rename desktop writes (with fallback cleanup on Windows rename failure and case-sensitive paths on Linux/macOS) and delegates Android SAF writes to `AndroidSafLibrary.writeSong`; `WebChordProSongStore` writes through `WebSongLibraryStore`.
+  - `IoChordProSongStore` performs atomic temp-file-and-rename desktop writes (with fallback cleanup on Windows rename failure and case-sensitive paths on Linux/macOS) and delegates Android SAF writes to `AndroidSafLibrary.writeSong`; `WebChordProSongStore` writes through `WebSongLibraryStore`. Both support optional `preservePlainText: true` to atomically save character-repaired `.txt` files in place without forcing `.chopro` conversion.
 
 - **`sqlite_chordpro_preferences_repository.dart`**
   - Implements `ChordProPreferencesRepository` behind conditional IO/stub providers (`chordpro_preferences_provider*.dart`).
@@ -236,7 +236,7 @@ Jump navigation is carried by the shared notifier state rather than a separate `
 
 - **`Song` (`song.dart`)**
   - Represents a loaded song file.
-  - Contains `file` (`SongFile`), `text` (`String?`), and `isMalformed` (`bool`).
+  - Contains `file` (`SongFile`), `text` (`String?`), `isMalformed` (`bool`), and optional `rawBytes` (`Uint8List?`, retained by `SongRepositoryImpl` so `TextCompatibilityScanner` can inspect UTF-16 BOMs and raw Windows-1252 / malformed UTF-8 byte sequences).
   - Exposes `canTranspose` so the UI can distinguish ChordPro songs from plain text songs.
 
 - **`SongFile` (`song_file.dart`)**
@@ -249,8 +249,8 @@ Jump navigation is carried by the shared notifier state rather than a separate `
 - **`Gig`, `SongSet`, `GigSong`, `GigRepository` (`lib/src/features/song_groups/domain/`)**
   - Model gig/set ordering and relative song references behind the gig persistence contract.
 
-- **`ChordProDocument`, `ChordProSongStore`, `ChordProPreferencesRepository` (`lib/src/features/chordpro_editor/domain/`)**
-  - Pure-Dart ChordPro document parser, section reorderer, custom-directive validator, conservative plain-text converter (`convertDetailed`), and platform-neutral persistence contracts.
+- **`ChordProDocument`, `TextCompatibilityScanner`, `ChordProSongStore`, `ChordProPreferencesRepository` (`lib/src/features/chordpro_editor/domain/`)**
+  - Pure-Dart ChordPro document parser, section reorderer, custom-directive validator, conservative plain-text converter (`convertDetailed`), cross-platform text/encoding compatibility analyzer (`TextCompatibilityScanner` with UTF-16 BOM decoding, RFC 3629 malformed UTF-8 maximal subpart hints, context-aware directive/chord scanning, leading-BOM/surrogate column accuracy, visible snippet markers, and non-overlapping `applyFixes`), and platform-neutral persistence contracts.
 
 - **`ChordInstrument`, `ParsedChord`, `ChordChart`, `BuiltInChordLibrary`, `ChordChartGenerator`, `ChordChartSearchService`, `ChordChartFavoritesRepository` (`lib/src/features/song_charts/domain/`)**
   - Pure-Dart chord parser (sharps, flats, slash chords, alterations, extensions), curated built-in library for guitar/bass/ukulele, dynamic per-window fretboard generator (with bass inversion fallback, re-entrant ukulele slash bass, upper-finger barres, and multi-factor ranking), bounded LRU search service, and favorites repository contract.

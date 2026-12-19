@@ -309,6 +309,29 @@ void main() {
       ),
     );
   });
+
+  test('preservePlainText updates .txt file in place without creating .chopro', () async {
+    final root = await Directory.systemTemp.createTemp('bandmole_plain_repair');
+    addTearDown(() => root.delete(recursive: true));
+
+    final txtFile = File('${root.path}${Platform.pathSeparator}notes.txt');
+    await txtFile.writeAsString('Don\u2019t stop');
+
+    final saved = await const IoChordProSongStore().save(
+      rootDirectory: root.path,
+      fileName: 'notes',
+      text: "Don't stop",
+      sourceFile: SongFile(path: txtFile.path),
+      preservePlainText: true,
+    );
+
+    expect(saved.path, txtFile.path);
+    expect(await txtFile.readAsString(), "Don't stop");
+    expect(
+      await File('${root.path}${Platform.pathSeparator}notes.chopro').exists(),
+      isFalse,
+    );
+  });
 }
 
 class _FakeSafLibrary extends AndroidSafLibrary {

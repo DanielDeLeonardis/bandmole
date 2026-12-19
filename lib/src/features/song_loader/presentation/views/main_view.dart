@@ -1,5 +1,6 @@
 import 'package:bandmole/src/core/providers/app_settings_provider.dart';
 import 'package:bandmole/src/features/chordpro_editor/domain/chordpro_document.dart';
+import 'package:bandmole/src/features/chordpro_editor/domain/text_compatibility_scanner.dart';
 import 'package:bandmole/src/features/chordpro_editor/presentation/providers/chordpro_song_store_provider.dart';
 import 'package:bandmole/src/features/chordpro_editor/presentation/views/chordpro_editor_view.dart';
 import 'package:bandmole/src/features/data_transfer/presentation/providers/data_transfer_providers.dart';
@@ -52,6 +53,7 @@ class _MainViewState extends ConsumerState<MainView>
   String? _rootDir;
   String? _selectedSongPath;
   Song? _selectedSong;
+  TextCompatibilityReport? _selectedSongCompatibilityReport;
   late final TabController _panelTabController;
   late final TabController _widePanelTabController;
   final TextEditingController _searchController = TextEditingController();
@@ -82,7 +84,10 @@ class _MainViewState extends ConsumerState<MainView>
     super.dispose();
   }
 
-  Future<void> _openEditor({bool create = false}) async {
+  Future<void> _openEditor({
+    bool create = false,
+    bool openCharacterCheckOnStart = false,
+  }) async {
     final root = _rootDir;
     if (root == null) return;
     final savedFile = await context.pushNamed<SongFile>(
@@ -90,6 +95,7 @@ class _MainViewState extends ConsumerState<MainView>
       extra: ChordProEditorRequest(
         rootDirectory: root,
         song: create ? null : _selectedSong,
+        openCharacterCheckOnStart: openCharacterCheckOnStart,
       ),
     );
     if (!mounted || savedFile == null) return;
@@ -161,7 +167,17 @@ class _MainViewState extends ConsumerState<MainView>
           : 5;
       ref.read(autoScrollableTextProvider.notifier).setScrollSpeed(speed);
     }
-    setState(() => _selectedSong = song);
+    final compatibilityReport = song.text == null
+        ? null
+        : TextCompatibilityScanner.scan(
+            text: song.text!,
+            rawBytes: song.rawBytes,
+            isChordPro: song.file.isChordPro,
+          );
+    setState(() {
+      _selectedSong = song;
+      _selectedSongCompatibilityReport = compatibilityReport;
+    });
     if (_isWideLayout) {
       _widePanelTabController.animateTo(0);
     } else {
@@ -712,7 +728,7 @@ class _MainViewState extends ConsumerState<MainView>
         ? '${selectedGig.title} \u2022 ${activeSet.title} \u2022 ${activeSongIndex + 1}/${activeSet.songs.length}'
         : null;
 
-    return SongView(
+    final songView = SongView(
       key: const ValueKey<String>('song_view_active'),
       text: selectedSong.text!,
       canTranspose: selectedSong.canTranspose,
@@ -727,6 +743,77 @@ class _MainViewState extends ConsumerState<MainView>
       canGoNext: setModeActive && gigsState.canNavigateNext,
       gigInfo: gigInfo,
       showGigNavigation: setModeActive && hasActiveGigSong,
+    );
+
+    final compatibilityReport = _selectedSongCompatibilityReport;
+    final showCompatibilityBanner =
+        !setModeActive &&
+        _rootDir != null &&
+        (selectedSong.isMalformed ||
+            (compatibilityReport?.hasBlockingOrSyntaxIssues ?? false));
+    if (!showCompatibilityBanner) {
+      return songView;
+    }
+
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final rawIssueCount = compatibilityReport?.issues.length ?? 0;
+    final issueCount = rawIssueCount > 0 ? rawIssueCount : 1;
+    return Column(
+      children: [
+        Container(
+          key: const ValueKey<String>('main_character_compatibility_banner'),
+          width: double.infinity,
+          margin: const EdgeInsets.only(bottom: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          decoration: BoxDecoration(
+            color: selectedSong.isMalformed
+                ? colorScheme.errorContainer
+                : colorScheme.secondaryContainer,
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 12,
+            runSpacing: 8,
+            children: [
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    selectedSong.isMalformed
+                        ? Icons.error_outline
+                        : Icons.warning_amber_outlined,
+                    size: 18,
+                    color: selectedSong.isMalformed
+                        ? colorScheme.onErrorContainer
+                        : colorScheme.onSecondaryContainer,
+                  ),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      l10n.charCheckBannerSummary(issueCount),
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: selectedSong.isMalformed
+                            ? colorScheme.onErrorContainer
+                            : colorScheme.onSecondaryContainer,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              FilledButton.tonal(
+                key: const ValueKey<String>('main_inspect_characters_button'),
+                onPressed: () => _openEditor(openCharacterCheckOnStart: true),
+                child: Text(l10n.charCheckInspectAndFix),
+              ),
+            ],
+          ),
+        ),
+        Expanded(child: songView),
+      ],
     );
   }
 

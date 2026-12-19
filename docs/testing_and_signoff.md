@@ -1,7 +1,7 @@
 # Testing Strategy, Coverage Policy & Release Sign-Off
 
-> Last updated: 2026-12-16  
-> Quality gate: `dart analyze` **0 issues** · **≥ 90.0%** per-area branch coverage across all 10 tracked areas · 6 functional integration suites · 7 GitHub Actions CI jobs.  
+> Last updated: 2026-12-19  
+> Quality gate: `flutter analyze --no-pub` **0 issues** · **≥ 90.0%** per-area branch coverage across all 10 tracked areas · 6 functional integration suites · 7 GitHub Actions CI jobs.  
 > For feature-by-feature manual QA test cases, see the [Functional Test Plan](functional_test_plan.md).
 
 ---
@@ -9,7 +9,7 @@
 ## 1. Automated Test Suite
 
 ### Unit & Widget Tests (`test/`)
-- **Current baseline**: **276 / 276** unit and widget tests passing.
+- **Current baseline**: **296 / 296** unit and widget tests passing.
 - **Test isolation**: `bandMoleDatabaseProvider` returns `null` under `flutter test`, so unit/widget tests use in-memory `SharedPreferences` or temporary SQLite databases and never touch the developer's AppData `bandmole.db`.
 - **Shared helpers**:
   - [test_app.dart](../test/helpers/test_app.dart) — localized `MaterialApp` wrapper exercising generated `AppLocalizationsEn`.
@@ -22,16 +22,16 @@ Run locally via `powershell -ExecutionPolicy Bypass -File tool/coverage.ps1` (or
 | Tracked Area | Verified Branch Coverage |
 | --- | --- |
 | `core` (`lib/src/core/`) | 97.1% (`132/136`) |
-| `song_loader` | 92.5% (`320/346`) |
+| `song_loader` | 92.5% (`322/348`) |
 | `lyrics_scroller` | 95.3% (`406/426`) |
-| `preferences` | 92.9% (`26/28`) |
+| `preferences` | 96.4% (`27/28`) |
 | `song_groups` | 96.1% (`439/457`) |
-| `chordpro_editor` | 93.1% (`389/418`) |
+| `chordpro_editor` | 93.8% (`607/647`) |
 | `song_charts` | 94.7% (`484/511`) |
 | `metadata` | 96.3% (`490/509`) |
 | `data_transfer` | 94.8% (`549/579`) |
 | `navigation` | 100.0% (`14/14`) |
-| **Overall Tracked** | **94.9% (`3249/3424`)** |
+| **Overall Tracked** | **94.9% (`3470/3655`)** |
 
 ### Functional Integration Suites (`integration_test/`)
 All integration suites run against isolated temporary unified `BandMoleDatabase` instances ([integration_test_helpers.dart](../integration_test/helpers/integration_test_helpers.dart)) with Windows-safe file-read and teardown retries:
@@ -40,7 +40,7 @@ All integration suites run against isolated temporary unified `BandMoleDatabase`
 | --- | --- | --- |
 | [song_library_and_playback_test.dart](../integration_test/song_library_and_playback_test.dart) | Recursive library scan, search, song playback/scroll/font controls, Light/Dark persistence, keyboard focus traversal, unavailable root recovery | `flutter test integration_test/song_library_and_playback_test.dart -d windows` *(also verified on Android 11 emulator)* |
 | [gigs_and_sets_test.dart](../integration_test/gigs_and_sets_test.dart) | Gig/set CRUD, ordering, Set Mode locking, cross-set Next/Prev navigation, contextual Close set, broken-link manual relinking, unified SQLite restore, keyboard-only creation | `flutter test integration_test/gigs_and_sets_test.dart -d windows` |
-| [chordpro_editor_test.dart](../integration_test/chordpro_editor_test.dart) | Read-only `.txt` conversion, keyboard section reordering, SQLite custom directives, `Ctrl+S`/`Esc`, gig broken-link refresh, `scroll_speed` reload, overwrite confirmation | `flutter test integration_test/chordpro_editor_test.dart -d windows` |
+| [chordpro_editor_test.dart](../integration_test/chordpro_editor_test.dart) | Read-only `.txt` conversion, keyboard section reordering, SQLite custom directives, `Ctrl+S`/`Esc`, gig broken-link refresh, `scroll_speed` reload, overwrite confirmation, and Phase 1 character hygiene (`Inspect & Fix Characters` banner, Discard safety, direct `.txt` repair save, and repair-then-convert) | `flutter test integration_test/chordpro_editor_test.dart -d windows` |
 | [song_charts_test.dart](../integration_test/song_charts_test.dart) | Performance chord popovers, built-in & generated search (Guitar, Ukulele, Bass), aspect filtering, `Alt+1/3`/`Esc` shortcuts, All-Instruments favorites, Left-handed persistence, SQLite reopen | `flutter test integration_test/song_charts_test.dart -d windows` |
 | [metadata_import_test.dart](../integration_test/metadata_import_test.dart) | MusicBrainz review workflow, attribution, fill-missing-first defaults, repeated composer/lyricist directives, unified SQLite offline cache fallback, cancel safety | `flutter test integration_test/metadata_import_test.dart -d windows` |
 | [data_transfer_test.dart](../integration_test/data_transfer_test.dart) | Full `.zip` backup export, local edits, selective restore with conflict resolution (`Overwrite All`), silent identical-song reuse, atomic SQLite + file persistence | `flutter test integration_test/data_transfer_test.dart -d windows` |

@@ -4,8 +4,10 @@ import 'package:bandmole/src/core/data/bandmole_database.dart';
 import 'package:bandmole/src/features/chordpro_editor/domain/chordpro_document.dart';
 import 'package:bandmole/src/features/chordpro_editor/domain/chordpro_preferences_repository.dart';
 import 'package:bandmole/src/features/chordpro_editor/domain/chordpro_song_store.dart';
+import 'package:bandmole/src/features/chordpro_editor/domain/text_compatibility_scanner.dart';
 import 'package:bandmole/src/features/chordpro_editor/presentation/providers/chordpro_preferences_provider.dart';
 import 'package:bandmole/src/features/chordpro_editor/presentation/providers/chordpro_song_store_provider.dart';
+import 'package:bandmole/src/features/chordpro_editor/presentation/widgets/character_compatibility_dialog.dart';
 import 'package:bandmole/src/features/chordpro_editor/presentation/widgets/chordpro_editor_dialogs.dart';
 import 'package:bandmole/src/features/chordpro_editor/presentation/widgets/chordpro_outline_panel.dart';
 import 'package:bandmole/src/features/chordpro_editor/presentation/widgets/chordpro_palettes.dart';
@@ -25,10 +27,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 class ChordProEditorRequest {
-  const ChordProEditorRequest({required this.rootDirectory, this.song});
+  const ChordProEditorRequest({
+    required this.rootDirectory,
+    this.song,
+    this.openCharacterCheckOnStart = false,
+  });
 
   final String rootDirectory;
   final Song? song;
+  final bool openCharacterCheckOnStart;
 }
 
 class ChordProEditorView extends ConsumerStatefulWidget {
@@ -52,7 +59,7 @@ class _ChordProEditorViewState extends ConsumerState<ChordProEditorView>
   late final TextEditingController _textController;
   late final TextEditingController _nameController;
   late final TabController _narrowTabController;
-  late final String _preferredLineEnding;
+  late String _preferredLineEnding;
   final FocusNode _editorFocus = FocusNode();
   final GlobalKey _dropTargetKey = GlobalKey();
 
@@ -62,6 +69,7 @@ class _ChordProEditorViewState extends ConsumerState<ChordProEditorView>
   SongFile? _workingFile;
   SongFile? _lastSavedFile;
   bool _converted = true;
+  bool _plainTextRepaired = false;
   bool _saving = false;
   bool _leaving = false;
   bool _hintDismissed = false;
@@ -81,6 +89,8 @@ class _ChordProEditorViewState extends ConsumerState<ChordProEditorView>
   AppLocalizations get _l10n =>
       Localizations.of<AppLocalizations>(context, AppLocalizations) ??
       EnglishAppLocalizations();
+
+  bool get _canSave => _converted || _plainTextRepaired;
 
   bool get _dirty =>
       (_converted &&
@@ -107,6 +117,11 @@ class _ChordProEditorViewState extends ConsumerState<ChordProEditorView>
     _nameController = TextEditingController(text: _savedName)
       ..addListener(_refresh);
     _loadPreferences();
+    if (widget.request.openCharacterCheckOnStart) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _openCharacterCompatibilityCheck();
+      });
+    }
   }
 
   Future<void> _loadPreferences() async {
@@ -211,7 +226,10 @@ class _ChordProEditorViewState extends ConsumerState<ChordProEditorView>
   void _convertPlainText() {
     final result = ChordProDocument.convertDetailed(_textController.text);
     _textController.text = result.document.text;
-    setState(() => _converted = true);
+    setState(() {
+      _converted = true;
+      _plainTextRepaired = false;
+    });
     if (result.ambiguousLines.isNotEmpty) {
       _showMessage(
         _l10n.editorConversionAmbiguous(result.ambiguousLines.length),
@@ -220,16 +238,63 @@ class _ChordProEditorViewState extends ConsumerState<ChordProEditorView>
     _editorFocus.requestFocus();
   }
 
+  Future<void> _openCharacterCompatibilityCheck() async {
+    final l10n = _l10n;
+    final currentText = _textController.text;
+    final rawBytes = (_lastSavedFile == null && currentText == _savedText)
+        ? widget.request.song?.rawBytes
+        : null;
+    final report = TextCompatibilityScanner.scan(
+      text: currentText,
+      rawBytes: rawBytes,
+      isChordPro: _converted || _workingFile?.isChordPro == true,
+    );
+    final selected = await showDialog<List<TextCompatibilityIssue>>(
+      context: context,
+      builder: (_) => CharacterCompatibilityDialog(
+        report: report,
+        l10n: l10n,
+        isReadOnlyPlainText: !_converted,
+        onJumpToLocation: (lineNumber, _) => _jumpToLine(lineNumber - 1),
+      ),
+    );
+    if (!mounted || selected == null || selected.isEmpty) return;
+
+    final fixedText = TextCompatibilityScanner.applyFixes(
+      currentText,
+      selected,
+    );
+    for (final issue in selected) {
+      if (issue.type == TextCompatibilityIssueType.utf16EncodedFile) {
+        _preferredLineEnding = ChordProDocument(fixedText).lineEnding;
+        break;
+      }
+      if (issue.type == TextCompatibilityIssueType.legacyOrMixedLineEnding) {
+        _preferredLineEnding = issue.suggestedReplacement;
+        break;
+      }
+    }
+    _textController.text = fixedText;
+    if (!_converted) {
+      setState(() => _plainTextRepaired = true);
+    }
+    _showMessage(l10n.charCheckAppliedMessage(selected.length));
+    if (_converted) {
+      _editorFocus.requestFocus();
+    }
+  }
+
   Future<void> _addCustomChord() async {
     if (!_converted) return;
+    final l10n = _l10n;
     final chord = await showDialog<String>(
       context: context,
-      builder: (context) => CustomChordDialog(l10n: _l10n),
+      builder: (_) => CustomChordDialog(l10n: l10n),
     );
     if (!mounted || chord == null) return;
     final cleaned = chord.replaceAll('[', '').replaceAll(']', '').trim();
     if (cleaned.isEmpty) {
-      _showMessage(_l10n.editorInvalidChord);
+      _showMessage(l10n.editorInvalidChord);
       return;
     }
     if (!_chordPalette.contains(cleaned)) {
@@ -241,15 +306,16 @@ class _ChordProEditorViewState extends ConsumerState<ChordProEditorView>
 
   Future<void> _addCustomDirective() async {
     if (!_converted) return;
+    final l10n = _l10n;
     final result = await showDialog<({String name, bool isGlobal})>(
       context: context,
-      builder: (context) => CustomDirectiveDialog(l10n: _l10n),
+      builder: (_) => CustomDirectiveDialog(l10n: l10n),
     );
     if (!mounted || result == null) return;
 
     final normalized = ChordProDocument.normalizeDirectiveName(result.name);
     if (!ChordProDocument.isValidCustomDirectiveName(normalized)) {
-      _showMessage(_l10n.editorInvalidCustomName);
+      _showMessage(l10n.editorInvalidCustomName);
       return;
     }
 
@@ -316,16 +382,16 @@ class _ChordProEditorViewState extends ConsumerState<ChordProEditorView>
   }
 
   Future<bool> _confirmOverwrite(String targetPath) async {
+    final l10n = _l10n;
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (context) =>
-          OverwriteFileDialog(l10n: _l10n, targetPath: targetPath),
+      builder: (_) => OverwriteFileDialog(l10n: l10n, targetPath: targetPath),
     );
     return confirmed == true;
   }
 
   Future<bool> _save({bool overwrite = false}) async {
-    if (!_converted) {
+    if (!_canSave) {
       _showMessage(_l10n.editorConvertBeforeSave);
       return false;
     }
@@ -333,14 +399,21 @@ class _ChordProEditorViewState extends ConsumerState<ChordProEditorView>
     ScaffoldMessenger.of(context).clearSnackBars();
     setState(() => _saving = true);
     String? overwriteTarget;
+    final saveRepairedPlainText = !_converted && _plainTextRepaired;
     try {
-      final serializedText = _document.withLineEnding(_preferredLineEnding);
+      final serializedText =
+          TextCompatibilityScanner.hasMixedOrLegacyLineEndings(
+            _textController.text,
+          )
+          ? _textController.text
+          : _document.withLineEnding(_preferredLineEnding);
       final file = await _store.save(
         rootDirectory: widget.request.rootDirectory,
         fileName: _nameController.text,
         text: serializedText,
         sourceFile: _workingFile,
         overwrite: overwrite,
+        preservePlainText: saveRepairedPlainText,
       );
       if (!mounted) return false;
       setState(() {
@@ -348,6 +421,7 @@ class _ChordProEditorViewState extends ConsumerState<ChordProEditorView>
         _lastSavedFile = file;
         _savedText = _textController.text;
         _savedName = _nameController.text;
+        _plainTextRepaired = false;
       });
       _showMessage(_l10n.editorSongSaved);
       return true;
@@ -391,9 +465,10 @@ class _ChordProEditorViewState extends ConsumerState<ChordProEditorView>
       _pop();
       return;
     }
+    final l10n = _l10n;
     final choice = await showDialog<String>(
       context: context,
-      builder: (context) => UnsavedChangesDialog(l10n: _l10n),
+      builder: (_) => UnsavedChangesDialog(l10n: l10n),
     );
     if (!mounted) return;
     if (choice == 'save') {
@@ -423,7 +498,7 @@ class _ChordProEditorViewState extends ConsumerState<ChordProEditorView>
         final isShort = constraints.maxHeight < 440;
         final isCompactBar = MediaQuery.sizeOf(context).width < 600;
         final sourceIsPlainText =
-            widget.request.song != null && !widget.request.song!.file.isChordPro;
+            _workingFile != null && !_workingFile!.isChordPro;
         final headerWidgets = <Widget>[
           if (!_hintDismissed)
             MaterialBanner(
@@ -447,7 +522,9 @@ class _ChordProEditorViewState extends ConsumerState<ChordProEditorView>
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   Text(
-                    _l10n.editorReadOnlyBeforeConvert,
+                    _plainTextRepaired
+                        ? _l10n.charCheckPlainTextRepairedNotice
+                        : _l10n.editorReadOnlyBeforeConvert,
                     key: const ValueKey<String>('chordpro_readonly_notice'),
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
                       color: Theme.of(context).colorScheme.primary,
@@ -529,6 +606,7 @@ class _ChordProEditorViewState extends ConsumerState<ChordProEditorView>
 
   Future<void> _openChartsPicker() async {
     if (!_converted) return;
+    final l10n = _l10n;
     final defineDirective = await showDialog<String>(
       context: context,
       builder: (dialogContext) => Dialog(
@@ -544,12 +622,12 @@ class _ChordProEditorViewState extends ConsumerState<ChordProEditorView>
                   children: [
                     Expanded(
                       child: Text(
-                        _l10n.chartsTitle,
-                        style: Theme.of(context).textTheme.titleMedium,
+                        l10n.chartsTitle,
+                        style: Theme.of(dialogContext).textTheme.titleMedium,
                       ),
                     ),
                     IconButton(
-                      tooltip: _l10n.chartsClose,
+                      tooltip: l10n.chartsClose,
                       icon: const Icon(Icons.close),
                       onPressed: () => Navigator.of(dialogContext).pop(),
                     ),
@@ -631,20 +709,19 @@ class _ChordProEditorViewState extends ConsumerState<ChordProEditorView>
   @override
   Widget build(BuildContext context) {
     final sourceIsPlainText =
-        widget.request.song != null &&
-        widget.request.song!.file.isChordPro == false &&
-        _lastSavedFile == null;
-    final filenameSuffix = _workingFile?.isChordPro == true
+        _workingFile != null && !_workingFile!.isChordPro;
+    final filenameSuffix =
+        (_workingFile != null && (_workingFile!.isChordPro || !_converted))
         ? _workingFile!.extension
         : '.chopro';
 
     return CallbackShortcuts(
       bindings: <ShortcutActivator, VoidCallback>{
         const SingleActivator(LogicalKeyboardKey.keyS, control: true): () {
-          if (_converted && !_saving) _save();
+          if (_canSave && !_saving) _save();
         },
         const SingleActivator(LogicalKeyboardKey.keyS, meta: true): () {
-          if (_converted && !_saving) _save();
+          if (_canSave && !_saving) _save();
         },
         const SingleActivator(LogicalKeyboardKey.escape): _requestClose,
       },
@@ -676,6 +753,12 @@ class _ChordProEditorViewState extends ConsumerState<ChordProEditorView>
                       child: Text(_l10n.editorConvert),
                     ),
                   IconButton(
+                    key: const ValueKey<String>('editor_check_characters'),
+                    tooltip: _l10n.charCheckAction,
+                    icon: const Icon(Icons.fact_check_outlined),
+                    onPressed: _openCharacterCompatibilityCheck,
+                  ),
+                  IconButton(
                     key: const ValueKey<String>('editor_open_metadata'),
                     tooltip: _l10n.metadataOpenAction,
                     icon: const Icon(Icons.manage_search),
@@ -691,13 +774,19 @@ class _ChordProEditorViewState extends ConsumerState<ChordProEditorView>
                   PopupMenuButton<String>(
                     key: const ValueKey<String>('editor_more_actions'),
                     onSelected: (action) {
-                      if (action == 'metadata') {
+                      if (action == 'check_characters') {
+                        _openCharacterCompatibilityCheck();
+                      } else if (action == 'metadata') {
                         _openMetadataImport();
                       } else if (action == 'charts') {
                         _openChartsPicker();
                       }
                     },
                     itemBuilder: (_) => [
+                      PopupMenuItem<String>(
+                        value: 'check_characters',
+                        child: Text(_l10n.charCheckAction),
+                      ),
                       PopupMenuItem<String>(
                         value: 'metadata',
                         enabled: _converted,
@@ -712,7 +801,7 @@ class _ChordProEditorViewState extends ConsumerState<ChordProEditorView>
                   ),
                 TextButton(
                   key: const ValueKey<String>('chordpro_save'),
-                  onPressed: _saving || !_converted ? null : _save,
+                  onPressed: _saving || !_canSave ? null : _save,
                   child: Text(_l10n.save),
                 ),
               ],
