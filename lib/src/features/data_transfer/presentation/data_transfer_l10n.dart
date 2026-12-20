@@ -24,6 +24,10 @@ class DataTransferL10n {
         return l10n.dataTransferSettingDefaultFontSize;
       case SqliteChordProPreferencesRepository.hintDismissedKey:
         return l10n.dataTransferSettingEditorHintDismissed;
+      case SqliteChordProPreferencesRepository.recentDirectivesPrefsKey:
+        return l10n.dataTransferSettingRecentDirectives;
+      case SqliteChordProPreferencesRepository.paletteCollapsedPrefsKey:
+        return l10n.dataTransferSettingPaletteCollapsed;
       case SharedPreferencesMetadataPreferencesRepository.storageKey:
         return l10n.dataTransferSettingMetadataPrefs;
       case DataTransferBundle.customEditorChordsSettingKey:
@@ -71,9 +75,12 @@ class DataTransferL10n {
         }
       case SongChartsController.leftHandedPrefKey:
       case SqliteChordProPreferencesRepository.hintDismissedKey:
+      case SqliteChordProPreferencesRepository.paletteCollapsedPrefsKey:
         return rawValue == 'true'
             ? l10n.dataTransferValueEnabled
             : l10n.dataTransferValueDisabled;
+      case SqliteChordProPreferencesRepository.recentDirectivesPrefsKey:
+        return l10n.dataTransferValueCustomConfig;
       case SharedPreferencesMetadataPreferencesRepository.storageKey:
         return l10n.dataTransferValueCustomConfig;
       default:

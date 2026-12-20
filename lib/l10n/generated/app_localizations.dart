@@ -2205,6 +2205,144 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Toggle all in category'**
   String get charCheckToggleCategory;
+
+  /// No description provided for @paletteChordsTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Chords'**
+  String get paletteChordsTab;
+
+  /// No description provided for @paletteDirectivesTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Directives'**
+  String get paletteDirectivesTab;
+
+  /// No description provided for @paletteToggleShow.
+  ///
+  /// In en, this message translates to:
+  /// **'Show palette'**
+  String get paletteToggleShow;
+
+  /// No description provided for @paletteToggleHide.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide palette'**
+  String get paletteToggleHide;
+
+  /// No description provided for @paletteInThisSong.
+  ///
+  /// In en, this message translates to:
+  /// **'In this song'**
+  String get paletteInThisSong;
+
+  /// No description provided for @paletteKeyChords.
+  ///
+  /// In en, this message translates to:
+  /// **'Key of {key}'**
+  String paletteKeyChords(String key);
+
+  /// No description provided for @paletteFavoritesAndCustom.
+  ///
+  /// In en, this message translates to:
+  /// **'Palette'**
+  String get paletteFavoritesAndCustom;
+
+  /// No description provided for @paletteSearchChord.
+  ///
+  /// In en, this message translates to:
+  /// **'Search chord...'**
+  String get paletteSearchChord;
+
+  /// No description provided for @paletteRecentDirectives.
+  ///
+  /// In en, this message translates to:
+  /// **'Recent'**
+  String get paletteRecentDirectives;
+
+  /// No description provided for @paletteFilterDirectivesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Filter directives (name, alias, hint)...'**
+  String get paletteFilterDirectivesHint;
+
+  /// No description provided for @paletteCategoryAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get paletteCategoryAll;
+
+  /// No description provided for @paletteCategoryMetadata.
+  ///
+  /// In en, this message translates to:
+  /// **'Metadata'**
+  String get paletteCategoryMetadata;
+
+  /// No description provided for @paletteCategorySections.
+  ///
+  /// In en, this message translates to:
+  /// **'Sections'**
+  String get paletteCategorySections;
+
+  /// No description provided for @paletteCategoryFormatting.
+  ///
+  /// In en, this message translates to:
+  /// **'Formatting'**
+  String get paletteCategoryFormatting;
+
+  /// No description provided for @paletteCategoryChords.
+  ///
+  /// In en, this message translates to:
+  /// **'Chords & Diagrams'**
+  String get paletteCategoryChords;
+
+  /// No description provided for @paletteCategoryStyling.
+  ///
+  /// In en, this message translates to:
+  /// **'Styling & Layout'**
+  String get paletteCategoryStyling;
+
+  /// No description provided for @paletteCategoryDelegated.
+  ///
+  /// In en, this message translates to:
+  /// **'Delegated'**
+  String get paletteCategoryDelegated;
+
+  /// No description provided for @paletteCategoryCustom.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom'**
+  String get paletteCategoryCustom;
+
+  /// No description provided for @paletteFavoriteChords.
+  ///
+  /// In en, this message translates to:
+  /// **'Favorites'**
+  String get paletteFavoriteChords;
+
+  /// No description provided for @chartsInsertInlineChord.
+  ///
+  /// In en, this message translates to:
+  /// **'Insert [chord]'**
+  String get chartsInsertInlineChord;
+
+  /// No description provided for @dataTransferSettingRecentDirectives.
+  ///
+  /// In en, this message translates to:
+  /// **'Recent editor directives'**
+  String get dataTransferSettingRecentDirectives;
+
+  /// No description provided for @dataTransferSettingPaletteCollapsed.
+  ///
+  /// In en, this message translates to:
+  /// **'Editor palette collapsed'**
+  String get dataTransferSettingPaletteCollapsed;
+
+  /// No description provided for @outlineSongsInFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Songs in file'**
+  String get outlineSongsInFile;
 }
 
 class _AppLocalizationsDelegate

@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:bandmole/l10n/app_localizations_fallback.dart';
 import 'package:bandmole/l10n/generated/app_localizations.dart';
+import 'package:bandmole/src/features/lyrics_scroller/data/song_asset_loader.dart';
 import 'package:bandmole/src/features/lyrics_scroller/domain/auto_scrollable_text.dart';
 import 'package:bandmole/src/features/lyrics_scroller/domain/song_formatting.dart';
 import 'package:bandmole/src/features/lyrics_scroller/presentation/providers/auto_scrollable_text_provider.dart';
@@ -16,8 +17,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 class AutoScrollableTextWidget extends ConsumerStatefulWidget {
   final String text;
+  final String? rootDirectory;
 
-  const AutoScrollableTextWidget({super.key, required this.text});
+  const AutoScrollableTextWidget({
+    super.key,
+    required this.text,
+    this.rootDirectory,
+  });
 
   @override
   ConsumerState<AutoScrollableTextWidget> createState() =>
@@ -342,6 +348,12 @@ class _AutoScrollableTextWidgetState
             allowMultiColumnLayout: false,
             leftHanded: chartsState.leftHanded,
             onChordTap: model.isScrolling ? null : _showChordPopover,
+            imageLoader: widget.rootDirectory == null
+                ? null
+                : (relativePath) => loadSongAssetBytes(
+                    rootDirectory: widget.rootDirectory!,
+                    relativePath: relativePath,
+                  ),
           ),
         ),
       ),

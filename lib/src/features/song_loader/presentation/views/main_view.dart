@@ -731,6 +731,7 @@ class _MainViewState extends ConsumerState<MainView>
     final songView = SongView(
       key: const ValueKey<String>('song_view_active'),
       text: selectedSong.text!,
+      rootDirectory: _rootDir,
       canTranspose: selectedSong.canTranspose,
       embedded: true,
       onPreviousSong: setModeActive && hasActiveGigSong

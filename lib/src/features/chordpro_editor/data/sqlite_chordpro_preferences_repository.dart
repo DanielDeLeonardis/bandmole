@@ -12,6 +12,8 @@ class SqliteChordProPreferencesRepository
   static const legacyCustomDirectivesKey = 'chordpro_custom_directives';
   static const chordPalettePrefsKey = 'chordpro_editor_chord_palette';
   static const hintDismissedKey = 'chordpro_editor_hint_dismissed';
+  static const recentDirectivesPrefsKey = 'chordpro_recent_directives';
+  static const paletteCollapsedPrefsKey = 'chordpro_palette_collapsed';
   static const _legacyMigrationKey = 'legacy_preferences_custom_directives_v1';
 
   SqliteChordProPreferencesRepository({

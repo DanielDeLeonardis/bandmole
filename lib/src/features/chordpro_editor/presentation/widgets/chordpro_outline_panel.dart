@@ -11,10 +11,12 @@ class ChordProOutlinePanel extends StatelessWidget {
     required this.l10n,
     required this.onMoveSection,
     required this.onJumpToLine,
+    this.songSlices = const <ChordProSongSlice>[],
   });
 
   final List<ChordProSectionRange> sections;
   final List<ChordProEntry> directives;
+  final List<ChordProSongSlice> songSlices;
   final bool enabled;
   final AppLocalizations l10n;
   final void Function(int oldIndex, int newIndex) onMoveSection;
@@ -22,6 +24,7 @@ class ChordProOutlinePanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -29,6 +32,35 @@ class ChordProOutlinePanel extends StatelessWidget {
           l10n.editorOutline,
           style: const TextStyle(fontWeight: FontWeight.bold),
         ),
+        if (songSlices.length > 1) ...[
+          const SizedBox(height: 6),
+          Text(
+            l10n.outlineSongsInFile,
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Wrap(
+            key: const ValueKey<String>('outline_song_slices'),
+            spacing: 6,
+            runSpacing: 4,
+            children: [
+              for (final slice in songSlices)
+                ActionChip(
+                  key: ValueKey<String>('outline_song_${slice.index}'),
+                  visualDensity: VisualDensity.compact,
+                  label: Text(
+                    '${slice.index + 1}. ${slice.title}',
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  onPressed: () => onJumpToLine(slice.startLine),
+                ),
+            ],
+          ),
+          const Divider(),
+        ],
         Expanded(
           child: ReorderableListView.builder(
             buildDefaultDragHandles: false,
@@ -36,6 +68,14 @@ class ChordProOutlinePanel extends StatelessWidget {
             onReorderItem: onMoveSection,
             itemBuilder: (context, index) {
               final section = sections[index];
+              final canMoveUp =
+                  enabled &&
+                  index > 0 &&
+                  sections[index - 1].songIndex == section.songIndex;
+              final canMoveDown =
+                  enabled &&
+                  index < sections.length - 1 &&
+                  sections[index + 1].songIndex == section.songIndex;
               return ListTile(
                 key: ValueKey<String>('section_$index'),
                 dense: true,
@@ -57,7 +97,7 @@ class ChordProOutlinePanel extends StatelessWidget {
                       tooltip: l10n.editorMoveSectionUp,
                       icon: const Icon(Icons.arrow_upward, size: 16),
                       visualDensity: VisualDensity.compact,
-                      onPressed: enabled && index > 0
+                      onPressed: canMoveUp
                           ? () => onMoveSection(index, index - 1)
                           : null,
                     ),
@@ -66,7 +106,7 @@ class ChordProOutlinePanel extends StatelessWidget {
                       tooltip: l10n.editorMoveSectionDown,
                       icon: const Icon(Icons.arrow_downward, size: 16),
                       visualDensity: VisualDensity.compact,
-                      onPressed: enabled && index < sections.length - 1
+                      onPressed: canMoveDown
                           ? () => onMoveSection(index, index + 1)
                           : null,
                     ),

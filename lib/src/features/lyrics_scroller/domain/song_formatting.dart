@@ -1,10 +1,51 @@
 import 'dart:math' as math;
 
-enum SongSectionType { freeform, verse, chorus, bridge, intro, outro, tag }
+import 'package:bandmole/src/features/data_transfer/domain/archive_path_validator.dart';
 
-enum SongDiagramsPlacement { top, bottom, none }
+enum SongSectionType {
+  freeform,
+  verse,
+  chorus,
+  bridge,
+  intro,
+  outro,
+  tab,
+  grid,
+  part,
+  textblock,
+  abc,
+  lilypond,
+  svg,
+}
 
-enum SongLineStyle { normal, comment, commentItalic, commentBox }
+enum SongImageAlignment { left, center, right }
+
+class SongImageSpec {
+  const SongImageSpec({
+    required this.relativePath,
+    this.width,
+    this.scale,
+    this.alignment = SongImageAlignment.left,
+  });
+
+  final String relativePath;
+  final double? width;
+  final double? scale;
+  final SongImageAlignment alignment;
+}
+
+enum SongDiagramsPlacement { top, bottom, right, none }
+
+enum SongLineStyle {
+  normal,
+  comment,
+  commentItalic,
+  commentBox,
+  highlight,
+  pageBreak,
+  columnBreak,
+  image,
+}
 
 class SongFontSizeSpec {
   const SongFontSizeSpec({required this.value, this.isPercent = false});
@@ -22,6 +63,7 @@ class SongFormattingResult {
     required this.rawText,
     required this.hasRichFormatting,
     required this.sections,
+    this.songs = const [],
     this.title,
     this.subtitle,
     this.subtitles = const [],
@@ -37,26 +79,48 @@ class SongFormattingResult {
     this.time,
     this.key,
     this.capo,
+    this.sortTitle,
+    this.sortArtist,
+    this.copyright,
+    this.tags = const [],
+    this.columns,
+    this.pageType,
+    this.titlesAlignment,
     this.chordDefinitions = const [],
     this.diagramsPlacement = SongDiagramsPlacement.top,
     this.titleFont,
     this.titleSize,
     this.titleColourArgb,
+    this.textFont,
+    this.textSize,
+    this.textColourArgb,
     this.chordFont,
     this.chordSize,
     this.chordColourArgb,
+    this.tabFont,
+    this.tabSize,
+    this.tabColourArgb,
+    this.gridFont,
+    this.gridSize,
+    this.gridColourArgb,
+    this.footerFont,
+    this.footerSize,
+    this.footerColourArgb,
   });
 
   final String rawText;
   final bool hasRichFormatting;
   final String? title;
+  final String? sortTitle;
   final String? subtitle;
   final List<String> subtitles;
   final String? artist;
+  final String? sortArtist;
   final List<String> artists;
   final List<String> composers;
   final List<String> lyricists;
   final List<String> arrangers;
+  final String? copyright;
   final String? album;
   final String? year;
   final String? duration;
@@ -64,15 +128,35 @@ class SongFormattingResult {
   final String? time;
   final String? key;
   final int? capo;
+  final List<String> tags;
+  final int? columns;
+  final String? pageType;
+  final String? titlesAlignment;
   final List<SongSection> sections;
+  final List<SongFormattingResult> songs;
   final List<SongChordDefinition> chordDefinitions;
+
+  List<SongFormattingResult> get allSongs =>
+      songs.isEmpty ? <SongFormattingResult>[this] : songs;
   final SongDiagramsPlacement diagramsPlacement;
   final String? titleFont;
   final SongFontSizeSpec? titleSize;
   final int? titleColourArgb;
+  final String? textFont;
+  final SongFontSizeSpec? textSize;
+  final int? textColourArgb;
   final String? chordFont;
   final SongFontSizeSpec? chordSize;
   final int? chordColourArgb;
+  final String? tabFont;
+  final SongFontSizeSpec? tabSize;
+  final int? tabColourArgb;
+  final String? gridFont;
+  final SongFontSizeSpec? gridSize;
+  final int? gridColourArgb;
+  final String? footerFont;
+  final SongFontSizeSpec? footerSize;
+  final int? footerColourArgb;
 }
 
 class SongSection {
@@ -94,6 +178,11 @@ class SongLine {
     required this.segments,
     this.style = SongLineStyle.normal,
     this.inlineChord,
+    this.imagePath,
+    this.imageSpec,
+    this.textFont,
+    this.textSize,
+    this.textColourArgb,
     this.chordFont,
     this.chordSize,
     this.chordColourArgb,
@@ -102,6 +191,11 @@ class SongLine {
   final List<SongLineSegment> segments;
   final SongLineStyle style;
   final SongChordDefinition? inlineChord;
+  final String? imagePath;
+  final SongImageSpec? imageSpec;
+  final String? textFont;
+  final SongFontSizeSpec? textSize;
+  final int? textColourArgb;
   final String? chordFont;
   final SongFontSizeSpec? chordSize;
   final int? chordColourArgb;
@@ -113,6 +207,9 @@ class SongLine {
   bool get isBlank =>
       !hasChords &&
       inlineChord == null &&
+      imagePath == null &&
+      style != SongLineStyle.pageBreak &&
+      style != SongLineStyle.columnBreak &&
       (segments.isEmpty || segments.every((segment) => segment.lyric.isEmpty));
 
   String get plainText => segments.map((segment) => segment.lyric).join();
@@ -251,12 +348,165 @@ class SongFormatter {
     String rawText, {
     int transposeSemitones = 0,
     String? activeInstrument,
+    Set<String>? activeSelectors,
     TransposedChordDefinitionResolver? resolveTransposedChordDefinition,
   }) {
     final normalizedText = rawText
         .replaceAll('\r\n', '\n')
         .replaceAll('\r', '\n');
-    final lines = normalizedText.split('\n');
+    final allLines = normalizedText.split('\n');
+    final songChunks = _splitIntoSongChunks(allLines);
+    if (songChunks.length <= 1) {
+      return _parseSingleSong(
+        normalizedText,
+        allLines,
+        transposeSemitones: transposeSemitones,
+        activeInstrument: activeInstrument,
+        activeSelectors: activeSelectors,
+        resolveTransposedChordDefinition: resolveTransposedChordDefinition,
+      );
+    }
+
+    final parsedSongs = songChunks
+        .map(
+          (chunk) => _parseSingleSong(
+            chunk.join('\n'),
+            chunk,
+            transposeSemitones: transposeSemitones,
+            activeInstrument: activeInstrument,
+            activeSelectors: activeSelectors,
+            resolveTransposedChordDefinition: resolveTransposedChordDefinition,
+          ),
+        )
+        .toList(growable: false);
+
+    final first = parsedSongs.first;
+    final combinedSections = <SongSection>[];
+    for (var i = 0; i < parsedSongs.length; i++) {
+      if (i > 0) {
+        combinedSections.add(
+          const SongSection(
+            type: SongSectionType.freeform,
+            lines: <SongLine>[
+              SongLine(
+                segments: <SongLineSegment>[],
+                style: SongLineStyle.pageBreak,
+              ),
+            ],
+          ),
+        );
+      }
+      combinedSections.addAll(parsedSongs[i].sections);
+    }
+
+    return SongFormattingResult(
+      rawText: normalizedText,
+      hasRichFormatting: true,
+      title: first.title,
+      sortTitle: first.sortTitle,
+      subtitle: first.subtitle,
+      subtitles: first.subtitles,
+      artist: first.artist,
+      sortArtist: first.sortArtist,
+      artists: first.artists,
+      composers: first.composers,
+      lyricists: first.lyricists,
+      arrangers: first.arrangers,
+      copyright: first.copyright,
+      album: first.album,
+      year: first.year,
+      duration: first.duration,
+      tempo: first.tempo,
+      time: first.time,
+      key: first.key,
+      capo: first.capo,
+      tags: first.tags,
+      columns: first.columns,
+      pageType: first.pageType,
+      titlesAlignment: first.titlesAlignment,
+      sections: List<SongSection>.unmodifiable(combinedSections),
+      songs: List<SongFormattingResult>.unmodifiable(parsedSongs),
+      chordDefinitions: first.chordDefinitions,
+      diagramsPlacement: first.diagramsPlacement,
+      titleFont: first.titleFont,
+      titleSize: first.titleSize,
+      titleColourArgb: first.titleColourArgb,
+      textFont: first.textFont,
+      textSize: first.textSize,
+      textColourArgb: first.textColourArgb,
+      chordFont: first.chordFont,
+      chordSize: first.chordSize,
+      chordColourArgb: first.chordColourArgb,
+      tabFont: first.tabFont,
+      tabSize: first.tabSize,
+      tabColourArgb: first.tabColourArgb,
+      gridFont: first.gridFont,
+      gridSize: first.gridSize,
+      gridColourArgb: first.gridColourArgb,
+      footerFont: first.footerFont,
+      footerSize: first.footerSize,
+      footerColourArgb: first.footerColourArgb,
+    );
+  }
+
+  static List<List<String>> _splitIntoSongChunks(List<String> lines) {
+    final chunks = <List<String>>[];
+    var current = <String>[];
+    var hasSeenContent = false;
+    String? delegatedEnd;
+
+    for (final rawLine in lines) {
+      final trimmed = rawLine.trim();
+      final match = _directiveRegExp.firstMatch(trimmed);
+      if (delegatedEnd != null) {
+        current.add(rawLine);
+        if (match != null) {
+          final base = _baseDirectiveName(match.group(1)!.trim().toLowerCase());
+          if (base == delegatedEnd) {
+            delegatedEnd = null;
+          }
+        }
+        continue;
+      }
+      if (match != null) {
+        final base = _baseDirectiveName(match.group(1)!.trim().toLowerCase());
+        if (base == 'start_of_abc') {
+          delegatedEnd = 'end_of_abc';
+        } else if (base == 'start_of_ly') {
+          delegatedEnd = 'end_of_ly';
+        } else if (base == 'start_of_svg') {
+          delegatedEnd = 'end_of_svg';
+        } else if (base == 'new_song' || base == 'ns') {
+          if (hasSeenContent) {
+            chunks.add(current);
+            current = <String>[];
+            hasSeenContent = false;
+            continue;
+          }
+          current.add(rawLine);
+          continue;
+        }
+      }
+      if (trimmed.isNotEmpty && !trimmed.startsWith('#')) {
+        hasSeenContent = true;
+      }
+      current.add(rawLine);
+    }
+
+    if (current.isNotEmpty || chunks.isEmpty) {
+      chunks.add(current);
+    }
+    return chunks;
+  }
+
+  static SongFormattingResult _parseSingleSong(
+    String normalizedText,
+    List<String> lines, {
+    int transposeSemitones = 0,
+    String? activeInstrument,
+    Set<String>? activeSelectors,
+    TransposedChordDefinitionResolver? resolveTransposedChordDefinition,
+  }) {
     final hasChordProMarkers = lines.any(
       (line) =>
           _directiveRegExp.hasMatch(line.trim()) ||
@@ -266,14 +516,18 @@ class SongFormatter {
     final sections = <SongSection>[];
     final builder = _SongSectionBuilder();
     var insideExplicitSection = false;
+    String? delegatedEndDirective;
     SongSection? lastChorus;
 
     String? title;
+    String? sortTitle;
     final subtitles = <String>[];
     final artists = <String>[];
+    String? sortArtist;
     final composers = <String>[];
     final lyricists = <String>[];
     final arrangers = <String>[];
+    String? copyright;
     String? album;
     String? year;
     String? duration;
@@ -281,15 +535,32 @@ class SongFormatter {
     String? time;
     String? rawKey;
     int? capo;
+    final tags = <String>[];
+    final customMeta = <String, String>{};
+    int? columns;
+    String? pageType;
+    String? titlesAlignment;
     var directiveTranspose = 0;
     var keyDirectiveTranspose = 0;
     var diagramsPlacement = SongDiagramsPlacement.top;
     String? titleFont;
     SongFontSizeSpec? titleSize;
     int? titleColourArgb;
+    String? textFont;
+    SongFontSizeSpec? textSize;
+    int? textColourArgb;
     String? chordFont;
     SongFontSizeSpec? chordSize;
     int? chordColourArgb;
+    String? tabFont;
+    SongFontSizeSpec? tabSize;
+    int? tabColourArgb;
+    String? gridFont;
+    SongFontSizeSpec? gridSize;
+    int? gridColourArgb;
+    String? footerFont;
+    SongFontSizeSpec? footerSize;
+    int? footerColourArgb;
 
     var hasRichFormatting = false;
     final definedChords = <String, SongChordDefinition>{};
@@ -314,12 +585,16 @@ class SongFormatter {
           ? rawKey
           : transposeChord(rawKey!, transposeSemitones + keyDirectiveTranspose);
       final metaMap = <String, String?>{
+        ...customMeta,
         'title': title,
+        'sorttitle': sortTitle,
         'subtitle': subtitles.isEmpty ? null : subtitles.first,
         'artist': artists.isEmpty ? null : artists.join(', '),
+        'sortartist': sortArtist,
         'composer': composers.isEmpty ? null : composers.join(', '),
         'lyricist': lyricists.isEmpty ? null : lyricists.join(', '),
         'arranger': arrangers.isEmpty ? null : arrangers.join(', '),
+        'copyright': copyright,
         'album': album,
         'year': year,
         'duration': duration,
@@ -327,11 +602,9 @@ class SongFormatter {
         'time': time,
         'key': effectiveKey,
         'capo': capo?.toString(),
+        'tag': tags.isEmpty ? null : tags.join(', '),
       };
-      return input.replaceAllMapped(RegExp(r'%\{([^}]+)\}'), (match) {
-        final keyName = match.group(1)!.trim().toLowerCase();
-        return metaMap[keyName] ?? '';
-      });
+      return _interpolateBalanced(input, metaMap);
     }
 
     void applyMetadata(String keyName, String? rawValue) {
@@ -347,12 +620,18 @@ class SongFormatter {
         case 't':
           title = nonEmpty;
           break;
+        case 'sorttitle':
+          sortTitle = nonEmpty;
+          break;
         case 'subtitle':
         case 'st':
           if (nonEmpty != null) subtitles.add(nonEmpty);
           break;
         case 'artist':
           if (nonEmpty != null) artists.add(nonEmpty);
+          break;
+        case 'sortartist':
+          sortArtist = nonEmpty;
           break;
         case 'composer':
           if (nonEmpty != null) composers.add(nonEmpty);
@@ -362,6 +641,9 @@ class SongFormatter {
           break;
         case 'arranger':
           if (nonEmpty != null) arrangers.add(nonEmpty);
+          break;
+        case 'copyright':
+          copyright = nonEmpty;
           break;
         case 'album':
           album = nonEmpty;
@@ -385,11 +667,41 @@ class SongFormatter {
         case 'capo':
           capo = int.tryParse(nonEmpty ?? '');
           break;
+        case 'tag':
+          if (nonEmpty != null) tags.add(nonEmpty);
+          break;
+        default:
+          if (nonEmpty != null) {
+            customMeta[keyName] = nonEmpty;
+          }
+          break;
       }
     }
 
     for (final rawLine in lines) {
       final line = rawLine.trimRight();
+
+      // Inside delegated environments (ABC, LilyPond, SVG), preserve lines
+      // verbatim until the matching {end_of_*} directive.
+      if (delegatedEndDirective != null) {
+        final dirMatch = _directiveRegExp.firstMatch(line.trim());
+        final dirName = dirMatch == null
+            ? null
+            : _baseDirectiveName(dirMatch.group(1)!.trim().toLowerCase());
+        if (dirName == delegatedEndDirective) {
+          flushSection();
+          builder.reset();
+          insideExplicitSection = false;
+          delegatedEndDirective = null;
+          hasRichFormatting = true;
+          continue;
+        }
+        builder.addLine(
+          SongLine(segments: <SongLineSegment>[SongLineSegment(lyric: line)]),
+        );
+        continue;
+      }
+
       if (hasChordProMarkers && line.trimLeft().startsWith('#')) {
         continue;
       }
@@ -408,7 +720,11 @@ class SongFormatter {
       final directiveMatch = _directiveRegExp.firstMatch(line.trim());
       if (directiveMatch != null) {
         final rawDirective = directiveMatch.group(1)!.trim().toLowerCase();
-        if (!_matchesInstrumentSelector(rawDirective, activeInstrument)) {
+        if (!_matchesInstrumentSelector(
+          rawDirective,
+          activeInstrument,
+          activeSelectors: activeSelectors,
+        )) {
           hasRichFormatting = true;
           continue;
         }
@@ -452,14 +768,34 @@ class SongFormatter {
         }
 
         switch (directive) {
+          case 'new_song':
+          case 'ns':
+            if (sections.isNotEmpty || builder.hasLines) {
+              flushSection();
+              builder.reset();
+              insideExplicitSection = false;
+              builder.addLine(
+                const SongLine(
+                  segments: <SongLineSegment>[],
+                  style: SongLineStyle.pageBreak,
+                ),
+              );
+              flushSection();
+              builder.reset();
+            }
+            hasRichFormatting = true;
+            continue;
           case 'title':
           case 't':
+          case 'sorttitle':
           case 'subtitle':
           case 'st':
           case 'artist':
+          case 'sortartist':
           case 'composer':
           case 'lyricist':
           case 'arranger':
+          case 'copyright':
           case 'album':
           case 'year':
           case 'duration':
@@ -467,6 +803,7 @@ class SongFormatter {
           case 'time':
           case 'key':
           case 'capo':
+          case 'tag':
             applyMetadata(directive, value);
             hasRichFormatting = true;
             continue;
@@ -501,19 +838,32 @@ class SongFormatter {
             hasRichFormatting = true;
             continue;
           case 'titlefont':
-          case 'tf':
             titleFont = value == null || value.isEmpty ? null : value;
             hasRichFormatting = true;
             continue;
           case 'titlesize':
-          case 'ts':
             titleSize = _parseFontSize(value);
             hasRichFormatting = true;
             continue;
           case 'titlecolour':
           case 'titlecolor':
-          case 'tc':
             titleColourArgb = _parseColour(value);
+            hasRichFormatting = true;
+            continue;
+          case 'textfont':
+          case 'tf':
+            textFont = value == null || value.isEmpty ? null : value;
+            hasRichFormatting = true;
+            continue;
+          case 'textsize':
+          case 'ts':
+            textSize = _parseFontSize(value);
+            hasRichFormatting = true;
+            continue;
+          case 'textcolour':
+          case 'textcolor':
+          case 'tc':
+            textColourArgb = _parseColour(value);
             hasRichFormatting = true;
             continue;
           case 'chordfont':
@@ -530,6 +880,110 @@ class SongFormatter {
           case 'chordcolor':
           case 'cc':
             chordColourArgb = _parseColour(value);
+            hasRichFormatting = true;
+            continue;
+          case 'tabfont':
+            tabFont = value == null || value.isEmpty ? null : value;
+            hasRichFormatting = true;
+            continue;
+          case 'tabsize':
+            tabSize = _parseFontSize(value);
+            hasRichFormatting = true;
+            continue;
+          case 'tabcolour':
+          case 'tabcolor':
+            tabColourArgb = _parseColour(value);
+            hasRichFormatting = true;
+            continue;
+          case 'gridfont':
+            gridFont = value == null || value.isEmpty ? null : value;
+            hasRichFormatting = true;
+            continue;
+          case 'gridsize':
+            gridSize = _parseFontSize(value);
+            hasRichFormatting = true;
+            continue;
+          case 'gridcolour':
+          case 'gridcolor':
+            gridColourArgb = _parseColour(value);
+            hasRichFormatting = true;
+            continue;
+          case 'footerfont':
+            footerFont = value == null || value.isEmpty ? null : value;
+            hasRichFormatting = true;
+            continue;
+          case 'footersize':
+            footerSize = _parseFontSize(value);
+            hasRichFormatting = true;
+            continue;
+          case 'footercolour':
+          case 'footercolor':
+            footerColourArgb = _parseColour(value);
+            hasRichFormatting = true;
+            continue;
+          case 'columns':
+          case 'col':
+            final parsedCols = int.tryParse(value ?? '');
+            if (parsedCols != null && parsedCols >= 1 && parsedCols <= 4) {
+              columns = parsedCols;
+            }
+            hasRichFormatting = true;
+            continue;
+          case 'pagetype':
+            pageType = value == null || value.isEmpty ? null : value;
+            hasRichFormatting = true;
+            continue;
+          case 'titles':
+            titlesAlignment = value == null || value.isEmpty
+                ? null
+                : value.toLowerCase();
+            hasRichFormatting = true;
+            continue;
+          case 'new_page':
+          case 'np':
+          case 'new_physical_page':
+          case 'npp':
+            builder.addLine(
+              const SongLine(
+                segments: <SongLineSegment>[],
+                style: SongLineStyle.pageBreak,
+              ),
+            );
+            hasRichFormatting = true;
+            continue;
+          case 'column_break':
+          case 'colb':
+            builder.addLine(
+              const SongLine(
+                segments: <SongLineSegment>[],
+                style: SongLineStyle.columnBreak,
+              ),
+            );
+            hasRichFormatting = true;
+            continue;
+          case 'highlight':
+            builder.addLine(
+              SongLine(
+                segments: [
+                  SongLineSegment(lyric: interpolateMeta(value ?? '')),
+                ],
+                style: SongLineStyle.highlight,
+              ),
+            );
+            hasRichFormatting = true;
+            continue;
+          case 'image':
+            final imageSpec = _parseImageSpec(value);
+            if (imageSpec != null) {
+              builder.addLine(
+                SongLine(
+                  segments: [SongLineSegment(lyric: imageSpec.relativePath)],
+                  style: SongLineStyle.image,
+                  imagePath: imageSpec.relativePath,
+                  imageSpec: imageSpec,
+                ),
+              );
+            }
             hasRichFormatting = true;
             continue;
           case 'soc':
@@ -659,7 +1113,7 @@ class SongFormatter {
           case 'sot':
             flushSection();
             builder.reset(
-              type: SongSectionType.tag,
+              type: SongSectionType.tab,
               label: _sectionLabel(value, 'Tab'),
               isDefaultLabel: value == null || value.trim().isEmpty,
             );
@@ -677,7 +1131,7 @@ class SongFormatter {
           case 'sog':
             flushSection();
             builder.reset(
-              type: SongSectionType.tag,
+              type: SongSectionType.grid,
               label: _sectionLabel(value, 'Grid'),
               isDefaultLabel: value == null || value.trim().isEmpty,
             );
@@ -689,6 +1143,75 @@ class SongFormatter {
             flushSection();
             builder.reset();
             insideExplicitSection = false;
+            hasRichFormatting = true;
+            continue;
+          case 'start_of_part':
+          case 'sop':
+            flushSection();
+            builder.reset(
+              type: SongSectionType.part,
+              label: _sectionLabel(value, 'Part'),
+              isDefaultLabel: value == null || value.trim().isEmpty,
+            );
+            insideExplicitSection = true;
+            hasRichFormatting = true;
+            continue;
+          case 'end_of_part':
+          case 'eop':
+            flushSection();
+            builder.reset();
+            insideExplicitSection = false;
+            hasRichFormatting = true;
+            continue;
+          case 'start_of_textblock':
+            flushSection();
+            builder.reset(
+              type: SongSectionType.textblock,
+              label: value == null || value.trim().isEmpty
+                  ? null
+                  : _sectionLabel(value, ''),
+              isDefaultLabel: false,
+            );
+            insideExplicitSection = true;
+            hasRichFormatting = true;
+            continue;
+          case 'end_of_textblock':
+            flushSection();
+            builder.reset();
+            insideExplicitSection = false;
+            hasRichFormatting = true;
+            continue;
+          case 'start_of_abc':
+            flushSection();
+            builder.reset(
+              type: SongSectionType.abc,
+              label: _sectionLabel(value, 'ABC'),
+              isDefaultLabel: value == null || value.trim().isEmpty,
+            );
+            insideExplicitSection = true;
+            delegatedEndDirective = 'end_of_abc';
+            hasRichFormatting = true;
+            continue;
+          case 'start_of_ly':
+            flushSection();
+            builder.reset(
+              type: SongSectionType.lilypond,
+              label: _sectionLabel(value, 'LilyPond'),
+              isDefaultLabel: value == null || value.trim().isEmpty,
+            );
+            insideExplicitSection = true;
+            delegatedEndDirective = 'end_of_ly';
+            hasRichFormatting = true;
+            continue;
+          case 'start_of_svg':
+            flushSection();
+            builder.reset(
+              type: SongSectionType.svg,
+              label: _sectionLabel(value, 'SVG'),
+              isDefaultLabel: value == null || value.trim().isEmpty,
+            );
+            insideExplicitSection = true;
+            delegatedEndDirective = 'end_of_svg';
             hasRichFormatting = true;
             continue;
           case 'comment':
@@ -745,6 +1268,9 @@ class SongFormatter {
           segments: parsedLine.line.segments,
           style: parsedLine.line.style,
           inlineChord: parsedLine.line.inlineChord,
+          textFont: textFont,
+          textSize: textSize,
+          textColourArgb: textColourArgb,
           chordFont: chordFont,
           chordSize: chordSize,
           chordColourArgb: chordColourArgb,
@@ -771,13 +1297,16 @@ class SongFormatter {
       rawText: normalizedText,
       hasRichFormatting: hasRichFormatting,
       title: title,
+      sortTitle: sortTitle,
       subtitle: subtitles.isEmpty ? null : subtitles.first,
       subtitles: List<String>.unmodifiable(subtitles),
       artist: artists.isEmpty ? null : artists.join(', '),
+      sortArtist: sortArtist,
       artists: List<String>.unmodifiable(artists),
       composers: List<String>.unmodifiable(composers),
       lyricists: List<String>.unmodifiable(lyricists),
       arrangers: List<String>.unmodifiable(arrangers),
+      copyright: copyright,
       album: album,
       year: year,
       duration: duration,
@@ -785,6 +1314,10 @@ class SongFormatter {
       time: time,
       key: resolvedKey,
       capo: capo,
+      tags: List<String>.unmodifiable(tags),
+      columns: columns,
+      pageType: pageType,
+      titlesAlignment: titlesAlignment,
       sections: sections,
       chordDefinitions: definedChordOrder
           .map(
@@ -799,9 +1332,175 @@ class SongFormatter {
       titleFont: titleFont,
       titleSize: titleSize,
       titleColourArgb: titleColourArgb,
+      textFont: textFont,
+      textSize: textSize,
+      textColourArgb: textColourArgb,
       chordFont: chordFont,
       chordSize: chordSize,
       chordColourArgb: chordColourArgb,
+      tabFont: tabFont,
+      tabSize: tabSize,
+      tabColourArgb: tabColourArgb,
+      gridFont: gridFont,
+      gridSize: gridSize,
+      gridColourArgb: gridColourArgb,
+      footerFont: footerFont,
+      footerSize: footerSize,
+      footerColourArgb: footerColourArgb,
+    );
+  }
+
+  static String _interpolateBalanced(
+    String input,
+    Map<String, String?> metaMap, {
+    int depth = 0,
+  }) {
+    if (depth > 4 || !input.contains('%{')) return input;
+    final out = StringBuffer();
+    var i = 0;
+    while (i < input.length) {
+      if (i + 1 < input.length &&
+          input.codeUnitAt(i) == 0x25 &&
+          input.codeUnitAt(i + 1) == 0x7B) {
+        var braceDepth = 1;
+        var j = i + 2;
+        while (j < input.length && braceDepth > 0) {
+          final c = input.codeUnitAt(j);
+          if (c == 0x7B) {
+            braceDepth++;
+          } else if (c == 0x7D) {
+            braceDepth--;
+          }
+          j++;
+        }
+        if (braceDepth == 0) {
+          final expr = input.substring(i + 2, j - 1);
+          final parts = _splitTopLevelPipes(expr);
+          final keyName = parts.first.trim().toLowerCase();
+          final resolved = metaMap[keyName];
+          final isPresent = resolved != null && resolved.isNotEmpty;
+          if (parts.length == 1) {
+            out.write(resolved ?? '');
+          } else if (parts.length == 2) {
+            if (isPresent) {
+              out.write(
+                _interpolateBalanced(
+                  parts[1].replaceAll('%{.}', resolved),
+                  metaMap,
+                  depth: depth + 1,
+                ),
+              );
+            }
+          } else {
+            final branch = isPresent
+                ? parts[1].replaceAll('%{.}', resolved)
+                : parts.sublist(2).join('|');
+            out.write(
+              _interpolateBalanced(branch, metaMap, depth: depth + 1),
+            );
+          }
+          i = j;
+          continue;
+        }
+      }
+      out.writeCharCode(input.codeUnitAt(i));
+      i++;
+    }
+    return out.toString();
+  }
+
+  static List<String> _splitTopLevelPipes(String expr) {
+    final parts = <String>[];
+    var depth = 0;
+    var start = 0;
+    for (var i = 0; i < expr.length; i++) {
+      final c = expr.codeUnitAt(i);
+      if (c == 0x7B) {
+        depth++;
+      } else if (c == 0x7D && depth > 0) {
+        depth--;
+      } else if (c == 0x7C && depth == 0) {
+        parts.add(expr.substring(start, i));
+        start = i + 1;
+      }
+    }
+    parts.add(expr.substring(start));
+    return parts;
+  }
+
+  static SongImageSpec? _parseImageSpec(String? rawValue) {
+    final trimmed = rawValue?.trim();
+    if (trimmed == null || trimmed.isEmpty) return null;
+    final srcAttr = RegExp(
+      "src\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)'|(\\S+))",
+      caseSensitive: false,
+    ).firstMatch(trimmed);
+    final candidate = srcAttr != null
+        ? (srcAttr.group(1) ?? srcAttr.group(2) ?? srcAttr.group(3) ?? '')
+        : trimmed
+              .split(RegExp(r'\s+'))
+              .first
+              .replaceAll('"', '')
+              .replaceAll("'", '');
+    final safePath = ArchivePathValidator.validateRelativeAssetPath(candidate);
+    if (safePath == null) return null;
+
+    double? width;
+    final widthAttr = RegExp(
+      "width\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)'|(\\S+))",
+      caseSensitive: false,
+    ).firstMatch(trimmed);
+    if (widthAttr != null) {
+      final rawW =
+          (widthAttr.group(1) ?? widthAttr.group(2) ?? widthAttr.group(3) ?? '')
+              .toLowerCase()
+              .replaceAll('px', '')
+              .trim();
+      final parsedW = double.tryParse(rawW);
+      if (parsedW != null && parsedW > 0) {
+        width = parsedW.clamp(24.0, 1200.0);
+      }
+    }
+
+    double? scale;
+    final scaleAttr = RegExp(
+      "scale\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)'|(\\S+))",
+      caseSensitive: false,
+    ).firstMatch(trimmed);
+    if (scaleAttr != null) {
+      final rawS =
+          (scaleAttr.group(1) ?? scaleAttr.group(2) ?? scaleAttr.group(3) ?? '')
+              .trim();
+      final isPercent = rawS.endsWith('%');
+      final numPart = isPercent ? rawS.substring(0, rawS.length - 1) : rawS;
+      final parsedS = double.tryParse(numPart.trim());
+      if (parsedS != null && parsedS > 0) {
+        scale = (isPercent ? parsedS / 100.0 : parsedS).clamp(0.1, 4.0);
+      }
+    }
+
+    var alignment = SongImageAlignment.left;
+    final alignAttr = RegExp(
+      "align\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)'|(\\S+))",
+      caseSensitive: false,
+    ).firstMatch(trimmed);
+    if (alignAttr != null) {
+      final rawAlign =
+          (alignAttr.group(1) ?? alignAttr.group(2) ?? alignAttr.group(3) ?? '')
+              .trim()
+              .toLowerCase();
+      if (rawAlign == 'center' || rawAlign == 'centre') {
+        alignment = SongImageAlignment.center;
+      } else if (rawAlign == 'right') {
+        alignment = SongImageAlignment.right;
+      }
+    }
+
+    return SongImageSpec(
+      relativePath: safePath,
+      width: width,
+      scale: scale,
+      alignment: alignment,
     );
   }
 
@@ -814,36 +1513,155 @@ class SongFormatter {
     return trimmed.substring(0, dashIndex);
   }
 
-  static String? _normalizeInstrumentSelector(String selector) {
-    switch (selector.trim().toLowerCase()) {
-      case 'guitar':
-        return 'guitar';
-      case 'bass':
+  static String _normalizeSelectorToken(String selector) {
+    final cleaned = selector.trim().toLowerCase();
+    switch (cleaned) {
       case 'bass_guitar':
         return 'bass';
-      case 'ukulele':
       case 'uke':
         return 'ukulele';
-      case 'keyboard':
       case 'piano':
         return 'keyboard';
       default:
-        return null;
+        return cleaned;
     }
   }
 
+  static const Set<String> _knownSelectableDirectiveBases = <String>{
+    'new_song',
+    'ns',
+    'title',
+    't',
+    'sorttitle',
+    'subtitle',
+    'st',
+    'artist',
+    'sortartist',
+    'composer',
+    'lyricist',
+    'arranger',
+    'copyright',
+    'album',
+    'year',
+    'duration',
+    'tempo',
+    'time',
+    'key',
+    'capo',
+    'tag',
+    'meta',
+    'define',
+    'chord',
+    'diagrams',
+    'transpose',
+    'titlefont',
+    'titlesize',
+    'titlecolour',
+    'titlecolor',
+    'textfont',
+    'tf',
+    'textsize',
+    'ts',
+    'textcolour',
+    'textcolor',
+    'tc',
+    'chordfont',
+    'cf',
+    'chordsize',
+    'cs',
+    'chordcolour',
+    'chordcolor',
+    'cc',
+    'tabfont',
+    'tabsize',
+    'tabcolour',
+    'tabcolor',
+    'gridfont',
+    'gridsize',
+    'gridcolour',
+    'gridcolor',
+    'footerfont',
+    'footersize',
+    'footercolour',
+    'footercolor',
+    'columns',
+    'col',
+    'pagetype',
+    'titles',
+    'new_page',
+    'np',
+    'new_physical_page',
+    'npp',
+    'column_break',
+    'colb',
+    'highlight',
+    'image',
+    'soc',
+    'start_of_chorus',
+    'eoc',
+    'end_of_chorus',
+    'chorus',
+    'sov',
+    'start_of_verse',
+    'eov',
+    'end_of_verse',
+    'sob',
+    'start_of_bridge',
+    'eob',
+    'end_of_bridge',
+    'start_of_intro',
+    'end_of_intro',
+    'start_of_outro',
+    'end_of_outro',
+    'sot',
+    'start_of_tab',
+    'eot',
+    'end_of_tab',
+    'sog',
+    'start_of_grid',
+    'eog',
+    'end_of_grid',
+    'sop',
+    'start_of_part',
+    'eop',
+    'end_of_part',
+    'start_of_textblock',
+    'end_of_textblock',
+    'start_of_abc',
+    'end_of_abc',
+    'start_of_ly',
+    'end_of_ly',
+    'start_of_svg',
+    'end_of_svg',
+    'comment',
+    'c',
+    'comment_italic',
+    'ci',
+    'comment_box',
+    'cb',
+  };
+
   static bool _matchesInstrumentSelector(
     String rawDirective,
-    String? activeInstrument,
-  ) {
-    if (activeInstrument == null || activeInstrument.trim().isEmpty) {
+    String? activeInstrument, {
+    Set<String>? activeSelectors,
+  }) {
+    final activeSet = <String>{
+      if (activeInstrument != null && activeInstrument.trim().isNotEmpty)
+        _normalizeSelectorToken(activeInstrument),
+      if (activeSelectors != null)
+        for (final s in activeSelectors)
+          if (s.trim().isNotEmpty) _normalizeSelectorToken(s),
+    };
+    if (activeSet.isEmpty) {
       return true;
     }
-    final normalizedActive = _normalizeInstrumentSelector(activeInstrument);
-    if (normalizedActive == null) return true;
 
     final dashIndex = rawDirective.indexOf('-');
-    if (dashIndex < 0 || dashIndex == rawDirective.length - 1) return true;
+    if (dashIndex <= 0 || dashIndex == rawDirective.length - 1) return true;
+
+    final base = rawDirective.substring(0, dashIndex);
+    if (!_knownSelectableDirectiveBases.contains(base)) return true;
 
     var selector = rawDirective.substring(dashIndex + 1);
     var negated = false;
@@ -854,10 +1672,10 @@ class SongFormatter {
       negated = true;
       selector = selector.substring(1);
     }
+    if (selector.isEmpty) return true;
 
-    final normalizedSelector = _normalizeInstrumentSelector(selector);
-    if (normalizedSelector == null) return true;
-    final matches = normalizedSelector == normalizedActive;
+    final normalizedSelector = _normalizeSelectorToken(selector);
+    final matches = activeSet.contains(normalizedSelector);
     return negated ? !matches : matches;
   }
 
@@ -870,10 +1688,17 @@ class SongFormatter {
         return SongDiagramsPlacement.none;
       case 'bottom':
         return SongDiagramsPlacement.bottom;
+      case 'right':
+        return SongDiagramsPlacement.right;
       default:
         return SongDiagramsPlacement.top;
     }
   }
+
+  static SongFontSizeSpec? parseFontSizeValue(String? raw) =>
+      _parseFontSize(raw);
+
+  static int? parseColourValue(String? raw) => _parseColour(raw);
 
   static SongFontSizeSpec? _parseFontSize(String? raw) {
     final value = raw?.trim();

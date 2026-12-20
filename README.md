@@ -40,8 +40,8 @@ BandMole adapts automatically to your screen size: a dedicated top toolbar keeps
 
 ### 4. ChordPro Editor
 - **Write with live preview and outline**: Edit ChordPro source text alongside a live formatted preview and a clickable **Outline** of verses, choruses, bridges, and directives (reorder sections by dragging or using keyboard-accessible move buttons).
-- **Chord & directive palettes**: Tap or drag chords and ChordPro directives straight into your lyrics. Any custom chords or global custom directives you create are saved for future songs.
-- **Built-in Chord Charts picker**: Tap the grid icon in the editor toolbar to search chord shapes and insert a `{define: ...}` diagram directive directly into your song.
+- **Organized, collapsible Palette Dock**: Switch between **Chords** (**In This Song**, cursor-aware enharmonic **Key Chords** auto-populated from `{key}`, starred Song Charts **Favorites**, saved palette + `+ Custom` + **Search chord...**) and **Directives** (persisted **Recent** strip updated on tap or drag-and-drop, instant search by name/alias/hint preserved across tab switches, 7 ChordPro 6.101 categories including delegated ABC/LilyPond/SVG blocks, and rich tooltips), or collapse the dock completely (remembered across sessions) to maximize editing space.
+- **Built-in Chord Charts picker**: Tap the grid icon in the editor toolbar (or **Search chord...** in the Chords palette) to search chord shapes and insert either an inline `[Chord]` or a `{define: ...}` diagram directive directly into your song while preserving your file's line endings.
 - **Safe plain-text conversion**: Plain-text `.txt` files open read-only until you explicitly click **Convert to ChordPro**. Saving writes a separate `.chopro` file (asking for confirmation before overwriting an existing file) while leaving your original `.txt` file untouched.
 - **Cross-platform character hygiene & guided repair**: BandMole automatically flags malformed encoding or syntax-breaking characters (UTF-16LE/BE files, invalid Windows-1252 bytes, invisible/control characters, full-width ChordPro delimiters, smart quotes, typographic dashes, Unicode `♯`/`♭` inside chords/directives, and classic-Mac `\r` or mixed line endings) with an actionable **Inspect & Fix Characters** banner (outside Set Mode) and an on-demand **Check characters** tool inside the editor. Nothing is ever mutated automatically: review highlighted snippets, jump to lines, enter custom replacements for unrecoverable `U+FFFD` characters, and save repaired `.txt` files directly or convert them to `.chopro` afterwards.
 - **Unsaved-change protection & shortcuts**: BandMole prompts you to **Save**, **Discard**, or **Cancel** if you leave with unsaved edits, and supports desktop shortcuts (`Ctrl+S` to save, `Esc` to close).
@@ -82,6 +82,7 @@ BandMole implements:
 - **Release 5 (Metadata)**: Rate-limited MusicBrainz lookup with `Retry-After` handling, unified SQLite offline caching (with LRU/TTL pruning and work-credits cache), mandatory review UI with directive preview, configurable preferences, and attribution. *(Desktop verified; Android device verification remains open.)*
 - **Release 6 (Data Import and Export)**: Full and granular `.zip` backup and restore for gigs/sets, favorite chord charts, global custom directives, portable settings, and relative-path song files, with schema-version migration hooks, strict path validation, silent reuse of identical songs, interactive conflict resolution (`Overwrite`, `Skip`, `Overwrite All`, `Skip All`, `Cancel`), broken-link warnings, and atomic SQLite + staged file rollback. *(Desktop verified; Android SAF device verification remains open.)*
 - **Extended Functionality — Phase 1 (Cross-Platform Character Hygiene & Guided Repair)**: Pure-Dart `TextCompatibilityScanner` (UTF-16LE/BE BOM restoration, RFC 3629 multi-byte UTF-8 / Windows-1252 hints, invisible/control/full-width/typography/accidental/line-ending checks with exact BOM/surrogate-aware line & column offsets), virtualized `CharacterCompatibilityDialog` (per-category toggles, highlighted visible markers, jump-to-line, custom `U+FFFD` replacement), `MainView` **Inspect & Fix Characters** banner, direct `.txt` repair saving (`preservePlainText`) or subsequent ChordPro conversion, and desktop integration tests.
+- **Extended Functionality — Phase 2 (Full ChordPro 6.101 Specification & Organized Editor Palettes)**: Complete `ChordProDirectiveCatalog` covering all ChordPro 6.101 categories and aliases with enharmonic diatonic key chords, isolated multi-song `{new_song}` headers/metadata/chorus recall and outline slice navigation, conditional `%{key|true|false}` interpolation, offline delegated ABC/LilyPond/SVG blocks (with `viewBox` offset and strict unsupported-tag monospace fallback), safe inline ChordPro/Pango markup (`<b>`, `<i>`, `<u>`, `<s>`, `<span>` with XML entity decoding and mismatched-tag unwinding), platform-neutral local `{image}` loading (`song_asset_loader.dart` with `width`/`scale`/`align` and relative-path containment), distinct `Tab`/`Grid` styling, `{titles}` alignment, explicit `{column_break}` wide-column splits, `{diagrams: right}`, `{highlight}`, generic conditional selectors (`-guitar`, `-vocal`, `!`), and the collapsible tabbed `ChordProPaletteDock` (**In This Song**, cursor-aware **Key Chords**, starred **Favorites**, persisted **Recent** directives & collapsed state included in portable ZIP backups, preserved filter/category across tab switches, and inline `[Chord]` / `{define}` insertion).
 
 See the [Documentation Index](docs/index.md) for the live feature/platform matrix and [Technical Debt & Decisions](docs/tech_debt.md) for verification limits and deferred items.
 
@@ -126,14 +127,15 @@ lib/
     |-- features/
     |   |-- chordpro_editor/
     |   |   |-- data/             # IO/SAF & Web song stores, SQLite directives & chord palette
-    |   |   |-- domain/           # ChordProDocument, TextCompatibilityScanner, store and preferences contracts
-    |   |   `-- presentation/     # Editor view, palettes, outline, CharacterCompatibilityDialog, dialogs, providers
+    |   |   |-- domain/           # ChordProDocument, ChordProDirectiveCatalog, TextCompatibilityScanner, store and preferences contracts
+    |   |   `-- presentation/     # Editor view, ChordProPaletteDock, outline, CharacterCompatibilityDialog, dialogs, providers
     |   |-- data_transfer/
     |   |   |-- data/             # DataTransferService, IO/SAF & Web staged ZIP file gateways
     |   |   |-- domain/           # Archive codec, migrator, path validator, selection/conflict models
     |   |   `-- presentation/     # DataTransferView, ConflictResolutionDialog, providers
     |   |-- lyrics_scroller/
-    |   |   |-- domain/           # AutoScrollableText (Freezed), SongFormatter
+    |   |   |-- data/             # Conditional IO/Web local {image} asset loader (song_asset_loader*.dart)
+    |   |   |-- domain/           # AutoScrollableText (Freezed), SongFormatter, SongInlineMarkupParser, SimpleSvgParser
     |   |   `-- presentation/     # SongView, AutoScrollableTextWidget, SongTextRenderer, transposed chord resolver, providers
     |   |-- metadata/
     |   |   |-- data/             # MusicBrainz client, rate limiter, SQLite cache & prefs repos

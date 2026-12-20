@@ -4,6 +4,10 @@ import 'package:bandmole/src/features/chordpro_editor/presentation/views/chordpr
 import 'package:bandmole/src/features/lyrics_scroller/presentation/widgets/song_text_renderer.dart';
 import 'package:bandmole/src/features/song_charts/data/sqlite_chord_chart_favorites_repository.dart';
 import 'package:bandmole/src/features/song_charts/presentation/providers/chord_chart_favorites_provider.dart';
+import 'package:bandmole/src/features/song_charts/domain/chord_chart.dart';
+import 'package:bandmole/src/features/song_charts/domain/chord_chart_favorites_repository.dart';
+import 'package:bandmole/src/features/song_charts/domain/chord_instrument.dart';
+import 'package:bandmole/src/features/song_charts/presentation/providers/song_charts_controller.dart';
 import 'package:bandmole/src/features/song_loader/domain/song.dart';
 import 'package:bandmole/src/features/song_loader/domain/song_file.dart';
 import 'package:flutter/material.dart';
@@ -273,7 +277,11 @@ void main() {
         contains('[Cadd9]'),
       );
 
-      // Add global custom directive
+      // Add global custom directive (switch to Directives tab first)
+      await tester.tap(
+        find.byKey(const ValueKey<String>('palette_tab_directives')),
+      );
+      await tester.pumpAndSettle();
       await tester.tap(
         find.byKey(const ValueKey<String>('add_custom_directive_chip')),
       );
@@ -467,17 +475,21 @@ void main() {
     await tester.pumpAndSettle();
     expect(
       find.descendant(
-        of: find.byKey(const ValueKey<String>('chordpro_directives')),
-        matching: find.byType(Wrap),
-      ),
-      findsOneWidget,
-    );
-    expect(
-      find.descendant(
         of: find.byKey(const ValueKey<String>('chordpro_chords')),
         matching: find.byType(Wrap),
       ),
       findsOneWidget,
+    );
+    await tester.tap(
+      find.byKey(const ValueKey<String>('palette_tab_directives')),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey<String>('chordpro_directives')),
+        matching: find.byType(Wrap),
+      ),
+      findsWidgets,
     );
 
     await tester.binding.setSurfaceSize(const Size(360, 800));
@@ -494,12 +506,16 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
+    await tester.tap(
+      find.byKey(const ValueKey<String>('palette_tab_directives')),
+    );
+    await tester.pumpAndSettle();
     expect(
       find.descendant(
         of: find.byKey(const ValueKey<String>('chordpro_directives')),
         matching: find.byType(ListView),
       ),
-      findsOneWidget,
+      findsWidgets,
     );
   });
 
@@ -543,7 +559,16 @@ void main() {
       await tester.tap(find.text('Open'));
       await tester.pumpAndSettle();
 
-      // Remove global custom directive (sorted first alphabetically)
+      // Remove global custom directive (switch to Directives -> filter for aaa_tag on narrow layout)
+      await tester.tap(
+        find.byKey(const ValueKey<String>('palette_tab_directives')),
+      );
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey<String>('directive_filter_input')),
+        'aaa_tag',
+      );
+      await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Remove custom directive'));
       await tester.pumpAndSettle();
       final prefs = await SharedPreferences.getInstance();
@@ -738,6 +763,10 @@ void main() {
 
       // Custom directive dialog: Cancel, keyboard done submit, and duplicate song-local directive.
       await tester.tap(
+        find.byKey(const ValueKey<String>('palette_tab_directives')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(
         find.byKey(const ValueKey<String>('add_custom_directive_chip')),
       );
       await tester.pumpAndSettle();
@@ -824,6 +853,326 @@ void main() {
       expect(find.text('Launch'), findsOneWidget);
     },
   );
+
+  testWidgets(
+    'Palette dock organizes In This Song, Key Chords, filterable directive categories, recent history, collapse toggle, and multi-song outline',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(1280, 960));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      const multiSong = '''
+{title: Song One}
+{key: G}
+[G]Hello [Em]world
+{new_song}
+{title: Song Two}
+[C]Second song
+''';
+
+      await tester.pumpWidget(
+        _wrapEditor(
+          ChordProEditorView(
+            request: ChordProEditorRequest(
+              rootDirectory: 'test-library',
+              song: Song(
+                file: const SongFile(path: 'test-library/set.chopro'),
+                text: multiSong,
+                isMalformed: false,
+              ),
+            ),
+            store: _RecordingSongStore(),
+            preferencesRepository:
+                SharedPreferencesChordProPreferencesRepository(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Chords tab shows In This Song + Key of G strips + Search chord button.
+      expect(
+        find.byKey(const ValueKey<String>('chords_in_song_strip')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey<String>('chords_key_strip')),
+        findsOneWidget,
+      );
+      expect(find.text('Key of G'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey<String>('key_chord_chip_F#dim')),
+        findsOneWidget,
+      );
+
+      // Multi-song outline displays jump chips for Song One and Song Two.
+      expect(
+        find.byKey(const ValueKey<String>('outline_song_slices')),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(const ValueKey<String>('outline_song_1')));
+      await tester.pumpAndSettle();
+
+      // Switch to Directives tab, filter for "box" -> finds comment_box and inserts it.
+      await tester.tap(
+        find.byKey(const ValueKey<String>('palette_tab_directives')),
+      );
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey<String>('directive_filter_input')),
+        'box',
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey<String>('directive_chip_comment_box')),
+        findsOneWidget,
+      );
+      await tester.tap(
+        find.byKey(const ValueKey<String>('directive_chip_comment_box')),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<TextField>(
+              find.byKey(const ValueKey<String>('chordpro_source')),
+            )
+            .controller!
+            .text,
+        contains('{comment_box: }'),
+      );
+
+      // Clear filter, verify Recent directives persisted with comment_box first, and browse categories.
+      await tester.tap(
+        find.byKey(const ValueKey<String>('directive_filter_clear')),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey<String>('recent_directive_chip_comment_box')),
+        findsOneWidget,
+      );
+      for (final cat in const [
+        'all',
+        'sections',
+        'formatting',
+        'chordsAndDiagrams',
+        'stylingAndLayout',
+        'delegated',
+      ]) {
+        await tester.tap(
+          find.byKey(ValueKey<String>('directive_category_$cat')),
+        );
+        await tester.pumpAndSettle();
+      }
+
+      // Collapse and re-expand palette dock.
+      await tester.tap(
+        find.byKey(const ValueKey<String>('editor_toggle_palette')),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey<String>('chordpro_directives')),
+        findsNothing,
+      );
+      await tester.tap(
+        find.byKey(const ValueKey<String>('editor_toggle_palette')),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey<String>('chordpro_directives')),
+        findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets(
+    'Palette dock preserves directive filter across tab switches, persists collapse, shows favorites, and charts picker inserts inline or CRLF define',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({
+        'chordpro_editor_hint_dismissed': true,
+      });
+      await tester.binding.setSurfaceSize(const Size(1280, 900));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      final fakeFavRepo = _InMemoryChartFavoritesRepo(<ChordChart>[
+        const ChordChart(
+          id: 'fav_g',
+          instrument: ChordInstrument.guitar,
+          chordName: 'Gmaj7',
+          normalizedChordName: 'Gmaj7',
+          voicingName: 'Open',
+          baseFret: 1,
+          frets: <int>[3, 2, 0, 0, 0, 2],
+          fingers: <int>[3, 2, 0, 0, 0, 1],
+          barres: <ChordBarre>[],
+          notes: <String>['G', 'B', 'D', 'F#'],
+          intervals: <String>['1', '3', '5', '7'],
+          source: ChordChartSource.builtIn,
+          ranking: ChordChartRanking(
+            musicalPreference: 1.0,
+            commonVoicing: 1.0,
+            difficultyScore: 0.1,
+            fretMovement: 1.0,
+            overallScore: 1.0,
+            confidence: 1.0,
+            difficulty: ChordDifficulty.easy,
+          ),
+        ),
+      ]);
+      final container = ProviderContainer(
+        overrides: [
+          chordChartFavoritesRepositoryProvider.overrideWithValue(fakeFavRepo),
+        ],
+      );
+      addTearDown(container.dispose);
+      await container
+          .read(songChartsControllerProvider.notifier)
+          .initialize(repository: fakeFavRepo);
+
+      final store = _RecordingSongStore();
+      final prefsRepo = SharedPreferencesChordProPreferencesRepository();
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: buildLocalizedMaterialApp(
+            home: ChordProEditorView(
+              request: ChordProEditorRequest(
+                rootDirectory: 'test-library',
+                song: Song(
+                  file: SongFile(path: 'test-library/crlf.chopro'),
+                  text: '{title: CRLF Song}\r\n{key: G}\r\n[G]Line\r\n',
+                  isMalformed: false,
+                ),
+              ),
+              store: store,
+              preferencesRepository: prefsRepo,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Starred Song Charts favorite appears in Chords palette.
+      expect(
+        find.byKey(const ValueKey<String>('chords_favorites_strip')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey<String>('favorite_chord_chip_Gmaj7')),
+        findsOneWidget,
+      );
+
+      // Search chord picker supports inline [Chord] insertion AND CRLF {define} insertion.
+      final searchChip = find.byKey(const ValueKey<String>('search_chord_chip'));
+      await tester.ensureVisible(searchChip);
+      await tester.pumpAndSettle();
+      await tester.tap(searchChip);
+      await tester.pumpAndSettle();
+      final inlineBtn = find.byTooltip('Insert [chord]').first;
+      await tester.tap(inlineBtn);
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<TextField>(
+              find.byKey(const ValueKey<String>('chordpro_source')),
+            )
+            .controller!
+            .text,
+        contains('[C]'),
+      );
+
+      await tester.ensureVisible(searchChip);
+      await tester.pumpAndSettle();
+      await tester.tap(searchChip);
+      await tester.pumpAndSettle();
+      final defineBtn = find.byTooltip('Insert ChordPro define').first;
+      await tester.tap(defineBtn);
+      await tester.pumpAndSettle();
+      final afterDefineText = tester
+          .widget<TextField>(
+            find.byKey(const ValueKey<String>('chordpro_source')),
+          )
+          .controller!
+          .text;
+      expect(afterDefineText, contains('{define: C '));
+      expect(afterDefineText, contains('\r\n'));
+
+      // Filter directives, switch to Chords tab, switch back -> filter is preserved!
+      await tester.tap(
+        find.byKey(const ValueKey<String>('palette_tab_directives')),
+      );
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey<String>('directive_filter_input')),
+        'highlight',
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const ValueKey<String>('palette_tab_chords')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const ValueKey<String>('palette_tab_directives')),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey<String>('directive_chip_highlight')),
+        findsOneWidget,
+      );
+
+      // Collapse palette -> persisted in SharedPreferences/AppSettings.
+      await tester.tap(
+        find.byKey(const ValueKey<String>('editor_toggle_palette')),
+      );
+      await tester.pumpAndSettle();
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getBool('chordpro_palette_collapsed'), isTrue);
+    },
+  );
+}
+
+class _InMemoryChartFavoritesRepo implements ChordChartFavoritesRepository {
+  _InMemoryChartFavoritesRepo(this._items);
+
+  final List<ChordChart> _items;
+
+  @override
+  Future<List<ChordChart>> loadFavorites({ChordInstrument? instrument}) async {
+    if (instrument == null) return List<ChordChart>.unmodifiable(_items);
+    return _items
+        .where((c) => c.instrument == instrument)
+        .toList(growable: false);
+  }
+
+  @override
+  Future<void> removeFavorite({
+    required ChordInstrument instrument,
+    required String normalizedChordName,
+    required String chartId,
+  }) async {
+    _items.removeWhere(
+      (c) =>
+          c.instrument == instrument &&
+          c.normalizedChordName == normalizedChordName &&
+          c.id == chartId,
+    );
+  }
+
+  @override
+  Future<bool> isFavorite({
+    required ChordInstrument instrument,
+    required String normalizedChordName,
+    required String chartId,
+  }) async {
+    return _items.any(
+      (c) =>
+          c.instrument == instrument &&
+          c.normalizedChordName == normalizedChordName &&
+          c.id == chartId,
+    );
+  }
+
+  @override
+  Future<void> saveFavorite(ChordChart chart) async {
+    _items.add(chart);
+  }
 }
 
 class _RecordingSongStore implements ChordProSongStore {

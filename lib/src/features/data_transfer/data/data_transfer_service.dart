@@ -36,6 +36,8 @@ class DataTransferService {
     SongChartsController.leftHandedPrefKey,
     AutoScrollableTextNotifier.defaultFontSizeSettingKey,
     SqliteChordProPreferencesRepository.hintDismissedKey,
+    SqliteChordProPreferencesRepository.recentDirectivesPrefsKey,
+    SqliteChordProPreferencesRepository.paletteCollapsedPrefsKey,
     SharedPreferencesMetadataPreferencesRepository.storageKey,
   ];
 
@@ -844,9 +846,14 @@ class DataTransferService {
 
   Future<String?> _readPortableSetting(String key) async {
     if (key == SongChartsController.leftHandedPrefKey ||
-        key == SqliteChordProPreferencesRepository.hintDismissedKey) {
+        key == SqliteChordProPreferencesRepository.hintDismissedKey ||
+        key == SqliteChordProPreferencesRepository.paletteCollapsedPrefsKey) {
       final value = await _appSettingsRepository.getBool(key);
       return value == null ? null : (value ? 'true' : 'false');
+    }
+    if (key == SqliteChordProPreferencesRepository.recentDirectivesPrefsKey) {
+      final value = await _appSettingsRepository.getStringList(key);
+      return value == null ? null : jsonEncode(value);
     }
     if (key == AutoScrollableTextNotifier.defaultFontSizeSettingKey) {
       final value = await _appSettingsRepository.getDouble(key);
@@ -857,8 +864,23 @@ class DataTransferService {
 
   Future<void> _writePortableSetting(String key, String value) async {
     if (key == SongChartsController.leftHandedPrefKey ||
-        key == SqliteChordProPreferencesRepository.hintDismissedKey) {
+        key == SqliteChordProPreferencesRepository.hintDismissedKey ||
+        key == SqliteChordProPreferencesRepository.paletteCollapsedPrefsKey) {
       await _appSettingsRepository.setBool(key, value == 'true');
+      return;
+    }
+    if (key == SqliteChordProPreferencesRepository.recentDirectivesPrefsKey) {
+      try {
+        final decoded = jsonDecode(value);
+        if (decoded is List<Object?>) {
+          await _appSettingsRepository.setStringList(
+            key,
+            decoded.whereType<String>().toList(growable: false),
+          );
+        }
+      } catch (_) {
+        // Ignore malformed string-list setting value on fallback write.
+      }
       return;
     }
     if (key == AutoScrollableTextNotifier.defaultFontSizeSettingKey) {

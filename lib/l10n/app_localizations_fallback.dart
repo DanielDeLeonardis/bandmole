@@ -784,4 +784,51 @@ class EnglishAppLocalizations extends AppLocalizations {
   String get charCheckCustomReplacementHint => 'Replacement text (optional)';
   @override
   String get charCheckToggleCategory => 'Toggle all in category';
+  @override
+  String get paletteChordsTab => 'Chords';
+  @override
+  String get paletteDirectivesTab => 'Directives';
+  @override
+  String get paletteToggleShow => 'Show palette';
+  @override
+  String get paletteToggleHide => 'Hide palette';
+  @override
+  String get paletteInThisSong => 'In this song';
+  @override
+  String paletteKeyChords(String key) => 'Key of $key';
+  @override
+  String get paletteFavoritesAndCustom => 'Palette';
+  @override
+  String get paletteSearchChord => 'Search chord...';
+  @override
+  String get paletteRecentDirectives => 'Recent';
+  @override
+  String get paletteFilterDirectivesHint =>
+      'Filter directives (name, alias, hint)...';
+  @override
+  String get paletteCategoryAll => 'All';
+  @override
+  String get paletteCategoryMetadata => 'Metadata';
+  @override
+  String get paletteCategorySections => 'Sections';
+  @override
+  String get paletteCategoryFormatting => 'Formatting';
+  @override
+  String get paletteCategoryChords => 'Chords & Diagrams';
+  @override
+  String get paletteCategoryStyling => 'Styling & Layout';
+  @override
+  String get paletteCategoryDelegated => 'Delegated';
+  @override
+  String get paletteCategoryCustom => 'Custom';
+  @override
+  String get paletteFavoriteChords => 'Favorites';
+  @override
+  String get chartsInsertInlineChord => 'Insert [chord]';
+  @override
+  String get dataTransferSettingRecentDirectives => 'Recent editor directives';
+  @override
+  String get dataTransferSettingPaletteCollapsed => 'Editor palette collapsed';
+  @override
+  String get outlineSongsInFile => 'Songs in file';
 }

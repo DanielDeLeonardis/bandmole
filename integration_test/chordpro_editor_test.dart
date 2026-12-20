@@ -156,7 +156,11 @@ void main() {
       expect(chorusIndex, greaterThanOrEqualTo(0));
       expect(verseIndex, greaterThan(chorusIndex));
 
-      // Add a global custom directive persisted in unified SQLite
+      // Add a global custom directive persisted in unified SQLite (switch to Directives tab)
+      await tester.tap(
+        find.byKey(const ValueKey<String>('palette_tab_directives')),
+      );
+      await tester.pumpAndSettle();
       await tester.tap(
         find.byKey(const ValueKey<String>('add_custom_directive_chip')),
       );
@@ -186,6 +190,46 @@ void main() {
         contains('{stage_note: }'),
       );
       expect(find.text('stage_note'), findsWidgets);
+
+      // Phase 2: filter directives by "box" -> insert comment_box at end, then test palette collapse toggle.
+      final sourceController = tester
+          .widget<TextField>(
+            find.byKey(const ValueKey<String>('chordpro_source')),
+          )
+          .controller!;
+      sourceController.selection = TextSelection.collapsed(
+        offset: sourceController.text.length,
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey<String>('directive_filter_input')),
+        'box',
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const ValueKey<String>('directive_chip_comment_box')),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<TextField>(
+              find.byKey(const ValueKey<String>('chordpro_source')),
+            )
+            .controller!
+            .text,
+        contains('{comment_box: }'),
+      );
+      await tester.tap(
+        find.byKey(const ValueKey<String>('editor_toggle_palette')),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey<String>('chordpro_directives')),
+        findsNothing,
+      );
+      await tester.tap(
+        find.byKey(const ValueKey<String>('editor_toggle_palette')),
+      );
+      await tester.pumpAndSettle();
 
       // Save via Ctrl+S keyboard shortcut
       await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
