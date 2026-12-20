@@ -96,10 +96,12 @@ BandMole currently supports 32 core directives in `ChordProDocument.supportedDir
    - Add an **Editor Palette Toggle** button so writers can collapse the palette completely to maximize editing space.
 
 ### Success Criteria (Phase 2)
-- [ ] All ChordPro 6.101 directive categories above are catalogued in `ChordProDirectiveCatalog`, recognized by `ChordProDocument` (outline, templates, alias validation), parsed by `SongFormatter`, and rendered appropriately by `SongTextRenderer` (with safe relative path containment for `{image}`).
-- [ ] `ChordProChordPalette` and `ChordProDirectivePalette` organize items by context/category with instant filtering, **In This Song** and **Key Chords** strips, collapsible dock toggle, and zero horizontal/vertical overflow from `320 px` to `2560 px`.
-- [ ] Existing ChordPro documents, custom directives, and `scroll_speed` behavior remain 100% backwards-compatible.
-- [ ] Unit, widget, and updated `integration_test/chordpro_editor_test.dart` tests pass with **≥ 90%** branch coverage.
+> **Status:** Implemented & verified, including Phase 2 hardening (`TD-11`–`TD-14`) (`flutter analyze --no-pub`: 0 issues; `flutter test --no-pub --coverage --branch-coverage`: 309/309 tests passing; `tool/check_coverage.dart`: 94.6% overall tracked branch coverage with `lyrics_scroller` 94.2%, `chordpro_editor` 93.4%, `song_charts` 94.7%, `data_transfer` 94.4%; `integration_test/chordpro_editor_test.dart -d windows`: 2/2 passing; `flutter build web --no-pub`: passing).
+
+- [x] All ChordPro 6.101 directive categories above are catalogued in `ChordProDirectiveCatalog` (with enharmonic diatonic key-chord spelling), recognized by `ChordProDocument` (outline, multi-song `{new_song}` slices with slice-scoped `moveSection` & cursor-aware `keyForOffset`, delegated block interior skipping, templates, alias validation), parsed by `SongFormatter` (isolated per-song `{new_song}` metadata/chorus recall, conditional `%{key|true|false}` interpolation, distinct `Tab`/`Grid` section types, generic conditional selectors, and delegated ABC/LilyPond/SVG blocks), and rendered appropriately by `SongTextRenderer` (including XML-entity-aware inline markup with mismatched-tag unwinding, offline SVG `viewBox` rendering with strict monospace fallback on unsupported tags, `{titles}` alignment, explicit `{column_break}` wide-column splits, and platform-neutral local `{image}` loading via `song_asset_loader.dart` + `ArchivePathValidator`).
+- [x] `ChordProPaletteDock`, `ChordProChordPalette`, and `ChordProDirectivePalette` organize items by context/category with instant filtering preserved across tab switches, **In This Song**, cursor-aware **Key Chords**, and starred Song Charts **Favorites** strips, persisted recent directives (updated on tap and drag-drop) and collapsed state (both included in portable ZIP backups), inline `[Chord]` and line-ending-preserving `{define}` insertion from `ChartsPanelView`, and zero horizontal/vertical overflow from `320 px` to `2560 px`.
+- [x] Existing ChordPro documents, custom directives, and `scroll_speed` behavior remain 100% backwards-compatible.
+- [x] Unit, widget, and updated `integration_test/chordpro_editor_test.dart` tests pass with **≥ 90%** branch coverage.
 
 ---
 

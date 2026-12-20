@@ -52,6 +52,46 @@ abstract final class ArchivePathValidator {
     return segments.join('/');
   }
 
+  /// Validates and normalizes a relative asset path (such as `{image: src="..."}`)
+  /// strictly inside the song library root, rejecting absolute paths, traversal
+  /// segments, URLs/schemes, and unsupported extensions. Returns `null` when
+  /// [rawPath] is unsafe or unsupported.
+  static String? validateRelativeAssetPath(
+    String rawPath, {
+    Set<String> allowedExtensions = const <String>{
+      '.png',
+      '.jpg',
+      '.jpeg',
+      '.gif',
+      '.webp',
+      '.svg',
+    },
+  }) {
+    final trimmed = rawPath.trim();
+    if (trimmed.isEmpty || _controlChars.hasMatch(trimmed)) return null;
+    final normalized = trimmed.replaceAll('\\', '/');
+    if (normalized.startsWith('/') ||
+        normalized.endsWith('/') ||
+        _windowsDrive.hasMatch(normalized)) {
+      return null;
+    }
+    final segments = normalized.split('/');
+    for (final segment in segments) {
+      if (segment.isEmpty ||
+          segment == '.' ||
+          segment == '..' ||
+          segment.contains(':')) {
+        return null;
+      }
+    }
+    final last = segments.last.toLowerCase();
+    final dot = last.lastIndexOf('.');
+    if (dot <= 0) return null;
+    final ext = last.substring(dot);
+    if (!allowedExtensions.contains(ext)) return null;
+    return segments.join('/');
+  }
+
   /// Ensures a resolved local destination path stays strictly inside [rootDirectory].
   static bool isContainedWithinRoot({
     required String rootDirectory,

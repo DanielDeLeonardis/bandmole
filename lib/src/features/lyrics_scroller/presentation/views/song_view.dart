@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 class SongView extends ConsumerWidget {
   final String text;
+  final String? rootDirectory;
   final bool canTranspose;
   final bool embedded;
   final VoidCallback? onNextSong;
@@ -20,6 +21,7 @@ class SongView extends ConsumerWidget {
   const SongView({
     super.key,
     required this.text,
+    this.rootDirectory,
     this.canTranspose = true,
     this.embedded = false,
     this.onNextSong,
@@ -130,7 +132,12 @@ class SongView extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         ?gigBanner,
-        Expanded(child: AutoScrollableTextWidget(text: text)),
+        Expanded(
+          child: AutoScrollableTextWidget(
+            text: text,
+            rootDirectory: rootDirectory,
+          ),
+        ),
       ],
     );
 

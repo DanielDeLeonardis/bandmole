@@ -1,8 +1,14 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:bandmole/l10n/app_localizations_fallback.dart';
 import 'package:bandmole/l10n/generated/app_localizations.dart';
 import 'package:bandmole/src/core/widgets/fretboard_diagram_painter.dart';
 import 'package:bandmole/src/features/lyrics_scroller/domain/song_formatting.dart';
+import 'package:bandmole/src/features/lyrics_scroller/domain/song_inline_markup.dart';
 import 'package:flutter/material.dart';
+
+typedef SongAssetImageLoader = Future<Uint8List?> Function(String relativePath);
 
 const double _largeScreenMinWidth = 960.0;
 const double _extraWideScreenMinWidth = 1500.0;
@@ -16,6 +22,7 @@ class SongTextRenderer extends StatelessWidget {
     this.allowMultiColumnLayout = true,
     this.leftHanded = false,
     this.onChordTap,
+    this.imageLoader,
   });
 
   final SongFormattingResult song;
@@ -23,25 +30,112 @@ class SongTextRenderer extends StatelessWidget {
   final bool allowMultiColumnLayout;
   final bool leftHanded;
   final ValueChanged<String>? onChordTap;
+  final SongAssetImageLoader? imageLoader;
+
+  @override
+  Widget build(BuildContext context) {
+    final allSongs = song.allSongs;
+    if (allSongs.length == 1) {
+      return _SingleSongDocument(
+        song: allSongs.first,
+        fontSize: fontSize,
+        allowMultiColumnLayout: allowMultiColumnLayout,
+        leftHanded: leftHanded,
+        onChordTap: onChordTap,
+        imageLoader: imageLoader,
+      );
+    }
+
+    return Column(
+      key: const ValueKey<String>('song_text_renderer_multi_song'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (var i = 0; i < allSongs.length; i++) ...[
+          if (i > 0)
+            const Divider(
+              key: ValueKey<String>('song_break_pageBreak'),
+              height: 28,
+              thickness: 1.5,
+            ),
+          _SingleSongDocument(
+            key: ValueKey<String>('song_document_$i'),
+            song: allSongs[i],
+            fontSize: fontSize,
+            allowMultiColumnLayout: allowMultiColumnLayout,
+            leftHanded: leftHanded,
+            onChordTap: onChordTap,
+            imageLoader: imageLoader,
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _SingleSongDocument extends StatelessWidget {
+  const _SingleSongDocument({
+    super.key,
+    required this.song,
+    required this.fontSize,
+    required this.allowMultiColumnLayout,
+    required this.leftHanded,
+    this.onChordTap,
+    this.imageLoader,
+  });
+
+  final SongFormattingResult song;
+  final double fontSize;
+  final bool allowMultiColumnLayout;
+  final bool leftHanded;
+  final ValueChanged<String>? onChordTap;
+  final SongAssetImageLoader? imageLoader;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final bodyStyle =
+    final baseBodyStyle =
         theme.textTheme.bodyMedium?.copyWith(
           fontFamily: 'Consolas',
           fontSize: fontSize,
           height: 1.45,
         ) ??
         const TextStyle(fontFamily: 'Consolas', fontSize: 18.0, height: 1.45);
-    final chordStyle = bodyStyle.copyWith(
-      fontFamily: song.chordFont ?? bodyStyle.fontFamily,
+    final bodyStyle = baseBodyStyle.copyWith(
+      fontFamily: song.textFont ?? baseBodyStyle.fontFamily,
+      fontSize: song.textSize?.resolve(fontSize) ?? fontSize,
+      color: song.textColourArgb != null
+          ? Color(song.textColourArgb!)
+          : baseBodyStyle.color,
+    );
+    final chordStyle = baseBodyStyle.copyWith(
+      fontFamily: song.chordFont ?? baseBodyStyle.fontFamily,
       fontSize: song.chordSize?.resolve(fontSize) ?? fontSize,
       color: song.chordColourArgb != null
           ? Color(song.chordColourArgb!)
           : theme.colorScheme.primary,
       fontWeight: FontWeight.w700,
       height: 1.1,
+    );
+    final tabStyle = baseBodyStyle.copyWith(
+      fontFamily: song.tabFont ?? baseBodyStyle.fontFamily,
+      fontSize: song.tabSize?.resolve(fontSize) ?? fontSize,
+      color: song.tabColourArgb != null
+          ? Color(song.tabColourArgb!)
+          : baseBodyStyle.color,
+    );
+    final gridStyle = baseBodyStyle.copyWith(
+      fontFamily: song.gridFont ?? baseBodyStyle.fontFamily,
+      fontSize: song.gridSize?.resolve(fontSize) ?? fontSize,
+      color: song.gridColourArgb != null
+          ? Color(song.gridColourArgb!)
+          : baseBodyStyle.color,
+    );
+    final footerStyle = baseBodyStyle.copyWith(
+      fontFamily: song.footerFont ?? baseBodyStyle.fontFamily,
+      fontSize: song.footerSize?.resolve(fontSize) ?? (fontSize * 0.8),
+      color: song.footerColourArgb != null
+          ? Color(song.footerColourArgb!)
+          : theme.colorScheme.onSurfaceVariant,
     );
     final sectionStyle =
         theme.textTheme.titleSmall?.copyWith(
@@ -72,11 +166,48 @@ class SongTextRenderer extends StatelessWidget {
         final wideLayout =
             allowMultiColumnLayout &&
             constraints.maxWidth >= _largeScreenMinWidth;
-        final columnCount =
-            allowMultiColumnLayout &&
-                constraints.maxWidth >= _extraWideScreenMinWidth
+        final requestedColumns = song.columns;
+        final columnCount = requestedColumns != null && allowMultiColumnLayout
+            ? requestedColumns.clamp(1, 3)
+            : allowMultiColumnLayout &&
+                  constraints.maxWidth >= _extraWideScreenMinWidth
             ? 3
             : 2;
+        final placeDiagramsRight =
+            song.diagramsPlacement == SongDiagramsPlacement.right &&
+            summaryDiagrams.isNotEmpty &&
+            constraints.maxWidth >= 600;
+        final placeDiagramsBottom =
+            (song.diagramsPlacement == SongDiagramsPlacement.bottom ||
+                (song.diagramsPlacement == SongDiagramsPlacement.right &&
+                    !placeDiagramsRight)) &&
+            summaryDiagrams.isNotEmpty;
+        final sectionsBody = wideLayout
+            ? _WideSongLayout(
+                key: const ValueKey<String>('song_text_renderer_wide_layout'),
+                song: song,
+                bodyStyle: bodyStyle,
+                chordStyle: chordStyle,
+                sectionStyle: sectionStyle,
+                tabStyle: tabStyle,
+                gridStyle: gridStyle,
+                columnCount: columnCount,
+                leftHanded: leftHanded,
+                onChordTap: onChordTap,
+                imageLoader: imageLoader,
+              )
+            : _NarrowSongLayout(
+                key: const ValueKey<String>('song_text_renderer_narrow_layout'),
+                song: song,
+                bodyStyle: bodyStyle,
+                chordStyle: chordStyle,
+                sectionStyle: sectionStyle,
+                tabStyle: tabStyle,
+                gridStyle: gridStyle,
+                leftHanded: leftHanded,
+                onChordTap: onChordTap,
+                imageLoader: imageLoader,
+              );
         return Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: _contentMaxWidth),
@@ -96,33 +227,27 @@ class SongTextRenderer extends StatelessWidget {
                         : const <SongChordDefinition>[],
                   ),
                   const SizedBox(height: 16),
-                  if (wideLayout)
-                    _WideSongLayout(
-                      key: const ValueKey<String>(
-                        'song_text_renderer_wide_layout',
-                      ),
-                      song: song,
-                      bodyStyle: bodyStyle,
-                      chordStyle: chordStyle,
-                      sectionStyle: sectionStyle,
-                      columnCount: columnCount,
-                      leftHanded: leftHanded,
-                      onChordTap: onChordTap,
+                  if (placeDiagramsRight)
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(child: sectionsBody),
+                        const SizedBox(width: 16),
+                        SizedBox(
+                          width: 172,
+                          child: _ChordDiagramWrap(
+                            key: const ValueKey<String>(
+                              'song_text_renderer_right_diagrams',
+                            ),
+                            definitions: summaryDiagrams,
+                            leftHanded: leftHanded,
+                          ),
+                        ),
+                      ],
                     )
                   else
-                    _NarrowSongLayout(
-                      key: const ValueKey<String>(
-                        'song_text_renderer_narrow_layout',
-                      ),
-                      song: song,
-                      bodyStyle: bodyStyle,
-                      chordStyle: chordStyle,
-                      sectionStyle: sectionStyle,
-                      leftHanded: leftHanded,
-                      onChordTap: onChordTap,
-                    ),
-                  if (song.diagramsPlacement == SongDiagramsPlacement.bottom &&
-                      summaryDiagrams.isNotEmpty) ...[
+                    sectionsBody,
+                  if (placeDiagramsBottom) ...[
                     const SizedBox(height: 16),
                     _ChordDiagramWrap(
                       key: const ValueKey<String>(
@@ -130,6 +255,15 @@ class SongTextRenderer extends StatelessWidget {
                       ),
                       definitions: summaryDiagrams,
                       leftHanded: leftHanded,
+                    ),
+                  ],
+                  if (song.copyright != null &&
+                      song.copyright!.trim().isNotEmpty) ...[
+                    const SizedBox(height: 16),
+                    Text(
+                      song.copyright!,
+                      key: const ValueKey<String>('song_text_renderer_footer'),
+                      style: footerStyle,
                     ),
                   ],
                 ],
@@ -199,14 +333,33 @@ class _SongHeader extends StatelessWidget {
         ? <String>[song.subtitle!]
         : const <String>[];
 
+    final alignMode = song.titlesAlignment?.trim().toLowerCase();
+    final crossAxis = alignMode == 'center' || alignMode == 'centre'
+        ? CrossAxisAlignment.center
+        : alignMode == 'right'
+        ? CrossAxisAlignment.end
+        : CrossAxisAlignment.start;
+    final textAlign = alignMode == 'center' || alignMode == 'centre'
+        ? TextAlign.center
+        : alignMode == 'right'
+        ? TextAlign.end
+        : TextAlign.start;
+    final wrapAlign = alignMode == 'center' || alignMode == 'centre'
+        ? WrapAlignment.center
+        : alignMode == 'right'
+        ? WrapAlignment.end
+        : WrapAlignment.start;
+
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: crossAxis,
       children: [
-        if (song.title != null) Text(song.title!, style: titleStyle),
+        if (song.title != null)
+          Text(song.title!, style: titleStyle, textAlign: textAlign),
         for (final subtitle in subtitlesToShow) ...[
           const SizedBox(height: 4),
           Text(
             subtitle,
+            textAlign: textAlign,
             style: bodyStyle.copyWith(
               color: Theme.of(context).colorScheme.onSurfaceVariant,
             ),
@@ -214,7 +367,12 @@ class _SongHeader extends StatelessWidget {
         ],
         if (metadata.isNotEmpty) ...[
           const SizedBox(height: 12),
-          Wrap(spacing: 8, runSpacing: 8, children: metadata),
+          Wrap(
+            alignment: wrapAlign,
+            spacing: 8,
+            runSpacing: 8,
+            children: metadata,
+          ),
         ],
         if (topDiagrams.isNotEmpty) ...[
           const SizedBox(height: 16),
@@ -451,16 +609,22 @@ class _NarrowSongLayout extends StatelessWidget {
     required this.bodyStyle,
     required this.chordStyle,
     required this.sectionStyle,
+    required this.tabStyle,
+    required this.gridStyle,
     this.leftHanded = false,
     this.onChordTap,
+    this.imageLoader,
   });
 
   final SongFormattingResult song;
   final TextStyle bodyStyle;
   final TextStyle chordStyle;
   final TextStyle sectionStyle;
+  final TextStyle tabStyle;
+  final TextStyle gridStyle;
   final bool leftHanded;
   final ValueChanged<String>? onChordTap;
+  final SongAssetImageLoader? imageLoader;
 
   @override
   Widget build(BuildContext context) {
@@ -475,8 +639,11 @@ class _NarrowSongLayout extends StatelessWidget {
                 bodyStyle: bodyStyle,
                 chordStyle: chordStyle,
                 sectionStyle: sectionStyle,
+                tabStyle: tabStyle,
+                gridStyle: gridStyle,
                 leftHanded: leftHanded,
                 onChordTap: onChordTap,
+                imageLoader: imageLoader,
               ),
             ),
           )
@@ -492,29 +659,67 @@ class _WideSongLayout extends StatelessWidget {
     required this.bodyStyle,
     required this.chordStyle,
     required this.sectionStyle,
+    required this.tabStyle,
+    required this.gridStyle,
     required this.columnCount,
     this.leftHanded = false,
     this.onChordTap,
+    this.imageLoader,
   });
 
   final SongFormattingResult song;
   final TextStyle bodyStyle;
   final TextStyle chordStyle;
   final TextStyle sectionStyle;
+  final TextStyle tabStyle;
+  final TextStyle gridStyle;
   final int columnCount;
   final bool leftHanded;
   final ValueChanged<String>? onChordTap;
+  final SongAssetImageLoader? imageLoader;
 
   @override
   Widget build(BuildContext context) {
+    final explicitColumns = _splitSectionsByExplicitColumnBreaks(
+      song.sections,
+      maxColumns: columnCount.clamp(1, 3),
+    );
+    if (explicitColumns != null && explicitColumns.length > 1) {
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (var index = 0; index < explicitColumns.length; index++) ...[
+            Expanded(
+              child: _SectionColumn(
+                key: ValueKey<String>('song_wide_column_$index'),
+                sections: explicitColumns[index],
+                bodyStyle: bodyStyle,
+                chordStyle: chordStyle,
+                sectionStyle: sectionStyle,
+                tabStyle: tabStyle,
+                gridStyle: gridStyle,
+                leftHanded: leftHanded,
+                onChordTap: onChordTap,
+                imageLoader: imageLoader,
+              ),
+            ),
+            if (index != explicitColumns.length - 1) const SizedBox(width: 24),
+          ],
+        ],
+      );
+    }
+
     if (song.sections.length <= 1) {
       return _NarrowSongLayout(
         song: song,
         bodyStyle: bodyStyle,
         chordStyle: chordStyle,
         sectionStyle: sectionStyle,
+        tabStyle: tabStyle,
+        gridStyle: gridStyle,
         leftHanded: leftHanded,
         onChordTap: onChordTap,
+        imageLoader: imageLoader,
       );
     }
 
@@ -527,8 +732,11 @@ class _WideSongLayout extends StatelessWidget {
         bodyStyle: bodyStyle,
         chordStyle: chordStyle,
         sectionStyle: sectionStyle,
+        tabStyle: tabStyle,
+        gridStyle: gridStyle,
         leftHanded: leftHanded,
         onChordTap: onChordTap,
+        imageLoader: imageLoader,
       );
     }
 
@@ -540,12 +748,16 @@ class _WideSongLayout extends StatelessWidget {
         for (var index = 0; index < columns.length; index++) ...[
           Expanded(
             child: _SectionColumn(
+              key: ValueKey<String>('song_wide_column_$index'),
               sections: columns[index],
               bodyStyle: bodyStyle,
               chordStyle: chordStyle,
               sectionStyle: sectionStyle,
+              tabStyle: tabStyle,
+              gridStyle: gridStyle,
               leftHanded: leftHanded,
               onChordTap: onChordTap,
+              imageLoader: imageLoader,
             ),
           ),
           if (index != columns.length - 1) const SizedBox(width: 24),
@@ -553,6 +765,64 @@ class _WideSongLayout extends StatelessWidget {
       ],
     );
   }
+}
+
+List<List<SongSection>>? _splitSectionsByExplicitColumnBreaks(
+  List<SongSection> sections, {
+  required int maxColumns,
+}) {
+  final hasBreak = sections.any(
+    (s) => s.lines.any((l) => l.style == SongLineStyle.columnBreak),
+  );
+  if (!hasBreak) return null;
+
+  final buckets = <List<SongSection>>[<SongSection>[]];
+  for (final section in sections) {
+    final containsBreak = section.lines.any(
+      (l) => l.style == SongLineStyle.columnBreak,
+    );
+    if (!containsBreak) {
+      buckets.last.add(section);
+      continue;
+    }
+    var pendingLines = <SongLine>[];
+    var isFirstChunk = true;
+    for (final line in section.lines) {
+      if (line.style == SongLineStyle.columnBreak) {
+        if (pendingLines.isNotEmpty) {
+          buckets.last.add(
+            SongSection(
+              type: section.type,
+              label: isFirstChunk ? section.label : null,
+              isDefaultLabel: isFirstChunk ? section.isDefaultLabel : false,
+              lines: pendingLines,
+            ),
+          );
+          pendingLines = <SongLine>[];
+          isFirstChunk = false;
+        }
+        if (buckets.length < maxColumns) {
+          buckets.add(<SongSection>[]);
+        } else {
+          // Exceeds maxColumns; preserve divider inside the last column.
+          pendingLines.add(line);
+        }
+      } else {
+        pendingLines.add(line);
+      }
+    }
+    if (pendingLines.isNotEmpty) {
+      buckets.last.add(
+        SongSection(
+          type: section.type,
+          label: isFirstChunk ? section.label : null,
+          isDefaultLabel: isFirstChunk ? section.isDefaultLabel : false,
+          lines: pendingLines,
+        ),
+      );
+    }
+  }
+  return buckets.where((b) => b.isNotEmpty).toList(growable: false);
 }
 
 List<List<SongSection>> _splitSectionsIntoColumns(
@@ -576,20 +846,27 @@ List<List<SongSection>> _splitSectionsIntoColumns(
 
 class _SectionColumn extends StatelessWidget {
   const _SectionColumn({
+    super.key,
     required this.sections,
     required this.bodyStyle,
     required this.chordStyle,
     required this.sectionStyle,
+    required this.tabStyle,
+    required this.gridStyle,
     this.leftHanded = false,
     this.onChordTap,
+    this.imageLoader,
   });
 
   final List<SongSection> sections;
   final TextStyle bodyStyle;
   final TextStyle chordStyle;
   final TextStyle sectionStyle;
+  final TextStyle tabStyle;
+  final TextStyle gridStyle;
   final bool leftHanded;
   final ValueChanged<String>? onChordTap;
+  final SongAssetImageLoader? imageLoader;
 
   @override
   Widget build(BuildContext context) {
@@ -604,8 +881,11 @@ class _SectionColumn extends StatelessWidget {
                 bodyStyle: bodyStyle,
                 chordStyle: chordStyle,
                 sectionStyle: sectionStyle,
+                tabStyle: tabStyle,
+                gridStyle: gridStyle,
                 leftHanded: leftHanded,
                 onChordTap: onChordTap,
+                imageLoader: imageLoader,
               ),
             ),
           )
@@ -620,16 +900,22 @@ class _SongSectionView extends StatelessWidget {
     required this.bodyStyle,
     required this.chordStyle,
     required this.sectionStyle,
+    required this.tabStyle,
+    required this.gridStyle,
     this.leftHanded = false,
     this.onChordTap,
+    this.imageLoader,
   });
 
   final SongSection section;
   final TextStyle bodyStyle;
   final TextStyle chordStyle;
   final TextStyle sectionStyle;
+  final TextStyle tabStyle;
+  final TextStyle gridStyle;
   final bool leftHanded;
   final ValueChanged<String>? onChordTap;
+  final SongAssetImageLoader? imageLoader;
 
   String? _resolvedSectionLabel(AppLocalizations l10n) {
     final raw = section.label;
@@ -646,8 +932,15 @@ class _SongSectionView extends StatelessWidget {
         return l10n.sectionIntro;
       case SongSectionType.outro:
         return l10n.sectionOutro;
-      case SongSectionType.tag:
-        return raw == 'Grid' ? l10n.sectionGrid : l10n.sectionTab;
+      case SongSectionType.tab:
+        return l10n.sectionTab;
+      case SongSectionType.grid:
+        return l10n.sectionGrid;
+      case SongSectionType.part:
+      case SongSectionType.textblock:
+      case SongSectionType.abc:
+      case SongSectionType.lilypond:
+      case SongSectionType.svg:
       case SongSectionType.freeform:
         return raw;
     }
@@ -658,9 +951,58 @@ class _SongSectionView extends StatelessWidget {
     final l10n =
         Localizations.of<AppLocalizations>(context, AppLocalizations) ??
         EnglishAppLocalizations();
-    final children = <Widget>[];
+    final theme = Theme.of(context);
     final heading = _resolvedSectionLabel(l10n);
 
+    if (section.type == SongSectionType.abc ||
+        section.type == SongSectionType.lilypond ||
+        section.type == SongSectionType.svg) {
+      final rawSource = section.lines.map((l) => l.plainText).join('\n');
+      final svgDoc = section.type == SongSectionType.svg
+          ? SimpleSvgParser.tryParse(rawSource)
+          : null;
+      return Container(
+        key: ValueKey<String>('delegated_section_${section.type.name}'),
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(
+          color: theme.colorScheme.surfaceContainerHighest,
+          border: Border.all(color: theme.colorScheme.outlineVariant),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (heading != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Text(heading, style: sectionStyle),
+              ),
+            if (svgDoc != null)
+              SizedBox(
+                width: svgDoc.width,
+                height: svgDoc.height,
+                child: CustomPaint(
+                  key: const ValueKey<String>('delegated_svg_canvas'),
+                  painter: _SimpleSvgPainter(svgDoc),
+                ),
+              )
+            else
+              Text(
+                rawSource,
+                style: tabStyle.copyWith(fontFamily: 'monospace'),
+              ),
+          ],
+        ),
+      );
+    }
+
+    final effectiveBodyStyle = section.type == SongSectionType.grid
+        ? gridStyle
+        : section.type == SongSectionType.tab
+        ? tabStyle
+        : bodyStyle;
+
+    final children = <Widget>[];
     if (heading != null) {
       children.add(
         Padding(
@@ -676,10 +1018,11 @@ class _SongSectionView extends StatelessWidget {
           padding: const EdgeInsets.only(bottom: 8),
           child: _SongLineView(
             line: line,
-            bodyStyle: bodyStyle,
+            bodyStyle: effectiveBodyStyle,
             chordStyle: chordStyle,
             leftHanded: leftHanded,
             onChordTap: onChordTap,
+            imageLoader: imageLoader,
           ),
         ),
       ),
@@ -695,7 +1038,7 @@ class _SongSectionView extends StatelessWidget {
         decoration: BoxDecoration(
           border: Border(
             left: BorderSide(
-              color: Theme.of(context).colorScheme.primary,
+              color: theme.colorScheme.primary,
               width: 3,
             ),
           ),
@@ -709,6 +1052,100 @@ class _SongSectionView extends StatelessWidget {
   }
 }
 
+class _SimpleSvgPainter extends CustomPainter {
+  const _SimpleSvgPainter(this.document);
+
+  final SimpleSvgDocument document;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final vbWidth = document.viewBoxWidth ?? document.width;
+    final vbHeight = document.viewBoxHeight ?? document.height;
+    final sx = size.width / vbWidth;
+    final sy = size.height / vbHeight;
+    canvas.save();
+    canvas.scale(sx, sy);
+    if (document.viewBoxMinX != 0 || document.viewBoxMinY != 0) {
+      canvas.translate(-document.viewBoxMinX, -document.viewBoxMinY);
+    }
+    for (final element in document.elements) {
+      if (element.fillArgb != null) {
+        final paint = Paint()
+          ..style = PaintingStyle.fill
+          ..color = Color(element.fillArgb!);
+        if (element is SimpleSvgRect) {
+          canvas.drawRect(
+            Rect.fromLTWH(element.x, element.y, element.width, element.height),
+            paint,
+          );
+        } else if (element is SimpleSvgCircle) {
+          canvas.drawCircle(Offset(element.cx, element.cy), element.r, paint);
+        }
+      }
+      if (element.strokeArgb != null) {
+        final paint = Paint()
+          ..style = PaintingStyle.stroke
+          ..color = Color(element.strokeArgb!)
+          ..strokeWidth = element.strokeWidth;
+        if (element is SimpleSvgRect) {
+          canvas.drawRect(
+            Rect.fromLTWH(element.x, element.y, element.width, element.height),
+            paint,
+          );
+        } else if (element is SimpleSvgCircle) {
+          canvas.drawCircle(Offset(element.cx, element.cy), element.r, paint);
+        } else if (element is SimpleSvgLine) {
+          canvas.drawLine(
+            Offset(element.x1, element.y1),
+            Offset(element.x2, element.y2),
+            paint,
+          );
+        }
+      }
+    }
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant _SimpleSvgPainter oldDelegate) =>
+      oldDelegate.document != document;
+}
+
+Widget _buildStyledText(String text, TextStyle baseStyle) {
+  if (!SongInlineMarkupParser.hasMarkup(text)) {
+    return Text(text, style: baseStyle);
+  }
+  final runs = SongInlineMarkupParser.parse(text);
+  final baseFontSize = baseStyle.fontSize ?? 18.0;
+  return Text.rich(
+    TextSpan(
+      style: baseStyle,
+      children: runs
+          .map((run) {
+            final decorations = <TextDecoration>[
+              if (run.underline) TextDecoration.underline,
+              if (run.strikethrough) TextDecoration.lineThrough,
+            ];
+            return TextSpan(
+              text: run.text,
+              style: baseStyle.copyWith(
+                fontWeight: run.bold ? FontWeight.w700 : baseStyle.fontWeight,
+                fontStyle: run.italic ? FontStyle.italic : baseStyle.fontStyle,
+                decoration: decorations.isEmpty
+                    ? baseStyle.decoration
+                    : TextDecoration.combine(decorations),
+                color: run.colourArgb != null
+                    ? Color(run.colourArgb!)
+                    : baseStyle.color,
+                fontSize: run.fontSize?.resolve(baseFontSize) ?? baseStyle.fontSize,
+              ),
+            );
+          })
+          .toList(growable: false),
+    ),
+  );
+}
+
 class _SongLineView extends StatelessWidget {
   const _SongLineView({
     required this.line,
@@ -716,6 +1153,7 @@ class _SongLineView extends StatelessWidget {
     required this.chordStyle,
     this.leftHanded = false,
     this.onChordTap,
+    this.imageLoader,
   });
 
   final SongLine line;
@@ -723,6 +1161,7 @@ class _SongLineView extends StatelessWidget {
   final TextStyle chordStyle;
   final bool leftHanded;
   final ValueChanged<String>? onChordTap;
+  final SongAssetImageLoader? imageLoader;
 
   @override
   Widget build(BuildContext context) {
@@ -733,9 +1172,37 @@ class _SongLineView extends StatelessWidget {
       );
     }
 
+    if (line.style == SongLineStyle.pageBreak ||
+        line.style == SongLineStyle.columnBreak) {
+      return Divider(
+        key: ValueKey<String>('song_break_${line.style.name}'),
+        height: 20,
+        thickness: line.style == SongLineStyle.pageBreak ? 1.5 : 1.0,
+      );
+    }
+
+    if (line.style == SongLineStyle.image && line.imagePath != null) {
+      return _SongImageView(
+        imagePath: line.imagePath!,
+        spec: line.imageSpec,
+        bodyStyle: bodyStyle,
+        imageLoader: imageLoader,
+      );
+    }
+
     if (line.isBlank) {
       return const SizedBox(height: 12);
     }
+
+    final effectiveBodyStyle = bodyStyle.copyWith(
+      fontFamily: line.textFont ?? bodyStyle.fontFamily,
+      fontSize:
+          line.textSize?.resolve(bodyStyle.fontSize ?? 18.0) ??
+          bodyStyle.fontSize,
+      color: line.textColourArgb != null
+          ? Color(line.textColourArgb!)
+          : bodyStyle.color,
+    );
 
     if (!line.hasChords) {
       if (line.style == SongLineStyle.commentBox) {
@@ -745,13 +1212,31 @@ class _SongLineView extends StatelessWidget {
             border: Border.all(color: Theme.of(context).colorScheme.outline),
             borderRadius: BorderRadius.circular(4),
           ),
-          child: Text(line.plainText, style: bodyStyle),
+          child: _buildStyledText(line.plainText, effectiveBodyStyle),
+        );
+      }
+      if (line.style == SongLineStyle.highlight) {
+        final cs = Theme.of(context).colorScheme;
+        return Container(
+          key: const ValueKey<String>('song_highlight_line'),
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          decoration: BoxDecoration(
+            color: cs.primaryContainer,
+            borderRadius: BorderRadius.circular(6),
+          ),
+          child: _buildStyledText(
+            line.plainText,
+            effectiveBodyStyle.copyWith(
+              color: cs.onPrimaryContainer,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
         );
       }
       if (line.style == SongLineStyle.commentItalic) {
-        return Text(
+        return _buildStyledText(
           line.plainText,
-          style: bodyStyle.copyWith(fontStyle: FontStyle.italic),
+          effectiveBodyStyle.copyWith(fontStyle: FontStyle.italic),
         );
       }
       if (line.style == SongLineStyle.comment) {
@@ -761,16 +1246,16 @@ class _SongLineView extends StatelessWidget {
             color: Theme.of(context).colorScheme.surfaceContainerHighest,
             borderRadius: BorderRadius.circular(4),
           ),
-          child: Text(line.plainText, style: bodyStyle),
+          child: _buildStyledText(line.plainText, effectiveBodyStyle),
         );
       }
-      return Text(line.plainText, style: bodyStyle);
+      return _buildStyledText(line.plainText, effectiveBodyStyle);
     }
 
     final effectiveChordStyle = chordStyle.copyWith(
       fontFamily: line.chordFont ?? chordStyle.fontFamily,
       fontSize:
-          line.chordSize?.resolve(bodyStyle.fontSize ?? 18.0) ??
+          line.chordSize?.resolve(effectiveBodyStyle.fontSize ?? 18.0) ??
           chordStyle.fontSize,
       color: line.chordColourArgb != null
           ? Color(line.chordColourArgb!)
@@ -789,7 +1274,7 @@ class _SongLineView extends StatelessWidget {
           .map(
             (segment) => _ChordLyricSegment(
               segment: segment,
-              bodyStyle: bodyStyle,
+              bodyStyle: effectiveBodyStyle,
               chordStyle: effectiveChordStyle,
               chordOnlyLine: !hasLyrics,
               onChordTap: onChordTap,
@@ -829,7 +1314,7 @@ class _ChordLyricSegment extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (segment.chord == null || segment.chord!.isEmpty) {
-      return Text(segment.lyric, style: bodyStyle);
+      return _buildStyledText(segment.lyric, bodyStyle);
     }
 
     if (chordOnlyLine && segment.lyric.trim().isEmpty) {
@@ -847,8 +1332,163 @@ class _ChordLyricSegment extends StatelessWidget {
           padding: const EdgeInsets.only(right: 6),
           child: _buildChordLabel(segment.chord!),
         ),
-        Text(segment.lyric, style: bodyStyle),
+        _buildStyledText(segment.lyric, bodyStyle),
       ],
+    );
+  }
+}
+
+class _SongImageView extends StatefulWidget {
+  const _SongImageView({
+    required this.imagePath,
+    required this.bodyStyle,
+    this.spec,
+    this.imageLoader,
+  });
+
+  final String imagePath;
+  final SongImageSpec? spec;
+  final TextStyle bodyStyle;
+  final SongAssetImageLoader? imageLoader;
+
+  @override
+  State<_SongImageView> createState() => _SongImageViewState();
+}
+
+class _SongImageViewState extends State<_SongImageView> {
+  Future<Uint8List?>? _bytesFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void didUpdateWidget(covariant _SongImageView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.imagePath != widget.imagePath ||
+        oldWidget.imageLoader != widget.imageLoader) {
+      _load();
+    }
+  }
+
+  void _load() {
+    final loader = widget.imageLoader;
+    _bytesFuture = loader == null ? null : loader(widget.imagePath);
+  }
+
+  Alignment _alignment() {
+    switch (widget.spec?.alignment) {
+      case SongImageAlignment.center:
+        return Alignment.center;
+      case SongImageAlignment.right:
+        return Alignment.centerRight;
+      case SongImageAlignment.left:
+      case null:
+        return Alignment.centerLeft;
+    }
+  }
+
+  Widget _buildFallbackBadge(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      key: ValueKey<String>('song_image_${widget.imagePath}'),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: theme.colorScheme.outlineVariant),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            Icons.image_outlined,
+            size: 18,
+            color: theme.colorScheme.primary,
+          ),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(
+              widget.imagePath,
+              overflow: TextOverflow.ellipsis,
+              style: widget.bodyStyle,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final future = _bytesFuture;
+    if (future == null) {
+      return Align(
+        alignment: _alignment(),
+        child: _buildFallbackBadge(context),
+      );
+    }
+
+    return FutureBuilder<Uint8List?>(
+      future: future,
+      builder: (context, snapshot) {
+        final bytes = snapshot.data;
+        if (bytes == null || bytes.isEmpty) {
+          return Align(
+            alignment: _alignment(),
+            child: _buildFallbackBadge(context),
+          );
+        }
+
+        final scale = widget.spec?.scale ?? 1.0;
+        if (widget.imagePath.toLowerCase().endsWith('.svg')) {
+          final svgDoc = SimpleSvgParser.tryParse(
+            utf8.decode(bytes, allowMalformed: true),
+          );
+          if (svgDoc == null) {
+            return Align(
+              alignment: _alignment(),
+              child: _buildFallbackBadge(context),
+            );
+          }
+          final targetWidth = (widget.spec?.width ?? (svgDoc.width * scale))
+              .clamp(24.0, 640.0);
+          final aspectRatio = svgDoc.height / svgDoc.width;
+          final targetHeight = (targetWidth * aspectRatio).clamp(24.0, 480.0);
+          return Align(
+            alignment: _alignment(),
+            child: SizedBox(
+              key: ValueKey<String>('song_image_rendered_${widget.imagePath}'),
+              width: targetWidth,
+              height: targetHeight,
+              child: CustomPaint(painter: _SimpleSvgPainter(svgDoc)),
+            ),
+          );
+        }
+
+        final targetWidth = widget.spec?.width != null
+            ? (widget.spec!.width! * scale).clamp(24.0, 1200.0)
+            : null;
+        return Align(
+          alignment: _alignment(),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: targetWidth ?? 640.0,
+              maxHeight: 480.0,
+            ),
+            child: Image.memory(
+              bytes,
+              key: ValueKey<String>('song_image_rendered_${widget.imagePath}'),
+              width: targetWidth,
+              scale: targetWidth == null ? (1.0 / scale) : 1.0,
+              fit: BoxFit.contain,
+              errorBuilder: (context, _, _) => _buildFallbackBadge(context),
+            ),
+          ),
+        );
+      },
     );
   }
 }

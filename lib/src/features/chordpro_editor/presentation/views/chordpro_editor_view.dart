@@ -1,6 +1,9 @@
 import 'package:bandmole/l10n/app_localizations_fallback.dart';
 import 'package:bandmole/l10n/generated/app_localizations.dart';
 import 'package:bandmole/src/core/data/bandmole_database.dart';
+import 'package:bandmole/src/core/providers/app_settings_provider.dart';
+import 'package:bandmole/src/features/chordpro_editor/data/sqlite_chordpro_preferences_repository.dart';
+import 'package:bandmole/src/features/chordpro_editor/domain/chordpro_directive_catalog.dart';
 import 'package:bandmole/src/features/chordpro_editor/domain/chordpro_document.dart';
 import 'package:bandmole/src/features/chordpro_editor/domain/chordpro_preferences_repository.dart';
 import 'package:bandmole/src/features/chordpro_editor/domain/chordpro_song_store.dart';
@@ -11,6 +14,7 @@ import 'package:bandmole/src/features/chordpro_editor/presentation/widgets/chara
 import 'package:bandmole/src/features/chordpro_editor/presentation/widgets/chordpro_editor_dialogs.dart';
 import 'package:bandmole/src/features/chordpro_editor/presentation/widgets/chordpro_outline_panel.dart';
 import 'package:bandmole/src/features/chordpro_editor/presentation/widgets/chordpro_palettes.dart';
+import 'package:bandmole/src/features/lyrics_scroller/data/song_asset_loader.dart';
 import 'package:bandmole/src/features/lyrics_scroller/domain/song_formatting.dart';
 import 'package:bandmole/src/features/lyrics_scroller/presentation/widgets/song_text_renderer.dart';
 import 'package:bandmole/src/features/lyrics_scroller/presentation/widgets/transposed_chord_definition_resolver.dart';
@@ -73,9 +77,13 @@ class _ChordProEditorViewState extends ConsumerState<ChordProEditorView>
   bool _saving = false;
   bool _leaving = false;
   bool _hintDismissed = false;
+  bool _paletteCollapsed = false;
   List<String> _customNames = <String>[];
   List<String> _chordPalette = List<String>.from(
     BandMoleDatabase.defaultEditorChords,
+  );
+  List<String> _recentDirectives = List<String>.from(
+    ChordProDirectiveCatalog.defaultPinnedDirectives,
   );
   final List<String> _songCustomNames = <String>[];
 
@@ -126,17 +134,61 @@ class _ChordProEditorViewState extends ConsumerState<ChordProEditorView>
 
   Future<void> _loadPreferences() async {
     final repo = _preferencesRepository;
+    final settings = ref.read(appSettingsRepositoryProvider);
     final names = await repo.loadGlobalCustomDirectives();
     final palette = await repo.loadChordPalette();
     final dismissed = await repo.isHintDismissed();
+    final savedRecent = await settings.getStringList(
+      SqliteChordProPreferencesRepository.recentDirectivesPrefsKey,
+    );
+    final savedCollapsed = await settings.getBool(
+      SqliteChordProPreferencesRepository.paletteCollapsedPrefsKey,
+    );
     if (!mounted) return;
     setState(() {
       _customNames = names;
       if (palette.isNotEmpty) {
         _chordPalette = List<String>.from(palette);
       }
+      if (savedRecent != null && savedRecent.isNotEmpty) {
+        _recentDirectives = savedRecent.take(6).toList();
+      }
+      if (savedCollapsed != null) {
+        _paletteCollapsed = savedCollapsed;
+      }
       _hintDismissed = dismissed;
     });
+  }
+
+  void _insertDirectiveWithHistory(
+    String directiveName,
+    ChordProInsertTemplate template,
+  ) {
+    _insertTemplate(template);
+    final normalized = directiveName.trim().toLowerCase();
+    if (normalized.isEmpty) return;
+    final updated = <String>[
+      normalized,
+      ..._recentDirectives.where((d) => d != normalized),
+    ].take(6).toList(growable: false);
+    setState(() => _recentDirectives = updated);
+    ref
+        .read(appSettingsRepositoryProvider)
+        .setStringList(
+          SqliteChordProPreferencesRepository.recentDirectivesPrefsKey,
+          updated,
+        );
+  }
+
+  void _onPaletteCollapsedChanged(bool collapsed) {
+    setState(() => _paletteCollapsed = collapsed);
+    ref
+        .read(appSettingsRepositoryProvider)
+        .setBool(
+          SqliteChordProPreferencesRepository.paletteCollapsedPrefsKey,
+          collapsed,
+        );
+    if (_converted) _editorFocus.requestFocus();
   }
 
   void _onTextChanged() {
@@ -203,7 +255,11 @@ class _ChordProEditorViewState extends ConsumerState<ChordProEditorView>
         );
       }
     }
-    _insertTemplate(details.data);
+    if (details.data.directiveName != null) {
+      _insertDirectiveWithHistory(details.data.directiveName!, details.data);
+    } else {
+      _insertTemplate(details.data);
+    }
   }
 
   void _moveSection(int oldIndex, int newIndex) {
@@ -346,7 +402,10 @@ class _ChordProEditorViewState extends ConsumerState<ChordProEditorView>
           ..sort();
       });
     }
-    _insertTemplate(ChordProDocument.directiveTemplate(normalized));
+    _insertDirectiveWithHistory(
+      normalized,
+      ChordProDocument.directiveTemplate(normalized, lineEnding: _preferredLineEnding),
+    );
   }
 
   Future<void> _removeGlobalCustomDirective(String name) async {
@@ -481,16 +540,23 @@ class _ChordProEditorViewState extends ConsumerState<ChordProEditorView>
   }
 
   Widget _editor() {
-    final chords = <String>{
-      ..._chordPalette,
-      ..._document.usedChords,
-    }.toList(growable: false);
-    final directiveNames = <String>{
-      ...ChordProDocument.supportedDirectives,
+    final customDirectiveNames = <String>{
       ..._customNames,
       ..._songCustomNames,
-      ..._document.directives.map((entry) => entry.normalizedName),
+      ..._document.directives
+          .map((entry) => entry.normalizedName)
+          .where((name) => !ChordProDocument.isBuiltInDirective(name)),
     }.toList()..sort();
+
+    final chartsState = ref.watch(songChartsControllerProvider);
+    final activeFavoriteChords = <String>{
+      for (final chart in chartsState.favorites)
+        if (chart.instrument == chartsState.instrument) chart.chordName,
+    }.toList(growable: false);
+    final cursorOffset = _textController.selection.isValid
+        ? _textController.selection.baseOffset
+        : 0;
+    final activeSongKey = _document.keyForOffset(cursorOffset);
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -540,24 +606,26 @@ class _ChordProEditorViewState extends ConsumerState<ChordProEditorView>
                 ],
               ),
             ),
-          ChordProChordPalette(
-            chords: chords,
-            enabled: _converted,
-            l10n: _l10n,
-            allowWrap: allowWrap,
-            onInsert: _insertTemplate,
-            onAddCustomChord: _addCustomChord,
-          ),
-          const SizedBox(height: 6),
-          ChordProDirectivePalette(
-            directiveNames: directiveNames,
+          ChordProPaletteDock(
+            chords: _chordPalette,
+            usedChords: _document.usedChords,
+            favoriteChords: activeFavoriteChords,
+            songKey: activeSongKey,
+            customDirectiveNames: customDirectiveNames,
             globalCustomNames: _customNames.toSet(),
+            recentDirectives: _recentDirectives,
             enabled: _converted,
             l10n: _l10n,
             allowWrap: allowWrap,
-            onInsert: _insertTemplate,
+            lineEnding: _preferredLineEnding,
+            initialCollapsed: _paletteCollapsed,
+            onInsertChord: _insertTemplate,
+            onInsertDirective: _insertDirectiveWithHistory,
+            onAddCustomChord: _addCustomChord,
             onAddCustomDirective: _addCustomDirective,
             onRemoveGlobalDirective: _removeGlobalCustomDirective,
+            onOpenChartsPicker: _openChartsPicker,
+            onToggleCollapsed: _onPaletteCollapsedChanged,
           ),
           const SizedBox(height: 6),
         ];
@@ -607,7 +675,7 @@ class _ChordProEditorViewState extends ConsumerState<ChordProEditorView>
   Future<void> _openChartsPicker() async {
     if (!_converted) return;
     final l10n = _l10n;
-    final defineDirective = await showDialog<String>(
+    final template = await showDialog<ChordProInsertTemplate>(
       context: context,
       builder: (dialogContext) => Dialog(
         key: const ValueKey<String>('editor_charts_picker_dialog'),
@@ -636,8 +704,13 @@ class _ChordProEditorViewState extends ConsumerState<ChordProEditorView>
               ),
               Expanded(
                 child: ChartsPanelView(
+                  onInsertChordInline: (chordName) => Navigator.of(
+                    dialogContext,
+                  ).pop(ChordProInsertTemplate('[$chordName]')),
                   onInsertChordProDefine: (define) =>
-                      Navigator.of(dialogContext).pop(define),
+                      Navigator.of(dialogContext).pop(
+                        ChordProInsertTemplate('$define$_preferredLineEnding'),
+                      ),
                 ),
               ),
             ],
@@ -645,8 +718,8 @@ class _ChordProEditorViewState extends ConsumerState<ChordProEditorView>
         ),
       ),
     );
-    if (!mounted || defineDirective == null) return;
-    _insertTemplate(ChordProInsertTemplate('$defineDirective\n'));
+    if (!mounted || template == null) return;
+    _insertTemplate(template);
   }
 
   Future<void> _openMetadataImport() async {
@@ -691,6 +764,12 @@ class _ChordProEditorViewState extends ConsumerState<ChordProEditorView>
         song: previewSong,
         fontSize: 18,
         leftHanded: chartsState.leftHanded,
+        imageLoader: widget.request.rootDirectory.trim().isEmpty
+            ? null
+            : (relativePath) => loadSongAssetBytes(
+                rootDirectory: widget.request.rootDirectory,
+                relativePath: relativePath,
+              ),
       ),
     );
   }
@@ -699,6 +778,7 @@ class _ChordProEditorViewState extends ConsumerState<ChordProEditorView>
     return ChordProOutlinePanel(
       sections: _document.sections,
       directives: _document.directives,
+      songSlices: _document.songSlices,
       enabled: _converted,
       l10n: _l10n,
       onMoveSection: _moveSection,

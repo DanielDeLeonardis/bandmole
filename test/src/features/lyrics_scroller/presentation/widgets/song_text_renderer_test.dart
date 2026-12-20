@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:bandmole/src/features/lyrics_scroller/domain/song_formatting.dart';
 import 'package:bandmole/src/features/lyrics_scroller/presentation/widgets/song_text_renderer.dart';
 import 'package:flutter/material.dart';
@@ -318,6 +321,9 @@ Part line
 ''';
     final song = SongFormatter.parse(raw);
 
+    await tester.binding.setSurfaceSize(const Size(1200, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
     await tester.pumpWidget(
       buildLocalizedMaterialApp(
         theme: ThemeData.light(),
@@ -363,5 +369,172 @@ Part line
     );
     await tester.pumpAndSettle();
     expect(find.text('Bridge'), findsOneWidget);
+  });
+
+  testWidgets('SongTextRenderer renders Phase 2 inline markup, delegated ABC/LilyPond/SVG blocks, highlight, safe image, right diagrams, and copyright footer', (
+    WidgetTester tester,
+  ) async {
+    const raw = '''
+{title: Full 6.101 Showcase}
+{copyright: © 2026 BandMole}
+{diagrams: right}
+{define: G base-fret 1 frets 3 2 0 0 0 3}
+{highlight: Sing <b>loud</b> and <i>clear</i> with <u>hold</u> <s>skip</s> <span color="red" size="110%">cue</span>!}
+{image: src="charts/riff.png"}
+{new_page}
+{column_break}
+{start_of_abc}
+X:1
+K:G
+G2 A2 |
+{end_of_abc}
+{start_of_ly}
+c4 d4 e4 f4
+{end_of_ly}
+{start_of_svg}
+<svg viewBox="0 0 100 40"><rect x="2" y="2" width="30" height="20" fill="blue" stroke="black"/><circle cx="60" cy="20" r="10" fill="green" stroke="white"/><line x1="0" y1="35" x2="100" y2="35" stroke="gray"/></svg>
+{end_of_svg}
+{start_of_svg}
+<svg><path d="M0 0 L10 10"/></svg>
+{end_of_svg}
+[G]Play <b>strong</b> now
+''';
+    final song = SongFormatter.parse(raw);
+
+    await tester.binding.setSurfaceSize(const Size(1200, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    await tester.pumpWidget(
+      buildLocalizedMaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            width: 800,
+            child: SingleChildScrollView(
+              child: SongTextRenderer(song: song, fontSize: 16),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey<String>('song_highlight_line')), findsOneWidget);
+    expect(find.byKey(const ValueKey<String>('song_image_charts/riff.png')), findsOneWidget);
+    expect(find.byKey(const ValueKey<String>('song_break_pageBreak')), findsOneWidget);
+    expect(find.byKey(const ValueKey<String>('song_break_columnBreak')), findsOneWidget);
+    expect(find.byKey(const ValueKey<String>('delegated_section_abc')), findsOneWidget);
+    expect(find.byKey(const ValueKey<String>('delegated_section_lilypond')), findsOneWidget);
+    expect(find.byKey(const ValueKey<String>('delegated_svg_canvas')), findsOneWidget);
+    expect(find.byKey(const ValueKey<String>('song_text_renderer_right_diagrams')), findsOneWidget);
+    expect(find.byKey(const ValueKey<String>('song_text_renderer_footer')), findsOneWidget);
+    // Complex unsupported <path> SVG falls back cleanly to monospace text.
+    expect(find.textContaining('<path d="M0 0 L10 10"/>'), findsOneWidget);
+  });
+
+  testWidgets('SongTextRenderer renders multi-song headers, title alignment, explicit column breaks, custom grid styles, and local raster/SVG images', (
+    WidgetTester tester,
+  ) async {
+    // 1x1 valid transparent PNG.
+    final pngBytes = Uint8List.fromList(<int>[
+      0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D,
+      0x49, 0x48, 0x44, 0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
+      0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15, 0xC4, 0x89, 0x00, 0x00, 0x00,
+      0x0A, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9C, 0x63, 0x00, 0x01, 0x00, 0x00,
+      0x05, 0x00, 0x01, 0x0D, 0x0A, 0x2D, 0xB4, 0x00, 0x00, 0x00, 0x00, 0x49,
+      0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82,
+    ]);
+    final svgBytes = Uint8List.fromList(
+      utf8.encode(
+        '<svg viewBox="10 10 60 30"><rect x="10" y="10" width="30" height="20" fill="blue"/></svg>',
+      ),
+    );
+
+    const raw = '''
+{title: Song One}
+{titles: center}
+{columns: 2}
+{gridcolour: red}
+{start_of_grid: Intro Grid}
+| G . C . |
+{end_of_grid}
+{image: src="diagrams/pic.png" width="120" align="center"}
+{image: src="diagrams/vec.svg" scale="1.5" align="right"}
+{image: src="diagrams/missing.png"}
+{column_break}
+{start_of_verse: Second Col}
+[G]Right column line
+{end_of_verse}
+{new_song}
+{title: Song Two}
+{titles: right}
+[D]Encore lyrics
+''';
+    final song = SongFormatter.parse(raw);
+
+    await tester.binding.setSurfaceSize(const Size(1200, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    await tester.pumpWidget(
+      buildLocalizedMaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            width: 1100,
+            child: SingleChildScrollView(
+              child: SongTextRenderer(
+                song: song,
+                fontSize: 16,
+                allowMultiColumnLayout: true,
+                imageLoader: (relativePath) async {
+                  if (relativePath == 'diagrams/pic.png') return pngBytes;
+                  if (relativePath == 'diagrams/vec.svg') return svgBytes;
+                  return null;
+                },
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.byKey(const ValueKey<String>('song_text_renderer_multi_song')),
+      findsOneWidget,
+    );
+    expect(find.text('Song One'), findsOneWidget);
+    expect(find.text('Song Two'), findsOneWidget);
+    expect(
+      tester.widget<Text>(find.text('Song One')).textAlign,
+      TextAlign.center,
+    );
+    expect(
+      tester.widget<Text>(find.text('Song Two')).textAlign,
+      TextAlign.end,
+    );
+    expect(
+      find.byKey(const ValueKey<String>('song_wide_column_0')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey<String>('song_wide_column_1')),
+      findsOneWidget,
+    );
+    // Custom-labeled grid section uses gridColour (red) rather than tabStyle.
+    final gridLineWidget = tester.widget<Text>(find.text('| G . C . |'));
+    expect(gridLineWidget.style?.color, const Color(0xFFD32F2F));
+
+    // Loaded PNG and SVG render visually; missing image falls back to badge.
+    expect(
+      find.byKey(const ValueKey<String>('song_image_rendered_diagrams/pic.png')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey<String>('song_image_rendered_diagrams/vec.svg')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey<String>('song_image_diagrams/missing.png')),
+      findsOneWidget,
+    );
   });
 }

@@ -16,11 +16,13 @@ class ChartsPanelView extends ConsumerStatefulWidget {
     super.key,
     this.favoritesRepository,
     this.onInsertChordProDefine,
+    this.onInsertChordInline,
     this.searchDebounce = const Duration(milliseconds: 120),
   });
 
   final ChordChartFavoritesRepository? favoritesRepository;
   final ValueChanged<String>? onInsertChordProDefine;
+  final ValueChanged<String>? onInsertChordInline;
   final Duration searchDebounce;
 
   @override
@@ -462,6 +464,9 @@ class _ChartsPanelViewState extends ConsumerState<ChartsPanelView> {
                         repository: widget.favoritesRepository,
                       ),
                       onCopyDefine: () => _copyDefine(chart),
+                      onInsertInline: widget.onInsertChordInline == null
+                          ? null
+                          : () => widget.onInsertChordInline!(chart.chordName),
                       onInsertDefine: widget.onInsertChordProDefine == null
                           ? null
                           : () => widget.onInsertChordProDefine!(
@@ -498,6 +503,7 @@ class _ChordChartCard extends StatelessWidget {
     required this.onCopyDefine,
     required this.onShowAllVoicings,
     this.instrumentBadge,
+    this.onInsertInline,
     this.onInsertDefine,
   });
 
@@ -512,6 +518,7 @@ class _ChordChartCard extends StatelessWidget {
   final String difficultyLabel;
   final VoidCallback onToggleFavorite;
   final VoidCallback onCopyDefine;
+  final VoidCallback? onInsertInline;
   final VoidCallback? onInsertDefine;
   final VoidCallback onShowAllVoicings;
 
@@ -554,6 +561,13 @@ class _ChordChartCard extends StatelessWidget {
                     ],
                   ),
                 ),
+                if (onInsertInline != null)
+                  IconButton(
+                    key: ValueKey<String>('chart_insert_inline_${chart.id}'),
+                    tooltip: l10n.chartsInsertInlineChord,
+                    icon: const Icon(Icons.music_note_outlined, size: 18),
+                    onPressed: onInsertInline,
+                  ),
                 if (onInsertDefine != null)
                   IconButton(
                     key: ValueKey<String>('chart_insert_${chart.id}'),

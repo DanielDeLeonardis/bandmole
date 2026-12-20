@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:bandmole/l10n/app_localizations_fallback.dart';
 import 'package:bandmole/src/core/data/bandmole_database.dart';
 import 'package:bandmole/src/core/data/sqlite_app_settings_repository.dart';
 import 'package:bandmole/src/features/chordpro_editor/data/sqlite_chordpro_preferences_repository.dart';
@@ -9,6 +10,7 @@ import 'package:bandmole/src/features/data_transfer/data/data_transfer_service.d
 import 'package:bandmole/src/features/data_transfer/data/io_data_transfer_file_gateway.dart';
 import 'package:bandmole/src/features/data_transfer/domain/bandmole_archive_codec.dart';
 import 'package:bandmole/src/features/data_transfer/domain/data_transfer_models.dart';
+import 'package:bandmole/src/features/data_transfer/presentation/data_transfer_l10n.dart';
 import 'package:bandmole/src/features/preferences/data/preference_service.dart';
 import 'package:bandmole/src/features/song_charts/data/sqlite_chord_chart_favorites_repository.dart';
 import 'package:bandmole/src/features/song_charts/domain/built_in_chord_library.dart';
@@ -933,6 +935,102 @@ void main() {
     );
     expect(hintSummary.importedCount + hintSummary.overwrittenCount, 1);
     expect(await spEditorPrefs.isHintDismissed(), isTrue);
+  });
+
+  test('Portable settings include recent editor directives and palette collapsed state (TD-14)', () async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    final h = await createHarness();
+
+    await h.settings.setStringList(
+      SqliteChordProPreferencesRepository.recentDirectivesPrefsKey,
+      const <String>['comment_box', 'highlight', 'title'],
+    );
+    await h.settings.setBool(
+      SqliteChordProPreferencesRepository.paletteCollapsedPrefsKey,
+      true,
+    );
+
+    final snapshot = await h.service.loadExportSnapshot();
+    expect(
+      snapshot.settings[SqliteChordProPreferencesRepository.recentDirectivesPrefsKey],
+      jsonEncode(const <String>['comment_box', 'highlight', 'title']),
+    );
+    expect(
+      snapshot.settings[SqliteChordProPreferencesRepository.paletteCollapsedPrefsKey],
+      'true',
+    );
+
+    final encoded = h.service.encodeSelectedBundle(
+      snapshot,
+      snapshot.selectAll(),
+    );
+    final decoded = h.service.inspectArchiveBytes(encoded);
+
+    // Import into SharedPreferences fallback repository to verify non-SQLite type fidelity.
+    final spSettings = SharedPreferencesAppSettingsRepository();
+    final fallbackService = DataTransferService(
+      gigRepository: h.gigs,
+      favoritesRepository: h.favs,
+      chordProPreferencesRepository: SharedPreferencesChordProPreferencesRepository(),
+      appSettingsRepository: spSettings,
+      fileGateway: IoDataTransferFileGateway(),
+    );
+    final summary = await fallbackService.executeImport(
+      bundle: decoded,
+      selection: DataTransferSelection(
+        settingKeys: const <String>{
+          SqliteChordProPreferencesRepository.recentDirectivesPrefsKey,
+          SqliteChordProPreferencesRepository.paletteCollapsedPrefsKey,
+        },
+      ),
+      resolveConflict: (_) async => ConflictDecision.overwrite,
+    );
+    expect(summary.cancelled, isFalse);
+    expect(
+      await spSettings.getStringList(
+        SqliteChordProPreferencesRepository.recentDirectivesPrefsKey,
+      ),
+      const <String>['comment_box', 'highlight', 'title'],
+    );
+    expect(
+      await spSettings.getBool(
+        SqliteChordProPreferencesRepository.paletteCollapsedPrefsKey,
+      ),
+      isTrue,
+    );
+
+    // Verify localized labels and summaries in DataTransferL10n.
+    final l10n = EnglishAppLocalizations();
+    expect(
+      DataTransferL10n.settingLabel(
+        SqliteChordProPreferencesRepository.recentDirectivesPrefsKey,
+        l10n,
+      ),
+      l10n.dataTransferSettingRecentDirectives,
+    );
+    expect(
+      DataTransferL10n.settingLabel(
+        SqliteChordProPreferencesRepository.paletteCollapsedPrefsKey,
+        l10n,
+      ),
+      l10n.dataTransferSettingPaletteCollapsed,
+    );
+    expect(
+      DataTransferL10n.settingValueSummary(
+        SqliteChordProPreferencesRepository.recentDirectivesPrefsKey,
+        '["comment_box"]',
+        l10n,
+      ),
+      l10n.dataTransferValueCustomConfig,
+    );
+    expect(
+      DataTransferL10n.settingValueSummary(
+        SqliteChordProPreferencesRepository.paletteCollapsedPrefsKey,
+        'true',
+        l10n,
+      ),
+      l10n.dataTransferValueEnabled,
+    );
   });
 }
 

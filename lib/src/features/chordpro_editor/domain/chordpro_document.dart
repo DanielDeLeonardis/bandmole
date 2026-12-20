@@ -1,4 +1,19 @@
+import 'package:bandmole/src/features/chordpro_editor/domain/chordpro_directive_catalog.dart';
 import 'package:bandmole/src/features/lyrics_scroller/domain/song_formatting.dart';
+
+class ChordProSongSlice {
+  const ChordProSongSlice({
+    required this.index,
+    required this.title,
+    required this.startLine,
+    required this.endLine,
+  });
+
+  final int index;
+  final String title;
+  final int startLine;
+  final int endLine;
+}
 
 class ChordProEntry {
   const ChordProEntry(this.name, this.value, this.line);
@@ -16,20 +31,26 @@ class ChordProSectionRange {
     this.start,
     this.end, {
     this.isClosed = true,
+    this.songIndex = 0,
   });
 
   final String label;
   final int start;
   final int end;
   final bool isClosed;
+  final int songIndex;
 }
 
 class ChordProInsertTemplate {
-  const ChordProInsertTemplate(this.text, {int? cursorOffset})
-    : cursorOffset = cursorOffset ?? text.length;
+  const ChordProInsertTemplate(
+    this.text, {
+    int? cursorOffset,
+    this.directiveName,
+  }) : cursorOffset = cursorOffset ?? text.length;
 
   final String text;
   final int cursorOffset;
+  final String? directiveName;
 }
 
 class ChordProConversionResult {
@@ -45,78 +66,11 @@ class ChordProConversionResult {
 class ChordProDocument {
   ChordProDocument(this.text);
 
-  static const supportedDirectives = <String>{
-    'album',
-    'arranger',
-    'artist',
-    'capo',
-    'chord',
-    'chordfont',
-    'chordsize',
-    'chordcolour',
-    'chorus',
-    'comment',
-    'composer',
-    'define',
-    'diagrams',
-    'duration',
-    'end_of_bridge',
-    'end_of_chorus',
-    'end_of_verse',
-    'key',
-    'lyricist',
-    'scroll_speed',
-    'start_of_bridge',
-    'start_of_chorus',
-    'start_of_verse',
-    'subtitle',
-    'tempo',
-    'time',
-    'title',
-    'titlefont',
-    'titlesize',
-    'titlecolour',
-    'transpose',
-    'year',
-  };
+  static Set<String> get supportedDirectives =>
+      ChordProDirectiveCatalog.canonicalNames;
 
-  static const builtInDirectiveAliases = <String>{
-    't',
-    'st',
-    'c',
-    'ci',
-    'cb',
-    'comment_italic',
-    'comment_box',
-    'sov',
-    'eov',
-    'soc',
-    'eoc',
-    'sob',
-    'eob',
-    'sot',
-    'eot',
-    'sog',
-    'eog',
-    'start_of_tab',
-    'end_of_tab',
-    'start_of_grid',
-    'end_of_grid',
-    'start_of_intro',
-    'end_of_intro',
-    'start_of_outro',
-    'end_of_outro',
-    'cf',
-    'cs',
-    'cc',
-    'chordcolor',
-    'tf',
-    'ts',
-    'tc',
-    'titlecolor',
-    'meta',
-    'x_scroll_speed',
-  };
+  static Set<String> get builtInDirectiveAliases =>
+      ChordProDirectiveCatalog.allAliases;
 
   static const Set<String> _ambiguousInlineChords = <String>{'A', 'Am'};
 
@@ -166,6 +120,33 @@ class ChordProDocument {
     return offsets[lineIndex];
   }
 
+  int lineForOffset(int offset) {
+    final clamped = offset.clamp(0, text.length);
+    final offsets = lineStartOffsets;
+    var line = 0;
+    for (var i = 0; i < offsets.length; i++) {
+      if (offsets[i] <= clamped) {
+        line = i;
+      } else {
+        break;
+      }
+    }
+    return line;
+  }
+
+  static String? _delegatedEndDirectiveFor(String baseName) {
+    switch (baseName) {
+      case 'start_of_abc':
+        return 'end_of_abc';
+      case 'start_of_ly':
+        return 'end_of_ly';
+      case 'start_of_svg':
+        return 'end_of_svg';
+      default:
+        return null;
+    }
+  }
+
   String withLineEnding(String ending) => text.replaceAll(_lineBreak, ending);
 
   static String normalizeDirectiveName(String raw) {
@@ -179,83 +160,100 @@ class ChordProDocument {
 
   static bool isBuiltInDirective(String raw) {
     final normalized = normalizeDirectiveName(raw);
-    return supportedDirectives.contains(normalized) ||
-        builtInDirectiveAliases.contains(normalized);
+    return ChordProDirectiveCatalog.isBuiltIn(normalized);
   }
 
   static ChordProInsertTemplate directiveTemplate(
     String name, {
     String lineEnding = '\n',
   }) {
-    final lower = name.toLowerCase();
-    switch (lower) {
-      case 'start_of_verse':
-        final open = '{start_of_verse}$lineEnding';
-        return ChordProInsertTemplate(
-          '$open$lineEnding{end_of_verse}',
-          cursorOffset: open.length,
-        );
-      case 'start_of_chorus':
-        final open = '{start_of_chorus}$lineEnding';
-        return ChordProInsertTemplate(
-          '$open$lineEnding{end_of_chorus}',
-          cursorOffset: open.length,
-        );
-      case 'start_of_bridge':
-        final open = '{start_of_bridge}$lineEnding';
-        return ChordProInsertTemplate(
-          '$open$lineEnding{end_of_bridge}',
-          cursorOffset: open.length,
-        );
-      case 'end_of_verse':
-      case 'end_of_chorus':
-      case 'end_of_bridge':
-      case 'chorus':
-        return ChordProInsertTemplate('{$name}');
-      case 'scroll_speed':
-        return const ChordProInsertTemplate(
-          '{scroll_speed: 5}',
-          cursorOffset: '{scroll_speed: '.length,
-        );
-      case 'define':
-        return const ChordProInsertTemplate(
-          '{define: C base-fret 1 frets x 3 2 0 1 0}',
-          cursorOffset: '{define: '.length,
-        );
-      case 'chord':
-        return const ChordProInsertTemplate(
-          '{chord: C base-fret 1 frets x 3 2 0 1 0}',
-          cursorOffset: '{chord: '.length,
-        );
-      case 'diagrams':
-        return const ChordProInsertTemplate(
-          '{diagrams: top}',
-          cursorOffset: '{diagrams: '.length,
-        );
-      default:
-        final prefix = '{$name: ';
-        return ChordProInsertTemplate('$prefix}', cursorOffset: prefix.length);
+    final spec = ChordProDirectiveCatalog.lookup(name);
+    if (spec != null) {
+      return spec.insertTemplate(lineEnding: lineEnding);
     }
+    final prefix = '{$name: ';
+    return ChordProInsertTemplate('$prefix}', cursorOffset: prefix.length);
   }
 
   List<ChordProEntry> get directives {
     final result = <ChordProEntry>[];
     final source = lines;
+    String? delegatedEnd;
     for (var index = 0; index < source.length; index++) {
       final match = _directive.firstMatch(source[index]);
-      if (match != null) {
-        result.add(ChordProEntry(match.group(1)!, match.group(2), index));
+      if (match == null) continue;
+      final base = _stripSelector(match.group(1)!.toLowerCase());
+      if (delegatedEnd != null) {
+        if (base == delegatedEnd) {
+          result.add(ChordProEntry(match.group(1)!, match.group(2), index));
+          delegatedEnd = null;
+        }
+        continue;
       }
+      result.add(ChordProEntry(match.group(1)!, match.group(2), index));
+      delegatedEnd = _delegatedEndDirectiveFor(base);
     }
     return result;
+  }
+
+  String? get key {
+    for (final entry in directives) {
+      final name = _stripSelector(entry.normalizedName);
+      if (name == 'key') {
+        final value = entry.value?.trim();
+        if (value != null && value.isNotEmpty) return value;
+      }
+    }
+    return null;
+  }
+
+  String? keyForOffset(int offset) {
+    final slices = songSlices;
+    if (slices.length <= 1) return key;
+    final line = lineForOffset(offset);
+    ChordProSongSlice? activeSlice;
+    for (final slice in slices) {
+      if (line >= slice.startLine && line <= slice.endLine) {
+        activeSlice = slice;
+        break;
+      }
+    }
+    if (activeSlice != null) {
+      for (final entry in directives) {
+        if (entry.line < activeSlice.startLine ||
+            entry.line > activeSlice.endLine) {
+          continue;
+        }
+        final name = _stripSelector(entry.normalizedName);
+        if (name == 'key') {
+          final value = entry.value?.trim();
+          if (value != null && value.isNotEmpty) return value;
+        }
+      }
+    }
+    return key;
   }
 
   List<String> get usedChords {
     final seen = <String>{};
     final result = <String>[];
+    String? delegatedEnd;
     for (final line in lines) {
+      final dirMatch = _directive.firstMatch(line);
+      if (dirMatch != null) {
+        final base = _stripSelector(dirMatch.group(1)!.toLowerCase());
+        if (delegatedEnd != null) {
+          if (base == delegatedEnd) {
+            delegatedEnd = null;
+          }
+          continue;
+        }
+        delegatedEnd = _delegatedEndDirectiveFor(base);
+        continue;
+      }
+      if (delegatedEnd != null) continue;
       final trimmed = line.trimLeft();
-      if (trimmed.startsWith('#') || _directive.hasMatch(line)) continue;
+      if (trimmed.startsWith('#')) continue;
       for (final match in _inlineChordAnnotation.allMatches(line)) {
         final chord = match.group(1)?.trim();
         if (chord != null && chord.isNotEmpty && seen.add(chord)) {
@@ -266,6 +264,56 @@ class ChordProDocument {
     return result;
   }
 
+  List<ChordProSongSlice> get songSlices {
+    final source = lines;
+    final splitLines = <int>[0];
+    String? delegatedEnd;
+    for (var i = 0; i < source.length; i++) {
+      final match = _directive.firstMatch(source[i]);
+      if (match == null) continue;
+      final base = _stripSelector(match.group(1)!.toLowerCase());
+      if (delegatedEnd != null) {
+        if (base == delegatedEnd) {
+          delegatedEnd = null;
+        }
+        continue;
+      }
+      delegatedEnd = _delegatedEndDirectiveFor(base);
+      if ((base == 'new_song' || base == 'ns') && i > 0) {
+        splitLines.add(i);
+      }
+    }
+    final slices = <ChordProSongSlice>[];
+    for (var s = 0; s < splitLines.length; s++) {
+      final start = splitLines[s];
+      final end = (s + 1 < splitLines.length)
+          ? splitLines[s + 1] - 1
+          : source.length - 1;
+      String? title;
+      for (var lineIdx = start; lineIdx <= end; lineIdx++) {
+        final match = _directive.firstMatch(source[lineIdx]);
+        if (match == null) continue;
+        final base = _stripSelector(match.group(1)!.toLowerCase());
+        if (base == 'title' || base == 't') {
+          final v = match.group(2)?.trim();
+          if (v != null && v.isNotEmpty) {
+            title = v;
+            break;
+          }
+        }
+      }
+      slices.add(
+        ChordProSongSlice(
+          index: s,
+          title: title ?? 'Song ${s + 1}',
+          startLine: start,
+          endLine: end,
+        ),
+      );
+    }
+    return slices;
+  }
+
   List<ChordProSectionRange> get sections {
     const startAliases = <String, String>{
       'sov': 'verse',
@@ -273,6 +321,7 @@ class ChordProDocument {
       'sob': 'bridge',
       'sot': 'tab',
       'sog': 'grid',
+      'sop': 'part',
     };
     const endAliases = <String, String>{
       'eov': 'verse',
@@ -280,6 +329,7 @@ class ChordProDocument {
       'eob': 'bridge',
       'eot': 'tab',
       'eog': 'grid',
+      'eop': 'part',
     };
 
     String? startKindOf(String? rawName) {
@@ -300,6 +350,17 @@ class ChordProDocument {
       return endAliases[base];
     }
 
+    const delegatedKinds = <String>{'abc', 'ly', 'svg'};
+    final slices = songSlices;
+    int songIndexForLine(int line) {
+      for (final slice in slices) {
+        if (line >= slice.startLine && line <= slice.endLine) {
+          return slice.index;
+        }
+      }
+      return 0;
+    }
+
     final result = <ChordProSectionRange>[];
     final source = lines;
     for (var index = 0; index < source.length; index++) {
@@ -307,6 +368,8 @@ class ChordProDocument {
       final kind = startKindOf(match?.group(1));
       if (kind == null) continue;
 
+      final isDelegated = delegatedKinds.contains(kind);
+      final currentSongIndex = songIndexForLine(index);
       int? closedAt;
       int? nextStartAt;
       for (var end = index + 1; end < source.length; end++) {
@@ -316,22 +379,45 @@ class ChordProDocument {
           closedAt = end;
           break;
         }
-        if (startKindOf(nextName) != null) {
-          nextStartAt = end;
-          break;
+        if (!isDelegated) {
+          final nextBase = nextName == null
+              ? null
+              : _stripSelector(nextName.toLowerCase());
+          if (nextBase == 'new_song' ||
+              nextBase == 'ns' ||
+              startKindOf(nextName) != null) {
+            nextStartAt = end;
+            break;
+          }
         }
       }
 
       final label = _extractSectionLabel(match?.group(2), kind);
       if (closedAt != null) {
-        result.add(ChordProSectionRange(label, index, closedAt, isClosed: true));
+        result.add(
+          ChordProSectionRange(
+            label,
+            index,
+            closedAt,
+            isClosed: true,
+            songIndex: currentSongIndex,
+          ),
+        );
         index = closedAt;
       } else {
         var endLine = (nextStartAt ?? source.length) - 1;
         while (endLine > index && source[endLine].trim().isEmpty) {
           endLine--;
         }
-        result.add(ChordProSectionRange(label, index, endLine, isClosed: false));
+        result.add(
+          ChordProSectionRange(
+            label,
+            index,
+            endLine,
+            isClosed: false,
+            songIndex: currentSongIndex,
+          ),
+        );
         index = endLine;
       }
     }
@@ -373,7 +459,8 @@ class ChordProDocument {
         from >= ranges.length ||
         to < 0 ||
         to >= ranges.length ||
-        from == to) {
+        from == to ||
+        ranges[from].songIndex != ranges[to].songIndex) {
       return this;
     }
 

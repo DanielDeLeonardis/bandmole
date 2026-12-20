@@ -1,4 +1,9 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:bandmole/src/features/lyrics_scroller/data/song_asset_loader.dart';
 import 'package:bandmole/src/features/lyrics_scroller/domain/song_formatting.dart';
+import 'package:bandmole/src/features/lyrics_scroller/domain/song_inline_markup.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -148,7 +153,7 @@ Tab
       SongSectionType.bridge,
       SongSectionType.intro,
       SongSectionType.outro,
-      SongSectionType.tag,
+      SongSectionType.tab,
       SongSectionType.freeform,
     ]);
     expect(result.sections.last.lines.single.plainText, 'Repeat the chorus');
@@ -381,14 +386,34 @@ Tab
     );
     expect(piano.chordDefinitions.any((d) => d.name == 'C2'), isTrue);
 
-    final unknownInst = SongFormatter.parse(raw, activeInstrument: 'banjo');
+    final banjo = SongFormatter.parse(raw, activeInstrument: 'banjo');
     expect(
-      unknownInst.sections
+      banjo.sections.expand((s) => s.lines).any((l) => l.plainText == 'Banjo cue'),
+      isTrue,
+    );
+    expect(
+      banjo.sections.expand((s) => s.lines).any((l) => l.plainText == 'Keys cue'),
+      isFalse,
+    );
+
+    // Custom instrument profile 'kazoo' excludes keyboard/guitar/banjo-only cues (TD-12).
+    final customInst = SongFormatter.parse(raw, activeInstrument: 'kazoo');
+    expect(
+      customInst.sections
+          .expand((s) => s.lines)
+          .any((l) => l.plainText == 'Keys cue'),
+      isFalse,
+    );
+    expect(customInst.chordDefinitions.any((d) => d.name == 'C2'), isTrue);
+
+    // Without any active instrument profile, conditional directives are shown.
+    final noProfile = SongFormatter.parse(raw);
+    expect(
+      noProfile.sections
           .expand((s) => s.lines)
           .any((l) => l.plainText == 'Keys cue'),
       isTrue,
     );
-    expect(unknownInst.chordDefinitions.any((d) => d.name == 'C2'), isTrue);
 
     final verseLines = piano.sections
         .firstWhere((s) => s.type == SongSectionType.verse)
@@ -468,5 +493,273 @@ Tab
     expect(resolved.chordDefinitions.single.baseFret, 1);
     expect(resolved.chordDefinitions.single.frets, ['x', '0', '2', '2', '2', '0']);
     expect(resolved.chordDefinitions.single.fingers, ['0', '0', '1', '2', '3', '0']);
+  });
+
+  test('SongFormatter supports full ChordPro 6.101 directives, conditional %{key|t|f}, delegated blocks, and safe {image}', () {
+    const raw = '''
+{title: Phase 2 Song}
+{sorttitle: Song, Phase 2}
+{artist: Band}
+{sortartist: Band, The}
+{copyright: 2026 BandMole}
+{tag: acoustic}
+{meta: mood upbeat}
+{key: G}
+{columns: 2}
+{pagetype: a4}
+{titles: center}
+{diagrams: right}
+{textfont: Sans}
+{textsize: 110%}
+{textcolour: #336699}
+{tabfont: Monospace}
+{tabsize: 90%}
+{tabcolour: green}
+{gridfont: Monospace}
+{gridsize: 95%}
+{gridcolour: blue}
+{footerfont: Serif}
+{footersize: 80%}
+{footercolour: gray}
+{comment: Key %{key|in %{.}|unknown} | Missing %{album|has album|no album} | Mood %{mood|%{.}}}
+{highlight: Watch the tempo!}
+{image: src="diagrams/bridge.png"}
+{image: src="../escape.png"}
+{image: src="http://example.com/evil.png"}
+{image: src="/abs/path.png"}
+{image: src="diagrams/script.exe"}
+{new_page}
+{column_break}
+{sop: Guitar Solo}
+[G]Solo line
+{eop}
+{start_of_textblock}
+Spoken intro text
+{end_of_textblock}
+{start_of_abc}
+X:1
+# preserved inside abc
+K:G
+G2 A2 |
+{end_of_abc}
+{start_of_ly}
+\\relative c' { c4 d e f }
+{end_of_ly}
+{start_of_svg}
+<svg viewBox="0 0 100 40"><rect x="2" y="2" width="40" height="20" fill="#1565c0" stroke="black"/><circle cx="70" cy="20" r="10" fill="red" stroke="white"/><line x1="0" y1="35" x2="100" y2="35" stroke="gray"/></svg>
+{end_of_svg}
+{new_song}
+{title: Encore}
+[C]Second song
+''';
+    final parsed = SongFormatter.parse(raw);
+    expect(parsed.sortTitle, 'Song, Phase 2');
+    expect(parsed.sortArtist, 'Band, The');
+    expect(parsed.copyright, '2026 BandMole');
+    expect(parsed.tags, ['acoustic']);
+    expect(parsed.columns, 2);
+    expect(parsed.pageType, 'a4');
+    expect(parsed.titlesAlignment, 'center');
+    expect(parsed.diagramsPlacement, SongDiagramsPlacement.right);
+    expect(parsed.textFont, 'Sans');
+    expect(parsed.textSize?.value, 110);
+    expect(parsed.textColourArgb, 0xFF336699);
+    expect(parsed.tabFont, 'Monospace');
+    expect(parsed.tabColourArgb, isNotNull);
+    expect(parsed.gridFont, 'Monospace');
+    expect(parsed.gridColourArgb, isNotNull);
+    expect(parsed.footerFont, 'Serif');
+    expect(parsed.footerColourArgb, isNotNull);
+
+    final allLines = parsed.sections.expand((s) => s.lines).toList();
+    expect(
+      allLines.any(
+        (l) => l.plainText == 'Key in G | Missing no album | Mood upbeat',
+      ),
+      isTrue,
+    );
+    expect(allLines.any((l) => l.style == SongLineStyle.highlight), isTrue);
+    expect(allLines.any((l) => l.style == SongLineStyle.pageBreak), isTrue);
+    expect(allLines.any((l) => l.style == SongLineStyle.columnBreak), isTrue);
+
+    final images = allLines
+        .where((l) => l.style == SongLineStyle.image)
+        .map((l) => l.imagePath)
+        .toList();
+    expect(images, ['diagrams/bridge.png']);
+
+    expect(parsed.sections.any((s) => s.type == SongSectionType.part), isTrue);
+    expect(
+      parsed.sections.any((s) => s.type == SongSectionType.textblock),
+      isTrue,
+    );
+    final abc = parsed.sections.firstWhere((s) => s.type == SongSectionType.abc);
+    expect(abc.lines.map((l) => l.plainText), contains('# preserved inside abc'));
+    expect(
+      parsed.sections.any((s) => s.type == SongSectionType.lilypond),
+      isTrue,
+    );
+    expect(parsed.sections.any((s) => s.type == SongSectionType.svg), isTrue);
+  });
+
+  test('SongFormatter isolates multi-song {new_song} metadata/chorus, parses image attrs, distinct grid/tab, and generic selectors', () {
+    const raw = '''
+{new_song}
+{title: First Song}
+{key: G}
+{start_of_chorus}
+[G]First chorus line
+{end_of_chorus}
+{start_of_grid: Intro Grid}
+| G . C . |
+{end_of_grid}
+{start_of_abc}
+{new_song}
+X:1
+{end_of_abc}
+{image: src="diagrams/riff.png" width="240px" scale="150%" align="center"}
+{image: src="diagrams/outro.svg" scale="0.75" align="right"}
+{comment-guitar: Acoustic strumming}
+{comment-vocal: Sing harmony}
+{comment-vocal!: Instrumental break}
+{new_song}
+{title: Encore}
+{key: D}
+{chorus}
+[D]Second song line
+''';
+    final parsed = SongFormatter.parse(raw, activeInstrument: 'guitar');
+    expect(parsed.songs, hasLength(2));
+    expect(parsed.title, 'First Song');
+    expect(parsed.songs[0].title, 'First Song');
+    expect(parsed.songs[0].key, 'G');
+    expect(parsed.songs[1].title, 'Encore');
+    expect(parsed.songs[1].key, 'D');
+    // Song 2's {chorus} must NOT leak Song 1's chorus lines.
+    final song2Text = parsed.songs[1].sections
+        .expand((s) => s.lines)
+        .map((l) => l.plainText)
+        .join('\n');
+    expect(song2Text, isNot(contains('First chorus line')));
+
+    // Distinct grid section type even with custom label.
+    final grid = parsed.songs[0].sections.firstWhere(
+      (s) => s.label == 'Intro Grid',
+    );
+    expect(grid.type, SongSectionType.grid);
+
+    // Image spec attributes parsed accurately.
+    final imageLines = parsed.songs[0].sections
+        .expand((s) => s.lines)
+        .where((l) => l.style == SongLineStyle.image)
+        .toList();
+    expect(imageLines, hasLength(2));
+    expect(imageLines[0].imageSpec?.width, 240.0);
+    expect(imageLines[0].imageSpec?.scale, 1.5);
+    expect(imageLines[0].imageSpec?.alignment, SongImageAlignment.center);
+    expect(imageLines[1].imageSpec?.scale, 0.75);
+    expect(imageLines[1].imageSpec?.alignment, SongImageAlignment.right);
+
+    // Generic conditional selectors: with activeInstrument='guitar', -guitar and -vocal! match, -vocal is excluded.
+    final song1Comments = parsed.songs[0].sections
+        .expand((s) => s.lines)
+        .where((l) => l.style == SongLineStyle.comment)
+        .map((l) => l.plainText)
+        .toList();
+    expect(song1Comments, contains('Acoustic strumming'));
+    expect(song1Comments, contains('Instrumental break'));
+    expect(song1Comments, isNot(contains('Sing harmony')));
+
+    // With activeSelectors={'vocal'}, -vocal matches and -vocal! is excluded.
+    final vocalParsed = SongFormatter.parse(
+      raw,
+      activeInstrument: 'guitar',
+      activeSelectors: const <String>{'vocal'},
+    );
+    final vocalComments = vocalParsed.songs[0].sections
+        .expand((s) => s.lines)
+        .where((l) => l.style == SongLineStyle.comment)
+        .map((l) => l.plainText)
+        .toList();
+    expect(vocalComments, contains('Sing harmony'));
+    expect(vocalComments, isNot(contains('Instrumental break')));
+  });
+
+  test('SongInlineMarkupParser decodes XML entities and unwinds mismatched tags; SimpleSvgParser handles viewBox offset and mixed unsupported tags', () {
+    final entityRuns = SongInlineMarkupParser.parse(
+      'Rock &amp; <b>Roll &lt;1&gt; &quot;live&quot; &apos;now&#39;</b>',
+    );
+    expect(
+      entityRuns.map((r) => r.text).join(),
+      'Rock & Roll <1> "live" \'now\'',
+    );
+
+    final mismatched = SongInlineMarkupParser.parse('<b><i>hi</b>plain');
+    expect(mismatched.last.text, 'plain');
+    expect(mismatched.last.bold, isFalse);
+    expect(mismatched.last.italic, isFalse);
+
+    final offsetSvg = SimpleSvgParser.tryParse(
+      '<svg width="120" height="60" viewBox="10 20 60 30"><rect x="10" y="20" width="20" height="10" fill="red"/></svg>',
+    );
+    expect(offsetSvg, isNotNull);
+    expect(offsetSvg!.viewBoxMinX, 10);
+    expect(offsetSvg.viewBoxMinY, 20);
+    expect(offsetSvg.viewBoxWidth, 60);
+    expect(offsetSvg.viewBoxHeight, 30);
+
+    // Mixed supported <rect> + unsupported <path> must return null so renderer falls back to monospace.
+    final mixedSvg = SimpleSvgParser.tryParse(
+      '<svg width="100" height="50"><rect x="0" y="0" width="10" height="10" fill="red"/><path d="M0 0 L10 10"/></svg>',
+    );
+    expect(mixedSvg, isNull);
+  });
+
+  test('loadSongAssetBytes loads safe files inside root and rejects traversal, missing, or SAF paths', () async {
+    final tempDir = await Directory.systemTemp.createTemp('bandmole_asset_');
+    addTearDown(() async {
+      if (await tempDir.exists()) await tempDir.delete(recursive: true);
+    });
+    final diagrams = Directory('${tempDir.path}${Platform.pathSeparator}diagrams')
+      ..createSync();
+    final asset = File('${diagrams.path}${Platform.pathSeparator}shape.svg')
+      ..writeAsBytesSync(utf8.encode('<svg width="40" height="20"></svg>'));
+
+    final loaded = await loadSongAssetBytes(
+      rootDirectory: tempDir.path,
+      relativePath: 'diagrams/shape.svg',
+    );
+    expect(loaded, isNotNull);
+    expect(utf8.decode(loaded!), contains('<svg'));
+
+    expect(
+      await loadSongAssetBytes(
+        rootDirectory: tempDir.path,
+        relativePath: '../escape.svg',
+      ),
+      isNull,
+    );
+    expect(
+      await loadSongAssetBytes(
+        rootDirectory: tempDir.path,
+        relativePath: 'diagrams/missing.png',
+      ),
+      isNull,
+    );
+    expect(
+      await loadSongAssetBytes(
+        rootDirectory: 'content://tree/abc',
+        relativePath: 'diagrams/shape.svg',
+      ),
+      isNull,
+    );
+    expect(
+      await loadSongAssetBytes(
+        rootDirectory: ' ',
+        relativePath: 'diagrams/shape.svg',
+      ),
+      isNull,
+    );
+    expect(asset.existsSync(), isTrue);
   });
 }
