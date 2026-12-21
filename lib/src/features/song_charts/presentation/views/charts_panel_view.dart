@@ -5,8 +5,12 @@ import 'package:bandmole/l10n/generated/app_localizations.dart';
 import 'package:bandmole/src/features/song_charts/domain/chord_chart.dart';
 import 'package:bandmole/src/features/song_charts/domain/chord_chart_favorites_repository.dart';
 import 'package:bandmole/src/features/song_charts/domain/chord_instrument.dart';
+import 'package:bandmole/src/features/song_charts/domain/instrument_tuning.dart';
+import 'package:bandmole/src/features/song_charts/domain/instrument_tuning_repository.dart';
 import 'package:bandmole/src/features/song_charts/presentation/providers/song_charts_controller.dart';
 import 'package:bandmole/src/features/song_charts/presentation/widgets/chord_diagram_widget.dart';
+import 'package:bandmole/src/features/song_charts/presentation/widgets/custom_tuning_dialog.dart';
+import 'package:bandmole/src/features/song_charts/presentation/widgets/instrument_l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -15,12 +19,14 @@ class ChartsPanelView extends ConsumerStatefulWidget {
   const ChartsPanelView({
     super.key,
     this.favoritesRepository,
+    this.tuningRepository,
     this.onInsertChordProDefine,
     this.onInsertChordInline,
     this.searchDebounce = const Duration(milliseconds: 120),
   });
 
   final ChordChartFavoritesRepository? favoritesRepository;
+  final InstrumentTuningRepository? tuningRepository;
   final ValueChanged<String>? onInsertChordProDefine;
   final ValueChanged<String>? onInsertChordInline;
   final Duration searchDebounce;
@@ -48,7 +54,10 @@ class _ChartsPanelViewState extends ConsumerState<ChartsPanelView> {
       if (!mounted) return;
       ref
           .read(songChartsControllerProvider.notifier)
-          .initialize(repository: widget.favoritesRepository);
+          .initialize(
+            repository: widget.favoritesRepository,
+            tuningRepository: widget.tuningRepository,
+          );
     });
   }
 
@@ -81,17 +90,6 @@ class _ChartsPanelViewState extends ConsumerState<ChartsPanelView> {
     _debounceTimer?.cancel();
     _searchController.clear();
     ref.read(songChartsControllerProvider.notifier).setQuery('');
-  }
-
-  String _instrumentLabel(AppLocalizations l10n, ChordInstrument instrument) {
-    switch (instrument) {
-      case ChordInstrument.guitar:
-        return l10n.chartsInstrumentGuitar;
-      case ChordInstrument.bass:
-        return l10n.chartsInstrumentBass;
-      case ChordInstrument.ukulele:
-        return l10n.chartsInstrumentUkulele;
-    }
   }
 
   String _difficultyLabel(AppLocalizations l10n, ChordDifficulty difficulty) {
@@ -142,7 +140,9 @@ class _ChartsPanelViewState extends ConsumerState<ChartsPanelView> {
             ? l10n.chartsVoicingInversionAtFret(fret)
             : chart.voicingName;
       case ChordVoicingType.openVoicing:
-        return l10n.chartsVoicingOpenVoicing;
+        return chart.isKeyboard
+            ? chart.voicingName
+            : l10n.chartsVoicingOpenVoicing;
       case ChordVoicingType.position:
         return fret != null
             ? l10n.chartsVoicingPosition(fret)
@@ -169,14 +169,59 @@ class _ChartsPanelViewState extends ConsumerState<ChartsPanelView> {
       ..showSnackBar(SnackBar(content: Text(_l10n.chartsCopiedChordPro)));
   }
 
+  Future<void> _openInstrumentPicker(SongChartsState state) async {
+    final l10n = _l10n;
+    final picked = await showDialog<ChordInstrument>(
+      context: context,
+      builder: (_) => InstrumentPickerDialog(
+        selected: state.instrument,
+        l10n: l10n,
+      ),
+    );
+    if (!mounted || picked == null || picked == state.instrument) return;
+    await ref
+        .read(songChartsControllerProvider.notifier)
+        .setInstrument(picked, repository: widget.favoritesRepository);
+  }
+
+  Future<void> _openCustomTuningDialog(SongChartsState state) async {
+    final l10n = _l10n;
+    final notifier = ref.read(songChartsControllerProvider.notifier);
+    final instrumentCustomTunings = state.customTunings
+        .where((t) => t.instrumentId == state.instrument.id)
+        .toList(growable: false);
+    await showDialog<void>(
+      context: context,
+      builder: (_) => CustomTuningDialog(
+        instrument: state.instrument,
+        existingCustomTunings: instrumentCustomTunings,
+        l10n: l10n,
+        onSave: (tuning) => notifier.saveCustomTuning(
+          tuning,
+          tuningRepository: widget.tuningRepository,
+        ),
+        onDelete: (tuningId) => notifier.deleteCustomTuning(
+          tuningId,
+          tuningRepository: widget.tuningRepository,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = _l10n;
     final state = ref.watch(songChartsControllerProvider);
     final notifier = ref.read(songChartsControllerProvider.notifier);
     final theme = Theme.of(context);
-    final instrumentName = _instrumentLabel(l10n, state.instrument);
-    final tuning = state.instrument.openStringNames.join(' ');
+    final instrumentName = localizedInstrumentName(l10n, state.instrument);
+    final availableTunings = state.availableTunings;
+    final activeTuning = availableTunings.contains(state.activeTuning)
+        ? state.activeTuning
+        : availableTunings.first;
+    final tuningNotes = state.instrument.isKeyboard
+        ? l10n.chartsKeyboardTuning
+        : activeTuning.displayNotes;
     final visibleCharts = state.visibleCharts;
 
     return CallbackShortcuts(
@@ -218,39 +263,83 @@ class _ChartsPanelViewState extends ConsumerState<ChartsPanelView> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Wrap(
-              spacing: 12,
+              spacing: 8,
               runSpacing: 8,
               crossAxisAlignment: WrapCrossAlignment.center,
-              alignment: WrapAlignment.spaceBetween,
               children: [
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: SegmentedButton<ChordInstrument>(
-                    key: const ValueKey<String>('charts_instrument_selector'),
-                    showSelectedIcon: false,
-                    segments: ChordInstrument.values
-                        .map(
-                          (instrument) => ButtonSegment<ChordInstrument>(
-                            value: instrument,
-                            label: Text(
-                              _instrumentLabel(l10n, instrument),
-                              maxLines: 1,
-                              softWrap: false,
-                            ),
-                          ),
-                        )
-                        .toList(growable: false),
-                    selected: <ChordInstrument>{state.instrument},
-                    onSelectionChanged: (selection) {
-                      notifier.setInstrument(
-                        selection.first,
-                        repository: widget.favoritesRepository,
-                      );
-                    },
+                OutlinedButton.icon(
+                  key: const ValueKey<String>('charts_instrument_selector'),
+                  onPressed: () => _openInstrumentPicker(state),
+                  icon: Icon(
+                    state.instrument.isKeyboard
+                        ? Icons.piano
+                        : Icons.music_note,
+                    size: 18,
+                  ),
+                  label: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Flexible(
+                        child: Text(
+                          instrumentName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      const Icon(Icons.arrow_drop_down, size: 18),
+                    ],
                   ),
                 ),
+                if (!state.instrument.isKeyboard) ...[
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 184),
+                    child: DropdownButtonHideUnderline(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                        decoration: BoxDecoration(
+                          border: Border.all(
+                            color: theme.colorScheme.outlineVariant,
+                          ),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: DropdownButton<InstrumentTuning>(
+                          key: const ValueKey<String>('charts_tuning_selector'),
+                          value: activeTuning,
+                          isDense: true,
+                          isExpanded: true,
+                          items: availableTunings
+                              .map(
+                                (tuning) => DropdownMenuItem<InstrumentTuning>(
+                                  value: tuning,
+                                  child: Text(
+                                    tuning.name,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              )
+                              .toList(growable: false),
+                          onChanged: (selected) {
+                            if (selected != null) {
+                              notifier.setTuning(selected);
+                            }
+                          },
+                        ),
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    key: const ValueKey<String>('charts_manage_tunings_button'),
+                    tooltip: l10n.chartsManageCustomTunings,
+                    icon: const Icon(Icons.tune, size: 20),
+                    onPressed: () => _openCustomTuningDialog(state),
+                  ),
+                ],
                 Text(
-                  l10n.chartsStringTuning(tuning),
+                  state.instrument.isKeyboard
+                      ? tuningNotes
+                      : l10n.chartsStringTuning(tuningNotes),
                   key: const ValueKey<String>('charts_tuning_label'),
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
@@ -317,12 +406,13 @@ class _ChartsPanelViewState extends ConsumerState<ChartsPanelView> {
                           repository: widget.favoritesRepository,
                         ),
                   ),
-                FilterChip(
-                  key: const ValueKey<String>('charts_left_handed_toggle'),
-                  label: Text(l10n.chartsLeftHanded),
-                  selected: state.leftHanded,
-                  onSelected: notifier.setLeftHanded,
-                ),
+                if (!state.instrument.isKeyboard)
+                  FilterChip(
+                    key: const ValueKey<String>('charts_left_handed_toggle'),
+                    label: Text(l10n.chartsLeftHanded),
+                    selected: state.leftHanded,
+                    onSelected: notifier.setLeftHanded,
+                  ),
               ],
             ),
             if (state.error != null) ...[
@@ -445,44 +535,53 @@ class _ChartsPanelViewState extends ConsumerState<ChartsPanelView> {
                 (chart) => SizedBox(
                   width: resolvedCardWidth,
                   child: _ChordChartCard(
-                      chart: chart,
-                      aspect: state.aspect,
-                      isFavorite: state.isFavorite(chart),
-                      leftHanded: state.leftHanded,
-                      showAllVoicingsAction: state.showFavoritesOnly,
-                      instrumentBadge: state.showAllInstrumentsFavorites
-                          ? _instrumentLabel(l10n, chart.instrument)
-                          : null,
-                      l10n: l10n,
-                      voicingLabel: _voicingLabel(l10n, chart),
-                      difficultyLabel: _difficultyLabel(
-                        l10n,
-                        chart.ranking.difficulty,
-                      ),
-                      onToggleFavorite: () => notifier.toggleFavorite(
+                    chart: chart,
+                    aspect: state.aspect,
+                    isFavorite: state.isFavorite(chart),
+                    leftHanded: state.leftHanded,
+                    showAllVoicingsAction: state.showFavoritesOnly,
+                    instrumentBadge: state.showAllInstrumentsFavorites
+                        ? localizedInstrumentName(l10n, chart.instrument)
+                        : null,
+                    tuningBadge:
+                        state.showFavoritesOnly &&
+                            chart.tuningId != InstrumentTuning.standardId
+                        ? BuiltInInstrumentCatalog.findTuning(
+                            chart.instrument,
+                            chart.tuningId,
+                            customTunings: state.customTunings,
+                          ).name
+                        : null,
+                    l10n: l10n,
+                    voicingLabel: _voicingLabel(l10n, chart),
+                    difficultyLabel: _difficultyLabel(
+                      l10n,
+                      chart.ranking.difficulty,
+                    ),
+                    onToggleFavorite: () => notifier.toggleFavorite(
+                      chart,
+                      repository: widget.favoritesRepository,
+                    ),
+                    onCopyDefine: () => _copyDefine(chart),
+                    onInsertInline: widget.onInsertChordInline == null
+                        ? null
+                        : () => widget.onInsertChordInline!(chart.chordName),
+                    onInsertDefine: widget.onInsertChordProDefine == null
+                        ? null
+                        : () => widget.onInsertChordProDefine!(
+                            chart.toChordProDefine(),
+                          ),
+                    onShowAllVoicings: () {
+                      _searchController.text = chart.chordName;
+                      notifier.inspectFavoriteVoicings(
                         chart,
                         repository: widget.favoritesRepository,
-                      ),
-                      onCopyDefine: () => _copyDefine(chart),
-                      onInsertInline: widget.onInsertChordInline == null
-                          ? null
-                          : () => widget.onInsertChordInline!(chart.chordName),
-                      onInsertDefine: widget.onInsertChordProDefine == null
-                          ? null
-                          : () => widget.onInsertChordProDefine!(
-                              chart.toChordProDefine(),
-                            ),
-                      onShowAllVoicings: () {
-                        _searchController.text = chart.chordName;
-                        notifier.inspectFavoriteVoicings(
-                          chart,
-                          repository: widget.favoritesRepository,
-                        );
-                      },
-                    ),
+                      );
+                    },
                   ),
-                )
-                .toList(growable: false),
+                ),
+              )
+              .toList(growable: false),
         );
       },
     );
@@ -503,6 +602,7 @@ class _ChordChartCard extends StatelessWidget {
     required this.onCopyDefine,
     required this.onShowAllVoicings,
     this.instrumentBadge,
+    this.tuningBadge,
     this.onInsertInline,
     this.onInsertDefine,
   });
@@ -513,6 +613,7 @@ class _ChordChartCard extends StatelessWidget {
   final bool leftHanded;
   final bool showAllVoicingsAction;
   final String? instrumentBadge;
+  final String? tuningBadge;
   final AppLocalizations l10n;
   final String voicingLabel;
   final String difficultyLabel;
@@ -601,6 +702,7 @@ class _ChordChartCard extends StatelessWidget {
               children: [
                 if (instrumentBadge != null)
                   _InfoBadge(label: instrumentBadge!),
+                if (tuningBadge != null) _InfoBadge(label: tuningBadge!),
                 _InfoBadge(
                   label: chart.source == ChordChartSource.builtIn
                       ? l10n.chartsSourceBuiltIn
@@ -645,28 +747,38 @@ class _ChordChartCard extends StatelessWidget {
             ],
             if (showFingering) ...[
               const SizedBox(height: 8),
-              Text(
-                '${l10n.chartsFretsLabel}: ${chart.fretDisplayString}',
-                key: ValueKey<String>('chart_fingering_${chart.id}'),
-                style: theme.textTheme.bodySmall?.copyWith(
-                  fontFamily: 'Consolas',
-                ),
-              ),
-              Text(
-                '${l10n.chartsFingersLabel}: ${chart.fingerDisplayString} (${l10n.chartsFretSpanLabel(chart.fretSpan)})',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  fontFamily: 'Consolas',
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
-              if (chart.barres.isNotEmpty)
+              if (chart.isKeyboard)
                 Text(
-                  l10n.chartsBarreLabel(chart.barres.first.fret),
+                  '${l10n.chartsKeysLabel}: ${chart.notes.join(' ')}',
+                  key: ValueKey<String>('chart_fingering_${chart.id}'),
                   style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.primary,
-                    fontWeight: FontWeight.w600,
+                    fontFamily: 'Consolas',
+                  ),
+                )
+              else ...[
+                Text(
+                  '${l10n.chartsFretsLabel}: ${chart.fretDisplayString}',
+                  key: ValueKey<String>('chart_fingering_${chart.id}'),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    fontFamily: 'Consolas',
                   ),
                 ),
+                Text(
+                  '${l10n.chartsFingersLabel}: ${chart.fingerDisplayString} (${l10n.chartsFretSpanLabel(chart.fretSpan)})',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    fontFamily: 'Consolas',
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                if (chart.barres.isNotEmpty)
+                  Text(
+                    l10n.chartsBarreLabel(chart.barres.first.fret),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.primary,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+              ],
             ],
             if (showAllVoicingsAction) ...[
               const SizedBox(height: 8),

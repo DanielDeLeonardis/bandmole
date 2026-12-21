@@ -4,12 +4,14 @@ import 'package:bandmole/src/features/song_charts/domain/built_in_chord_library.
 import 'package:bandmole/src/features/song_charts/domain/chord_chart.dart';
 import 'package:bandmole/src/features/song_charts/domain/chord_chart_generator.dart';
 import 'package:bandmole/src/features/song_charts/domain/chord_instrument.dart';
+import 'package:bandmole/src/features/song_charts/domain/instrument_tuning.dart';
 import 'package:bandmole/src/features/song_charts/domain/parsed_chord.dart';
 
 class ChordChartSearchResult {
   const ChordChartSearchResult({
     required this.query,
     required this.instrument,
+    required this.tuning,
     required this.parsedChord,
     required this.charts,
     this.isStarterSet = false,
@@ -18,6 +20,7 @@ class ChordChartSearchResult {
 
   final String query;
   final ChordInstrument instrument;
+  final InstrumentTuning tuning;
   final ParsedChord? parsedChord;
   final List<ChordChart> charts;
   final bool isStarterSet;
@@ -43,11 +46,14 @@ class ChordChartSearchService {
   ChordChartSearchResult search({
     required String query,
     required ChordInstrument instrument,
+    InstrumentTuning? tuning,
     int maxResults = 10,
   }) {
+    final activeTuning =
+        tuning ?? BuiltInInstrumentCatalog.defaultTuningFor(instrument);
     final trimmed = query.trim();
     if (trimmed.isEmpty) {
-      final cacheKey = 'starter:${instrument.id}';
+      final cacheKey = 'starter:${activeTuning.cacheSignature}';
       final cached = _cache[cacheKey];
       if (cached != null) return cached;
 
@@ -55,13 +61,18 @@ class ChordChartSearchService {
       for (final name in BuiltInChordLibrary.starterChordNames) {
         final parsed = ParsedChord.tryParse(name);
         if (parsed == null) continue;
-        final builtIn = builtInLibrary.lookup(parsed, instrument);
+        final builtIn = builtInLibrary.lookup(
+          parsed,
+          instrument,
+          tuning: activeTuning,
+        );
         if (builtIn.isNotEmpty) {
           starters.add(builtIn.first);
         } else {
           final generated = generator.generate(
             parsed,
             instrument,
+            tuning: activeTuning,
             maxResults: 1,
           );
           if (generated.isNotEmpty) {
@@ -72,6 +83,7 @@ class ChordChartSearchService {
       final result = ChordChartSearchResult(
         query: '',
         instrument: instrument,
+        tuning: activeTuning,
         parsedChord: null,
         charts: List<ChordChart>.unmodifiable(starters),
         isStarterSet: true,
@@ -85,25 +97,32 @@ class ChordChartSearchService {
       return ChordChartSearchResult(
         query: trimmed,
         instrument: instrument,
+        tuning: activeTuning,
         parsedChord: null,
         charts: const <ChordChart>[],
         isInvalidQuery: true,
       );
     }
 
-    final cacheKey = '${instrument.id}:${parsed.canonicalName}:$maxResults';
+    final cacheKey =
+        '${activeTuning.cacheSignature}:${parsed.canonicalName}:$maxResults';
     final cached = _cache.remove(cacheKey);
     if (cached != null) {
       _cache[cacheKey] = cached;
       return ChordChartSearchResult(
         query: trimmed,
         instrument: cached.instrument,
+        tuning: cached.tuning,
         parsedChord: cached.parsedChord,
         charts: cached.charts,
       );
     }
 
-    final builtInCharts = builtInLibrary.lookup(parsed, instrument);
+    final builtInCharts = builtInLibrary.lookup(
+      parsed,
+      instrument,
+      tuning: activeTuning,
+    );
     final excludeIds = builtInCharts.map((chart) => chart.id).toSet();
     final remainingSlots = maxResults > builtInCharts.length
         ? maxResults - builtInCharts.length
@@ -112,6 +131,7 @@ class ChordChartSearchService {
         ? generator.generate(
             parsed,
             instrument,
+            tuning: activeTuning,
             maxResults: remainingSlots,
             excludeIds: excludeIds,
           )
@@ -136,6 +156,7 @@ class ChordChartSearchService {
     final result = ChordChartSearchResult(
       query: trimmed,
       instrument: instrument,
+      tuning: activeTuning,
       parsedChord: parsed,
       charts: List<ChordChart>.unmodifiable(capped),
     );

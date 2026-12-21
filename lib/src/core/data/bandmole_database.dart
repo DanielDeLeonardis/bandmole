@@ -1,12 +1,14 @@
 import 'dart:convert';
 
 import 'package:bandmole/src/core/data/legacy_db_path_helper.dart';
+import 'package:bandmole/src/features/song_charts/domain/chord_instrument.dart';
+import 'package:bandmole/src/features/song_charts/domain/instrument_tuning.dart';
 import 'package:sqflite/sqlite_api.dart';
 
 typedef BandMoleDatabasePathProvider = Future<String> Function();
 
 class BandMoleDatabase {
-  static const int schemaVersion = 2;
+  static const int schemaVersion = 3;
   static const String _legacySplitDbMigrationKey =
       'legacy_split_dbs_migrated_v1';
 
@@ -159,6 +161,7 @@ class BandMoleDatabase {
         chord_name TEXT NOT NULL,
         chart_json TEXT NOT NULL,
         created_at INTEGER NOT NULL,
+        tuning_id TEXT NOT NULL DEFAULT 'standard',
         PRIMARY KEY (instrument, normalized_chord_name, chart_id)
       )
     ''');
@@ -171,7 +174,10 @@ class BandMoleDatabase {
         open_string_names_json TEXT NOT NULL,
         max_fret INTEGER NOT NULL,
         max_span INTEGER NOT NULL,
-        is_default INTEGER NOT NULL DEFAULT 0
+        is_default INTEGER NOT NULL DEFAULT 0,
+        is_reentrant INTEGER NOT NULL DEFAULT 0,
+        is_custom INTEGER NOT NULL DEFAULT 0,
+        short_string_capo INTEGER
       )
     ''');
     await database.execute('''
@@ -220,6 +226,30 @@ class BandMoleDatabase {
       column: 'last_accessed_at',
       definition: 'INTEGER NOT NULL DEFAULT 0',
     );
+    await _ensureColumn(
+      database,
+      table: 'favorite_chord_charts',
+      column: 'tuning_id',
+      definition: "TEXT NOT NULL DEFAULT 'standard'",
+    );
+    await _ensureColumn(
+      database,
+      table: 'instrument_tunings',
+      column: 'is_reentrant',
+      definition: 'INTEGER NOT NULL DEFAULT 0',
+    );
+    await _ensureColumn(
+      database,
+      table: 'instrument_tunings',
+      column: 'is_custom',
+      definition: 'INTEGER NOT NULL DEFAULT 0',
+    );
+    await _ensureColumn(
+      database,
+      table: 'instrument_tunings',
+      column: 'short_string_capo',
+      definition: 'INTEGER',
+    );
 
     await _seedDefaults(database);
   }
@@ -248,50 +278,34 @@ class BandMoleDatabase {
       }, conflictAlgorithm: ConflictAlgorithm.ignore);
     }
 
-    const defaultTunings = <Map<String, Object?>>[
-      <String, Object?>{
-        'id': 'guitar_standard',
-        'instrument_id': 'guitar',
-        'name': 'Standard',
-        'open_string_midi_json': '[40,45,50,55,59,64]',
-        'open_string_names_json': '["E","A","D","G","B","E"]',
-        'max_fret': 15,
-        'max_span': 4,
-        'is_default': 1,
-      },
-      <String, Object?>{
-        'id': 'bass_standard',
-        'instrument_id': 'bass',
-        'name': 'Standard',
-        'open_string_midi_json': '[28,33,38,43]',
-        'open_string_names_json': '["E","A","D","G"]',
-        'max_fret': 15,
-        'max_span': 4,
-        'is_default': 1,
-      },
-      <String, Object?>{
-        'id': 'ukulele_standard',
-        'instrument_id': 'ukulele',
-        'name': 'Standard (High G)',
-        'open_string_midi_json': '[67,60,64,69]',
-        'open_string_names_json': '["G","C","E","A"]',
-        'max_fret': 12,
-        'max_span': 4,
-        'is_default': 1,
-      },
-    ];
-    for (final tuning in defaultTunings) {
-      await database.insert(
-        'instrument_tunings',
-        tuning,
-        conflictAlgorithm: ConflictAlgorithm.ignore,
-      );
+    for (final tuning in BuiltInInstrumentCatalog.allBuiltInTunings) {
+      await database.insert('instrument_tunings', <String, Object?>{
+        'id': tuning.storageId,
+        'instrument_id': tuning.instrumentId,
+        'name': tuning.name,
+        'open_string_midi_json': jsonEncode(tuning.openStringMidi),
+        'open_string_names_json': jsonEncode(tuning.openStringNames),
+        'max_fret': tuning.maxFret,
+        'max_span': tuning.maxSpan,
+        'is_default': tuning.isDefault ? 1 : 0,
+        'is_reentrant': tuning.isReentrant ? 1 : 0,
+        'is_custom': 0,
+        'short_string_capo': tuning.shortStringCapo,
+      }, conflictAlgorithm: ConflictAlgorithm.ignore);
     }
 
-    for (final instrument in const <String>['guitar', 'bass', 'ukulele']) {
+    // Backfill is_reentrant on pre-v3 ukulele_standard rows if upgraded from v2.
+    await database.update(
+      'instrument_tunings',
+      const <String, Object?>{'is_reentrant': 1},
+      where: 'id = ?',
+      whereArgs: const <Object>['ukulele_standard'],
+    );
+
+    for (final instrument in ChordInstrument.values) {
       for (var i = 0; i < defaultStarterChords.length; i++) {
         await database.insert('starter_chords', <String, Object?>{
-          'instrument': instrument,
+          'instrument': instrument.id,
           'chord_name': defaultStarterChords[i],
           'sort_order': i,
         }, conflictAlgorithm: ConflictAlgorithm.ignore);

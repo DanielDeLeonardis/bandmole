@@ -26,7 +26,11 @@ void main() {
   });
 
   test('returns built-in and generated results ranked by score for guitar, bass, and ukulele', () {
-    for (final instrument in ChordInstrument.values) {
+    for (final instrument in const [
+      ChordInstrument.guitar,
+      ChordInstrument.bass,
+      ChordInstrument.ukulele,
+    ]) {
       final result = service.search(query: 'C', instrument: instrument);
       expect(result.isInvalidQuery, isFalse);
       expect(result.parsedChord?.canonicalName, 'C');

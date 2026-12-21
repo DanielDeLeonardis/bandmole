@@ -4,6 +4,7 @@ import 'package:bandmole/src/features/chordpro_editor/presentation/providers/cho
 import 'package:bandmole/src/features/data_transfer/data/data_transfer_service.dart';
 import 'package:bandmole/src/features/data_transfer/domain/data_transfer_file_gateway.dart';
 import 'package:bandmole/src/features/song_charts/presentation/providers/chord_chart_favorites_provider.dart';
+import 'package:bandmole/src/features/song_charts/presentation/providers/instrument_tuning_repository_provider.dart';
 import 'package:bandmole/src/features/song_groups/presentation/providers/gig_repository_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -34,6 +35,7 @@ final Provider<DataTransferService> dataTransferServiceProvider =
       return DataTransferService(
         gigRepository: ref.watch(gigRepositoryProvider),
         favoritesRepository: ref.watch(chordChartFavoritesRepositoryProvider),
+        tuningRepository: ref.watch(instrumentTuningRepositoryProvider),
         chordProPreferencesRepository: ref.watch(
           chordProPreferencesRepositoryProvider,
         ),

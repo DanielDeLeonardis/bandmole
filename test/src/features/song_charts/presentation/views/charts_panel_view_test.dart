@@ -178,7 +178,13 @@ void main() {
       expect(find.byType(ChordDiagramWidget), findsOneWidget);
 
       // Switch instrument to Ukulele -> no favorites yet for Ukulele
-      await tester.tap(find.text('Ukulele'));
+      await tester.tap(
+        find.byKey(const ValueKey<String>('charts_instrument_selector')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const ValueKey<String>('instrument_option_ukulele')),
+      );
       await tester.pumpAndSettle();
       expect(find.text('Tuning: G C E A'), findsOneWidget);
       expect(

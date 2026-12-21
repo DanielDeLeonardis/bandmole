@@ -201,7 +201,7 @@ Open the **Charts** tab (or press the grid icon inside the ChordPro Editor) to s
 
 ### Searching, Filtering & Mirroring
 
-1. **Select Instrument:** Switch between **Guitar** (`E A D G B E`), **Bass Guitar** (`E A D G`), and **Ukulele** (`G C E A`)—or press **`Alt+1`**, **`Alt+2`**, **`Alt+3`** on desktop. Your active instrument is remembered across sessions.
+1. **Select Instrument & Tuning:** Tap the grouped, searchable **Instrument Selector** button to choose from **12 instruments** (**Guitar 6- & 7-string**, **Bass Guitar 4- & 5-string**, **Ukulele & Baritone Ukulele**, **Mandolin**, **Banjo 5-string & 4-string Tenor**, **Cavaquinho / Cavaco**, **Irish Bouzouki**, and **Piano / Keyboard**)—or press **`Alt+1`**, **`Alt+2`**, **`Alt+3`** on desktop for Guitar, Bass Guitar, or Ukulele. On fretted instruments, pick any of **33 built-in alternate tunings** (e.g., Drop D, DADGAD, Open G, Low-G, Cross-A, Sawmill) in the **Tuning** dropdown right beside it, or click the tune icon to create, edit, or delete your own **4–7 string Custom Tunings**. Songs containing `{meta: tuning ...}` also surface a one-tap **Switch Charts** suggestion banner in performance view. Your active instrument and per-instrument tunings are remembered across sessions.
 2. **Search Chords:** Type any simple or complex chord (sharps, flats, slash chords, extensions, altered chords)—for example `G`, `F#m7`, `Cm7`, `D/F#`, `G7#9`, `Cdim`, `Cdim7`, `Bm7b5`, `Aaug`, `Dsus4`.
    - **Common Shorthand Reference:**
      - Major: `C` · Minor: `Cm` or `Cmin` · Dominant 7th: `C7` · Major 7th: `Cmaj7` or `CΔ7`
@@ -211,9 +211,9 @@ Open the **Charts** tab (or press the grid icon inside the ChordPro Editor) to s
 4. **Built-in & Generated Ranking:** Cards display whether each voicing is **Built-in** or dynamically **Generated**, plus **Difficulty** (`Easy`, `Intermediate`, `Advanced`) and a **Match %** confidence score.
 5. **Left-Handed Mode:** Toggle **Left-handed** to mirror fretboard diagrams horizontally across **Charts**, **ChordPro Editor Preview**, and **Song Performance View** (persisted across restarts).
 6. **Favorites & Copy `{define}`:**
-   - Click the **Star** icon on any card to save it as a favorite (persisted per instrument and chord name).
-   - Toggle **Favorites** to browse your saved charts, switch on **All instruments** to browse favorites across Guitar/Bass/Ukulele together, or tap **All voicings** on a favorite card to jump back to all search shapes for that chord.
-   - Click the **Copy** icon on any card to copy a ready-to-paste ChordPro `{define: ...}` directive to your clipboard.
+   - Click the **Star** icon on any card to save it as a favorite (persisted per instrument, tuning, and chord name).
+   - Toggle **Favorites** to browse your saved charts (non-standard tunings display a tuning badge on the card), switch on **All instruments** to browse favorites across all 12 instruments together, or tap **All voicings** on a favorite card to jump back to all search shapes for that chord.
+   - Click the **Copy** icon on any card to copy a ready-to-paste ChordPro `{define: ...}` directive (using `frets` for fretted instruments or `keys` for Piano) to your clipboard.
 
 ![Ukulele Chord Charts in Left-handed mode showing mirrored A-E-C-G string order and a Cm7 barre chord](screenshots/charts_ukulele_lefthanded.png)
 
@@ -260,12 +260,12 @@ Open **Preferences** from the gear icon in the top toolbar (or `More actions` �
 
 ## 9. Backup & Restore (ZIP Import / Export)
 
-BandMole packages full or selective backups into portable `.zip` archives (schema v2) so you can back up your library or transfer gigs, favorites, custom directives, custom editor chords, portable settings, and songs between devices. Machine-local folder paths are excluded automatically for cross-device safety.
+BandMole packages full or selective backups into portable `.zip` archives (schema v3, automatically migrating older v1 and v2 archives) so you can back up your library or transfer gigs, favorites, custom tunings, custom directives, custom editor chords, portable settings, and songs between devices. Machine-local folder paths are excluded automatically for cross-device safety.
 
 ### Exporting a Backup
 
 1. Open **Preferences → Import or Export Data** (or `More actions → Backup & Restore` on narrow screens).
-2. On the **Export** tab, use **Select all** / **Clear all**, or expand any category (**Gigs & Sets**, **Favorite Chord Charts**, **Custom Directives**, **Settings & Preferences**, **Song Files**) to choose individual items.
+2. On the **Export** tab, use **Select all** / **Clear all**, or expand any category (**Gigs & Sets**, **Favorite Chord Charts**, **Custom Tunings**, **Custom Directives**, **Settings & Preferences**, **Song Files**) to choose individual items.
 3. Click **Export to ZIP** and pick a save destination (default filename is UTC-dated, e.g., `bandmole_backup_2026-12-16.zip`; on Web, the browser downloads the `.zip` directly).
 
 ![Backup & Restore Export tab showing category selection checkboxes and Export to ZIP button](screenshots/data_transfer.png)
@@ -273,11 +273,11 @@ BandMole packages full or selective backups into portable `.zip` archives (schem
 ### Importing a Backup & Conflict Resolution
 
 1. Switch to the **Import** tab and click **Choose ZIP Archive**.
-2. BandMole validates the ZIP integrity, `manifest.json` schema version (automatically migrating older v1 archives), JSON structure, and relative song paths (blocking unsafe traversal/absolute paths) before allowing import. Any missing song links referenced by imported gigs are surfaced in a non-fatal **Archive warnings** card.
+2. BandMole validates the ZIP integrity, `manifest.json` schema version (automatically migrating older v1 and v2 archives), JSON structure (including custom tuning instrument/MIDI bounds), and relative song paths (blocking unsafe traversal/absolute paths) before allowing import. Any missing song links referenced by imported gigs are surfaced in a non-fatal **Archive warnings** card.
 3. Choose the categories or individual items to import and click **Import Selected**.
 4. **Smart Conflict Protection:**
-   - Byte-identical local songs, identical custom directives, and identical favorite charts are **reused silently** without unnecessary prompts.
-   - Whenever an imported gig, directive, favorite, setting, or song differs from local data, BandMole opens the **Overwrite existing item?** dialog with five choices: **Overwrite**, **Skip**, **Overwrite All**, **Skip All**, or **Cancel**.
+   - Byte-identical local songs, identical custom directives, identical custom tunings, and identical favorite charts are **reused silently** without unnecessary prompts.
+   - Whenever an imported gig, directive, custom tuning, favorite, setting, or song differs from local data, BandMole opens the **Overwrite existing item?** dialog with five choices: **Overwrite**, **Skip**, **Overwrite All**, **Skip All**, or **Cancel**.
 5. **Atomic Commit & Rollback:** Database updates and staged song file writes commit together atomically. If you click **Cancel** (or any write fails), **all** database and file changes are rolled back cleanly so your library is never left half-imported.
 6. After a successful import, the Songs library, Gigs, broken links, active song, theme, and settings refresh automatically.
 

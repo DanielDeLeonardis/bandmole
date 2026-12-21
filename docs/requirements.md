@@ -10,7 +10,7 @@ BandMole is an offline-first song management and performance application for sol
 - Help musicians organize local lyric and ChordPro song libraries.
 - Build, reorder, and perform gig setlists with stage-safe Set Mode locking.
 - Author, preview, outline, and safely convert plain-text songs to ChordPro 6.101.
-- Look up, generate, and favorite chord diagrams/voicings/fingerings for Guitar, Bass Guitar, and Ukulele.
+- Look up, generate, and favorite chord diagrams/voicings/fingerings across 12 popular instruments (Guitar 6/7-string, Bass 4/5-string, Ukulele/Baritone Ukulele, Mandolin, Banjo 5-string/Tenor, Cavaquinho, Irish Bouzouki, and Piano/Keyboard), 33 built-in alternate tunings, and user-defined 4–7 string custom tunings.
 - Enrich songs with reviewed, rate-limited, cached MusicBrainz metadata.
 - Export and restore libraries portably via validated `.zip` archives with conflict protection and atomic rollback.
 
@@ -18,7 +18,7 @@ BandMole is an offline-first song management and performance application for sol
 - Multiple simultaneous root song libraries.
 - Full screen-reader accessibility at launch (deferred to a later pass; see **TD-01** in [tech_debt.md](tech_debt.md)).
 - Automatic metadata overwriting without user review.
-- Unsupported instruments beyond Guitar, Bass Guitar, and Ukulele.
+- Unsupported instruments outside the built-in 12-instrument catalog and custom 4–7 string fretted tunings.
 - Speculative AI conversion that guesses beyond the source material.
 
 ### Target Users & Priority Tiers
@@ -208,7 +208,7 @@ Failure cases and edge cases:
 
 ## Release 4: Song Charts
 
-Status: implemented with unified chord search across diagrams, voicings, and fingerings for guitar, bass guitar, and ukulele, curated built-in shapes, dynamic fretboard generation with multi-factor ranking and confidence/difficulty badges, SQLite-persisted favorites, persisted instrument/left-handed diagram mode, ChordPro 6.101 instrument-profile filtering, an integrated ChordPro Editor `{define}` picker, and performance tap-to-inspect chord popovers. See [Technical Debt](tech_debt.md).
+Status: implemented and expanded in Phase 4 (`docs/extended_functionality.md`) with unified chord search across diagrams, voicings, and fingerings for 12 instruments (Guitar 6/7-string, Bass 4/5-string, Ukulele/Baritone Ukulele, Mandolin, Banjo 5-string/Tenor, Cavaquinho, Irish Bouzouki, and Piano/Keyboard) and 33 built-in tunings plus 4–7 string custom tunings, curated built-in shapes & movable templates, dynamic fretboard & keyboard generation with multi-factor ranking and confidence/difficulty badges, SQLite v3 persisted favorites (`tuning_id`) & custom tunings, persisted instrument/per-instrument tuning/left-handed diagram mode, ChordPro 6.101 conditional directive filtering across all 12 instrument aliases, `{meta: tuning ...}` performance quick-switch, an integrated ChordPro Editor `[Chord]`/`{define}` picker, and performance tap-to-inspect chord popovers. See [Technical Debt](tech_debt.md).
 
 ### Goal
 
@@ -222,7 +222,7 @@ Help users find chord layouts for supported instruments and save useful results.
   - voicings
   - fingerings
 - Chord searches support chord names including sharps, flats, slash chords, altered chords, and extensions.
-- The launch instruments are guitar, bass guitar, and ukulele.
+- The initial launch instruments were guitar, bass guitar, and ukulele, expanded in Phase 4 to 12 built-in instruments, 33 built-in tunings, and user-defined 4–7 string custom tunings.
 - The panel should support both a built-in chart library and dynamically generated charts.
 - Users can save favorite chord charts by instrument and chord name.
 - Generated chart results are ranked using a combination of musical preference, common voicing, difficulty, and fret movement, and show confidence or difficulty information.
@@ -302,8 +302,9 @@ Enable musicians to back up, restore, and migrate their application data—eithe
 - Selectable export objects include:
   - Gigs and sets (song groups)
   - Favorite chord charts
+  - Custom instrument tunings
   - Custom directives (global)
-  - User preferences and app settings
+  - User preferences and app settings (including custom editor chord palette and selected instrument tunings)
   - Song files and metadata
 - Export generates a standard `.zip` archive containing:
   - Structured JSON data files for database records (gigs, sets, favorites, directives, preferences)

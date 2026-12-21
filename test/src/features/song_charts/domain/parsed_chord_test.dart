@@ -3,16 +3,39 @@ import 'package:bandmole/src/features/song_charts/domain/parsed_chord.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('ChordInstrument exposes launch instruments and rejects unknown ids', () {
+  test('ChordInstrument exposes all 12 catalog instruments and rejects unknown ids', () {
+    expect(ChordInstrument.values, hasLength(12));
     expect(ChordInstrument.values, [
       ChordInstrument.guitar,
+      ChordInstrument.guitar7,
       ChordInstrument.bass,
+      ChordInstrument.bass5,
       ChordInstrument.ukulele,
+      ChordInstrument.baritoneUkulele,
+      ChordInstrument.mandolin,
+      ChordInstrument.banjo5,
+      ChordInstrument.banjoTenor,
+      ChordInstrument.cavaquinho,
+      ChordInstrument.bouzouki,
+      ChordInstrument.piano,
     ]);
     expect(ChordInstrument.fromId('GUITAR'), ChordInstrument.guitar);
+    expect(ChordInstrument.fromId('guitar7'), ChordInstrument.guitar7);
     expect(ChordInstrument.fromId('bass'), ChordInstrument.bass);
+    expect(ChordInstrument.fromId('bass5'), ChordInstrument.bass5);
     expect(ChordInstrument.fromId('Ukulele'), ChordInstrument.ukulele);
-    expect(() => ChordInstrument.fromId('banjo'), throwsArgumentError);
+    expect(
+      ChordInstrument.fromId('baritone_ukulele'),
+      ChordInstrument.baritoneUkulele,
+    );
+    expect(ChordInstrument.fromId('mandolin'), ChordInstrument.mandolin);
+    expect(ChordInstrument.fromId('banjo5'), ChordInstrument.banjo5);
+    expect(ChordInstrument.fromId('banjo_tenor'), ChordInstrument.banjoTenor);
+    expect(ChordInstrument.fromId('cavaquinho'), ChordInstrument.cavaquinho);
+    expect(ChordInstrument.fromId('bouzouki'), ChordInstrument.bouzouki);
+    expect(ChordInstrument.fromId('piano'), ChordInstrument.piano);
+    expect(() => ChordInstrument.fromId('kazoo'), throwsArgumentError);
+    expect(ChordInstrument.tryFromId('kazoo'), isNull);
 
     expect(ChordInstrument.pitchClassName(1), 'C#');
     expect(ChordInstrument.pitchClassName(1, preferFlats: true), 'Db');

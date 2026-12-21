@@ -1,9 +1,14 @@
+import 'dart:convert';
+
 import 'package:bandmole/src/core/providers/app_settings_provider.dart';
 import 'package:bandmole/src/features/song_charts/domain/chord_chart.dart';
 import 'package:bandmole/src/features/song_charts/domain/chord_chart_favorites_repository.dart';
 import 'package:bandmole/src/features/song_charts/domain/chord_chart_search_service.dart';
 import 'package:bandmole/src/features/song_charts/domain/chord_instrument.dart';
+import 'package:bandmole/src/features/song_charts/domain/instrument_tuning.dart';
+import 'package:bandmole/src/features/song_charts/domain/instrument_tuning_repository.dart';
 import 'package:bandmole/src/features/song_charts/presentation/providers/chord_chart_favorites_provider.dart';
+import 'package:bandmole/src/features/song_charts/presentation/providers/instrument_tuning_repository_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 enum SongChartsError { loadFavoritesFailed, saveFavoriteFailed }
@@ -11,10 +16,13 @@ enum SongChartsError { loadFavoritesFailed, saveFavoriteFailed }
 class SongChartsState {
   const SongChartsState({
     required this.instrument,
+    required this.activeTuning,
     required this.query,
     required this.aspect,
     required this.searchResult,
     required this.favorites,
+    this.customTunings = const <InstrumentTuning>[],
+    this.selectedTuningIds = const <String, String>{},
     this.showFavoritesOnly = false,
     this.showAllInstrumentsFavorites = false,
     this.leftHanded = false,
@@ -23,15 +31,28 @@ class SongChartsState {
   });
 
   final ChordInstrument instrument;
+  final InstrumentTuning activeTuning;
   final String query;
   final ChordSearchAspect aspect;
   final ChordChartSearchResult searchResult;
   final List<ChordChart> favorites;
+  final List<InstrumentTuning> customTunings;
+  final Map<String, String> selectedTuningIds;
   final bool showFavoritesOnly;
   final bool showAllInstrumentsFavorites;
   final bool leftHanded;
   final bool isLoadingFavorites;
   final SongChartsError? error;
+
+  List<InstrumentTuning> availableTuningsFor(ChordInstrument target) {
+    return <InstrumentTuning>[
+      ...BuiltInInstrumentCatalog.builtInTuningsFor(target),
+      ...customTunings.where((t) => t.instrumentId == target.id),
+    ];
+  }
+
+  List<InstrumentTuning> get availableTunings =>
+      availableTuningsFor(instrument);
 
   bool isFavorite(ChordChart chart) {
     return favorites.any(
@@ -56,24 +77,35 @@ class SongChartsState {
         .toList(growable: false);
   }
 
-  ChordChart? favoriteForChord(String chordName, ChordInstrument target) {
+  ChordChart? favoriteForChord(
+    String chordName,
+    ChordInstrument target, {
+    String? tuningId,
+  }) {
     final normalized = chordName.trim().toLowerCase();
+    ChordChart? fallback;
     for (final chart in favorites) {
       if (chart.instrument == target &&
           (chart.chordName.toLowerCase() == normalized ||
               chart.normalizedChordName == normalized)) {
-        return chart;
+        if (tuningId == null || chart.tuningId == tuningId) {
+          return chart;
+        }
+        fallback ??= chart;
       }
     }
-    return null;
+    return fallback;
   }
 
   SongChartsState copyWith({
     ChordInstrument? instrument,
+    InstrumentTuning? activeTuning,
     String? query,
     ChordSearchAspect? aspect,
     ChordChartSearchResult? searchResult,
     List<ChordChart>? favorites,
+    List<InstrumentTuning>? customTunings,
+    Map<String, String>? selectedTuningIds,
     bool? showFavoritesOnly,
     bool? showAllInstrumentsFavorites,
     bool? leftHanded,
@@ -83,10 +115,13 @@ class SongChartsState {
   }) {
     return SongChartsState(
       instrument: instrument ?? this.instrument,
+      activeTuning: activeTuning ?? this.activeTuning,
       query: query ?? this.query,
       aspect: aspect ?? this.aspect,
       searchResult: searchResult ?? this.searchResult,
       favorites: favorites ?? this.favorites,
+      customTunings: customTunings ?? this.customTunings,
+      selectedTuningIds: selectedTuningIds ?? this.selectedTuningIds,
       showFavoritesOnly: showFavoritesOnly ?? this.showFavoritesOnly,
       showAllInstrumentsFavorites:
           showAllInstrumentsFavorites ?? this.showAllInstrumentsFavorites,
@@ -108,6 +143,7 @@ final songChartsControllerProvider =
 
 class SongChartsController extends Notifier<SongChartsState> {
   static const instrumentPrefKey = 'song_charts_selected_instrument';
+  static const selectedTuningsPrefKey = 'song_charts_selected_tunings';
   static const leftHandedPrefKey = 'song_charts_left_handed';
 
   ChordChartSearchService get _searchService =>
@@ -116,14 +152,22 @@ class SongChartsController extends Notifier<SongChartsState> {
   ChordChartFavoritesRepository get _repository =>
       ref.read(chordChartFavoritesRepositoryProvider);
 
+  InstrumentTuningRepository get _tuningRepository =>
+      ref.read(instrumentTuningRepositoryProvider);
+
   @override
   SongChartsState build() {
+    final defaultTuning = BuiltInInstrumentCatalog.defaultTuningFor(
+      ChordInstrument.guitar,
+    );
     final initialResult = _searchService.search(
       query: '',
       instrument: ChordInstrument.guitar,
+      tuning: defaultTuning,
     );
     return SongChartsState(
       instrument: ChordInstrument.guitar,
+      activeTuning: defaultTuning,
       query: '',
       aspect: ChordSearchAspect.all,
       searchResult: initialResult,
@@ -131,27 +175,64 @@ class SongChartsController extends Notifier<SongChartsState> {
     );
   }
 
-  Future<void> initialize({ChordChartFavoritesRepository? repository}) async {
+  Future<void> initialize({
+    ChordChartFavoritesRepository? repository,
+    InstrumentTuningRepository? tuningRepository,
+  }) async {
     var targetInstrument = state.instrument;
     var leftHanded = state.leftHanded;
+    var savedTuningIds = Map<String, String>.from(state.selectedTuningIds);
+    var customTunings = state.customTunings;
+
     try {
       final settings = ref.read(appSettingsRepositoryProvider);
       final savedInstrument = await settings.getString(instrumentPrefKey);
       if (savedInstrument != null) {
-        targetInstrument = ChordInstrument.fromId(savedInstrument);
+        final parsed = ChordInstrument.tryFromId(savedInstrument);
+        if (parsed != null) {
+          targetInstrument = parsed;
+        }
+      }
+      final rawTuningsMap = await settings.getString(selectedTuningsPrefKey);
+      if (rawTuningsMap != null && rawTuningsMap.trim().isNotEmpty) {
+        final decoded = jsonDecode(rawTuningsMap);
+        if (decoded is Map<Object?, Object?>) {
+          savedTuningIds = <String, String>{
+            for (final entry in decoded.entries)
+              if (entry.key is String && entry.value is String)
+                entry.key! as String: entry.value! as String,
+          };
+        }
       }
       leftHanded = (await settings.getBool(leftHandedPrefKey)) ?? false;
     } catch (_) {
       // Keep defaults if preferences are unavailable
     }
+
+    try {
+      final tRepo = tuningRepository ?? _tuningRepository;
+      customTunings = await tRepo.loadCustomTunings();
+    } catch (_) {
+      // Non-fatal custom tuning load failure
+    }
     if (!ref.mounted) return;
+
+    final resolvedTuning = BuiltInInstrumentCatalog.findTuning(
+      targetInstrument,
+      savedTuningIds[targetInstrument.id],
+      customTunings: customTunings,
+    );
 
     final result = _searchService.search(
       query: state.query,
       instrument: targetInstrument,
+      tuning: resolvedTuning,
     );
     state = state.copyWith(
       instrument: targetInstrument,
+      activeTuning: resolvedTuning,
+      customTunings: List<InstrumentTuning>.unmodifiable(customTunings),
+      selectedTuningIds: Map<String, String>.unmodifiable(savedTuningIds),
       leftHanded: leftHanded,
       searchResult: result,
     );
@@ -186,26 +267,149 @@ class SongChartsController extends Notifier<SongChartsState> {
 
   Future<void> setInstrument(
     ChordInstrument instrument, {
+    InstrumentTuning? tuning,
     ChordChartFavoritesRepository? repository,
   }) async {
+    final resolvedTuning =
+        tuning ??
+        BuiltInInstrumentCatalog.findTuning(
+          instrument,
+          state.selectedTuningIds[instrument.id],
+          customTunings: state.customTunings,
+        );
+    final updatedMap = <String, String>{
+      ...state.selectedTuningIds,
+      instrument.id: resolvedTuning.id,
+    };
     final result = _searchService.search(
       query: state.query,
       instrument: instrument,
+      tuning: resolvedTuning,
     );
     state = state.copyWith(
       instrument: instrument,
+      activeTuning: resolvedTuning,
+      selectedTuningIds: Map<String, String>.unmodifiable(updatedMap),
+      searchResult: result,
+      clearError: true,
+    );
+    try {
+      final settings = ref.read(appSettingsRepositoryProvider);
+      await settings.setString(instrumentPrefKey, instrument.id);
+      if (tuning != null) {
+        await settings.setString(
+          selectedTuningsPrefKey,
+          jsonEncode(updatedMap),
+        );
+      }
+    } catch (_) {
+      // Non-fatal preference persistence error
+    }
+    if (!ref.mounted) return;
+    await loadFavorites(repository: repository);
+  }
+
+  Future<void> setTuning(InstrumentTuning tuning) async {
+    final updatedMap = <String, String>{
+      ...state.selectedTuningIds,
+      state.instrument.id: tuning.id,
+    };
+    final result = _searchService.search(
+      query: state.query,
+      instrument: state.instrument,
+      tuning: tuning,
+    );
+    state = state.copyWith(
+      activeTuning: tuning,
+      selectedTuningIds: Map<String, String>.unmodifiable(updatedMap),
       searchResult: result,
       clearError: true,
     );
     try {
       await ref
           .read(appSettingsRepositoryProvider)
-          .setString(instrumentPrefKey, instrument.id);
+          .setString(selectedTuningsPrefKey, jsonEncode(updatedMap));
     } catch (_) {
       // Non-fatal preference persistence error
     }
+  }
+
+  Future<void> saveCustomTuning(
+    InstrumentTuning tuning, {
+    InstrumentTuningRepository? tuningRepository,
+    bool selectAfterSave = true,
+  }) async {
+    final repo = tuningRepository ?? _tuningRepository;
+    final normalized = tuning.copyWith(
+      isCustom: true,
+      isDefault: false,
+      isReentrant: InstrumentTuning.detectReentrant(tuning.openStringMidi),
+    );
+    await repo.saveCustomTuning(normalized);
+    final loaded = await repo.loadCustomTunings();
     if (!ref.mounted) return;
-    await loadFavorites(repository: repository);
+
+    var nextActive = state.activeTuning;
+    var nextSelectedMap = Map<String, String>.from(state.selectedTuningIds);
+    if (selectAfterSave && normalized.instrumentId == state.instrument.id) {
+      nextActive = normalized;
+      nextSelectedMap[state.instrument.id] = normalized.id;
+    } else if (state.activeTuning.id == normalized.id) {
+      nextActive = normalized;
+    }
+
+    final result = _searchService.search(
+      query: state.query,
+      instrument: state.instrument,
+      tuning: nextActive,
+    );
+    state = state.copyWith(
+      customTunings: List<InstrumentTuning>.unmodifiable(loaded),
+      activeTuning: nextActive,
+      selectedTuningIds: Map<String, String>.unmodifiable(nextSelectedMap),
+      searchResult: result,
+    );
+    try {
+      await ref
+          .read(appSettingsRepositoryProvider)
+          .setString(selectedTuningsPrefKey, jsonEncode(nextSelectedMap));
+    } catch (_) {
+      // Non-fatal preference persistence error
+    }
+  }
+
+  Future<void> deleteCustomTuning(
+    String tuningId, {
+    InstrumentTuningRepository? tuningRepository,
+  }) async {
+    final repo = tuningRepository ?? _tuningRepository;
+    await repo.deleteCustomTuning(tuningId);
+    final loaded = await repo.loadCustomTunings();
+    if (!ref.mounted) return;
+
+    final nextSelectedMap = Map<String, String>.from(state.selectedTuningIds)
+      ..removeWhere((_, value) => value == tuningId);
+    final nextActive = state.activeTuning.id == tuningId
+        ? BuiltInInstrumentCatalog.defaultTuningFor(state.instrument)
+        : state.activeTuning;
+    final result = _searchService.search(
+      query: state.query,
+      instrument: state.instrument,
+      tuning: nextActive,
+    );
+    state = state.copyWith(
+      customTunings: List<InstrumentTuning>.unmodifiable(loaded),
+      activeTuning: nextActive,
+      selectedTuningIds: Map<String, String>.unmodifiable(nextSelectedMap),
+      searchResult: result,
+    );
+    try {
+      await ref
+          .read(appSettingsRepositoryProvider)
+          .setString(selectedTuningsPrefKey, jsonEncode(nextSelectedMap));
+    } catch (_) {
+      // Non-fatal preference persistence error
+    }
   }
 
   Future<void> setLeftHanded(bool leftHanded) async {
@@ -223,6 +427,7 @@ class SongChartsController extends Notifier<SongChartsState> {
     final result = _searchService.search(
       query: query,
       instrument: state.instrument,
+      tuning: state.activeTuning,
     );
     state = state.copyWith(query: query, searchResult: result);
   }
@@ -257,12 +462,19 @@ class SongChartsController extends Notifier<SongChartsState> {
     ChordChart chart, {
     ChordChartFavoritesRepository? repository,
   }) async {
+    final targetTuning = BuiltInInstrumentCatalog.findTuning(
+      chart.instrument,
+      chart.tuningId,
+      customTunings: state.customTunings,
+    );
     final result = _searchService.search(
       query: chart.chordName,
       instrument: chart.instrument,
+      tuning: targetTuning,
     );
     state = state.copyWith(
       instrument: chart.instrument,
+      activeTuning: targetTuning,
       query: chart.chordName,
       searchResult: result,
       showFavoritesOnly: false,

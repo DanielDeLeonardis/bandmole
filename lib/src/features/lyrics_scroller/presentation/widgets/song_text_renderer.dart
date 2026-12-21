@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:bandmole/l10n/app_localizations_fallback.dart';
 import 'package:bandmole/l10n/generated/app_localizations.dart';
 import 'package:bandmole/src/core/widgets/fretboard_diagram_painter.dart';
+import 'package:bandmole/src/core/widgets/keyboard_diagram_painter.dart';
 import 'package:bandmole/src/features/lyrics_scroller/domain/song_formatting.dart';
 import 'package:bandmole/src/features/lyrics_scroller/domain/song_inline_markup.dart';
 import 'package:flutter/material.dart';
@@ -489,10 +490,14 @@ class _ChordDiagramCard extends StatelessWidget {
             height: isKeyboard ? 96 : 176,
             child: CustomPaint(
               painter: isKeyboard
-                  ? _KeyboardDiagramPainter(
+                  ? KeyboardDiagramPainter(
                       keys: definition.keys,
                       lineColor: theme.colorScheme.outline,
                       activeColor: theme.colorScheme.primary,
+                      onActiveColor: theme.colorScheme.onPrimary,
+                      preferFlats:
+                          definition.label.contains('b') ||
+                          definition.label.contains('♭'),
                     )
                   : FretboardDiagramPainter(
                       spec: FretboardDiagramSpec(
@@ -521,84 +526,6 @@ class _ChordDiagramCard extends StatelessWidget {
         ],
       ),
     );
-  }
-}
-
-class _KeyboardDiagramPainter extends CustomPainter {
-  const _KeyboardDiagramPainter({
-    required this.keys,
-    required this.lineColor,
-    required this.activeColor,
-  });
-
-  final List<int> keys;
-  final Color lineColor;
-  final Color activeColor;
-
-  static const Set<int> _blackPitchClasses = <int>{1, 3, 6, 8, 10};
-  static const List<int> _whitePitchClasses = <int>[0, 2, 4, 5, 7, 9, 11];
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final activeSet = keys.map((k) => k % 24).toSet();
-    final octaves = activeSet.any((k) => k >= 12) ? 2 : 1;
-    final whiteCount = 7 * octaves;
-    final keyWidth = size.width / whiteCount;
-    final strokePaint = Paint()
-      ..color = lineColor
-      ..strokeWidth = 1.0
-      ..style = PaintingStyle.stroke;
-    final whiteFill = Paint()..color = Colors.white;
-    final blackFill = Paint()..color = Colors.black87;
-    final activeFill = Paint()..color = activeColor;
-
-    var whiteIndex = 0;
-    for (var octave = 0; octave < octaves; octave++) {
-      for (final pitch in _whitePitchClasses) {
-        final note = octave * 12 + pitch;
-        final rect = Rect.fromLTWH(
-          whiteIndex * keyWidth,
-          0,
-          keyWidth,
-          size.height,
-        );
-        canvas.drawRect(
-          rect,
-          activeSet.contains(note) ? activeFill : whiteFill,
-        );
-        canvas.drawRect(rect, strokePaint);
-        whiteIndex++;
-      }
-    }
-
-    final blackHeight = size.height * 0.6;
-    final blackWidth = keyWidth * 0.62;
-    const blackOffsets = <int, double>{
-      1: 0.68,
-      3: 1.68,
-      6: 3.68,
-      8: 4.68,
-      10: 5.68,
-    };
-    for (var octave = 0; octave < octaves; octave++) {
-      for (final pitch in _blackPitchClasses) {
-        final note = octave * 12 + pitch;
-        final left = (octave * 7 + blackOffsets[pitch]!) * keyWidth;
-        final rect = Rect.fromLTWH(left, 0, blackWidth, blackHeight);
-        canvas.drawRect(
-          rect,
-          activeSet.contains(note) ? activeFill : blackFill,
-        );
-        canvas.drawRect(rect, strokePaint);
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _KeyboardDiagramPainter oldDelegate) {
-    return oldDelegate.keys != keys ||
-        oldDelegate.lineColor != lineColor ||
-        oldDelegate.activeColor != activeColor;
   }
 }
 

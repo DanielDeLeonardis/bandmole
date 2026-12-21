@@ -8,7 +8,9 @@ import 'package:bandmole/src/features/data_transfer/presentation/widgets/conflic
 import 'package:bandmole/src/features/lyrics_scroller/presentation/providers/auto_scrollable_text_provider.dart';
 import 'package:bandmole/src/features/metadata/presentation/providers/metadata_preferences_provider.dart';
 import 'package:bandmole/src/features/preferences/presentation/providers/app_themes_provider.dart';
+import 'package:bandmole/src/features/song_charts/domain/chord_instrument.dart';
 import 'package:bandmole/src/features/song_charts/presentation/providers/song_charts_controller.dart';
+import 'package:bandmole/src/features/song_charts/presentation/widgets/instrument_l10n.dart';
 import 'package:bandmole/src/features/song_groups/presentation/providers/gigs_controller.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -228,6 +230,8 @@ class _DataTransferViewState extends ConsumerState<DataTransferView>
         return l10n.dataTransferCategoryGigs;
       case DataTransferCategory.favorites:
         return l10n.dataTransferCategoryFavorites;
+      case DataTransferCategory.customTunings:
+        return l10n.dataTransferCategoryCustomTunings;
       case DataTransferCategory.customDirectives:
         return l10n.dataTransferCategoryDirectives;
       case DataTransferCategory.settings:
@@ -258,10 +262,25 @@ class _DataTransferViewState extends ConsumerState<DataTransferView>
             .map(
               (chart) => (
                 key: DataTransferBundle.favoriteKey(chart),
-                label: '${chart.chordName} (${chart.instrument.id})',
+                label:
+                    '${chart.chordName} (${localizedInstrumentName(l10n, chart.instrument)})',
                 subtitle: chart.voicingName,
               ),
             )
+            .toList(growable: false);
+      case DataTransferCategory.customTunings:
+        return bundle.customTunings
+            .map((tuning) {
+              final instrument = ChordInstrument.tryFromId(tuning.instrumentId);
+              final instrumentLabel = instrument != null
+                  ? localizedInstrumentName(l10n, instrument)
+                  : tuning.instrumentId;
+              return (
+                key: tuning.id,
+                label: '${tuning.name} ($instrumentLabel)',
+                subtitle: tuning.displayNotesWithOctaves,
+              );
+            })
             .toList(growable: false);
       case DataTransferCategory.customDirectives:
         return bundle.customDirectives
@@ -313,6 +332,8 @@ class _DataTransferViewState extends ConsumerState<DataTransferView>
         return selection.gigIds.contains(key);
       case DataTransferCategory.favorites:
         return selection.favoriteKeys.contains(key);
+      case DataTransferCategory.customTunings:
+        return selection.customTuningIds.contains(key);
       case DataTransferCategory.customDirectives:
         return selection.customDirectives.contains(key);
       case DataTransferCategory.settings:

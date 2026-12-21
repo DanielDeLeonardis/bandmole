@@ -4,9 +4,11 @@ import 'package:bandmole/main.dart';
 import 'package:bandmole/src/core/data/sqlite_app_settings_repository.dart';
 import 'package:bandmole/src/core/providers/bandmole_database_provider.dart';
 import 'package:bandmole/src/features/song_charts/data/sqlite_chord_chart_favorites_repository.dart';
+import 'package:bandmole/src/features/song_charts/data/sqlite_instrument_tuning_repository.dart';
 import 'package:bandmole/src/features/song_charts/domain/chord_instrument.dart';
 import 'package:bandmole/src/features/song_charts/presentation/views/charts_panel_view.dart';
 import 'package:bandmole/src/features/song_charts/presentation/widgets/chord_diagram_widget.dart';
+import 'package:bandmole/src/core/widgets/keyboard_diagram_painter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -181,13 +183,36 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Switch to Bass Guitar and verify slash chord generation
-      await tester.tap(find.text('Bass Guitar'));
+      // Switch to Bass Guitar via grouped instrument picker and verify slash chord generation
+      await tester.tap(
+        find.byKey(const ValueKey<String>('charts_instrument_selector')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const ValueKey<String>('instrument_option_bass')),
+      );
       await tester.pumpAndSettle();
       expect(find.text('Tuning: E A D G'), findsOneWidget);
 
       await enterSearchQuery('C/G');
       expect(find.textContaining('chart(s) for C/G'), findsOneWidget);
+
+      // Switch to Piano / Keyboard and verify interactive keyboard diagram renders
+      await tester.tap(
+        find.byKey(const ValueKey<String>('charts_instrument_selector')),
+      );
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey<String>('charts_instrument_filter_input')),
+        'piano',
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const ValueKey<String>('instrument_option_piano')),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Standard Keyboard'), findsOneWidget);
+      expect(find.byType(KeyboardDiagramWidget), findsWidgets);
 
       // Focus inside ChartsPanelView and switch back to Guitar via Alt+1 keyboard shortcut
       await tester.tap(find.byKey(const ValueKey<String>('charts_search_input')));
@@ -198,6 +223,30 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Tuning: E A D G B E'), findsOneWidget);
 
+      // Switch Guitar to Drop D tuning and create a custom tuning persisted in SQLite v3
+      await tester.tap(
+        find.byKey(const ValueKey<String>('charts_tuning_selector')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Drop D').last);
+      await tester.pumpAndSettle();
+      expect(find.text('Tuning: D A D G B E'), findsOneWidget);
+
+      await tester.tap(
+        find.byKey(const ValueKey<String>('charts_manage_tunings_button')),
+      );
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey<String>('custom_tuning_name_input')),
+        'Stage Custom',
+      );
+      await tester.tap(
+        find.byKey(const ValueKey<String>('custom_tuning_save_button')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Close'));
+      await tester.pumpAndSettle();
+
       // Reopen unified SQLite database from disk to verify persistence across restart
       await tester.pumpWidget(const SizedBox.shrink());
       await unifiedDb.close();
@@ -206,6 +255,9 @@ void main() {
         openDatabase: () => unifiedDb.database,
       );
       final reopenedSettings = SqliteAppSettingsRepository(
+        openDatabase: () => unifiedDb.database,
+      );
+      final reopenedTunings = SqliteInstrumentTuningRepository.shared(
         openDatabase: () => unifiedDb.database,
       );
 
@@ -220,6 +272,10 @@ void main() {
       expect(persistedUkulele.length, 1);
       expect(persistedUkulele.single.chordName, 'G7#9');
       expect(await reopenedSettings.getBool('song_charts_left_handed'), isTrue);
+      final customTunings = await reopenedTunings.loadCustomTunings(
+        instrumentId: 'guitar',
+      );
+      expect(customTunings.map((t) => t.name), contains('Stage Custom'));
     },
   );
 }
