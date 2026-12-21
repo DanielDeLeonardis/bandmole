@@ -133,11 +133,13 @@ BandMole currently supports 32 core directives in `ChordProDocument.supportedDir
      - Side-by-side or toggled before/after preview so the user can uncheck any heuristic before clicking **Apply Conversion**.
 
 ### Success Criteria (Phase 3)
-- [ ] Plain-text sheets containing chord definitions, metadata headers, `Intro`, `Verse`, `Pre-Chorus`, `Chorus`, `Bridge`, `Instrumental`/`Break`/`Solo`, `Outro`, and ASCII tab blocks convert into valid, cleanly closed ChordPro 6.101 directives without corrupting lyrics or tab lines.
-- [ ] High-fret plain-text chord definitions (e.g., `B: x24442`, `A: 577655`) normalize accurately to `{define}` with valid `base-fret` and relative fret numbers.
-- [ ] Ambiguous lines (e.g., single-word lyrics `"A"` or `"Am"`) are never silently mangled and are reported clearly in `ConversionPreviewDialog`.
-- [ ] Plain-text `.txt` source remains untouched on disk; saving still writes a separate `.chopro` with overwrite confirmation.
-- [ ] Unit tests cover every section type, chord definition format, tab block, edge case (unclosed sections, consecutive blank lines, CRLF), and `ConversionPreviewDialog` interactions with **≥ 90%** branch coverage.
+> **Status:** Implemented & verified, including Phase 3 hardening (`TD-15`–`TD-17`) (`flutter analyze --no-pub`: 0 issues; `flutter test --no-pub --coverage --branch-coverage`: 323/323 tests passing; `tool/check_coverage.dart`: 94.6% overall tracked branch coverage with `chordpro_editor` 93.6%, `text_to_chordpro_converter.dart` 94.5%, `conversion_preview_dialog.dart` 95.9%; `integration_test/chordpro_editor_test.dart -d windows`: 2/2 passing; `flutter build web --no-pub`: passing).
+
+- [x] Plain-text sheets containing chord definitions, metadata headers, `Intro`, `Verse`, `Pre-Chorus`, `Chorus` (and chorus recall), `Bridge`, `Instrumental`/`Break`/`Solo`, `Outro`, structured chord grids/barlines, and ASCII tab blocks convert into valid, cleanly closed ChordPro 6.101 directives without corrupting lyrics or tab lines.
+- [x] High-fret plain-text chord definitions (e.g., `B: x24442`, `A: 577655`) normalize accurately to `{define}` with valid `base-fret` and relative fret numbers.
+- [x] Ambiguous lines (e.g., single-word lyrics `"A"` or `"Am"`) are never silently mangled and are reported clearly in `ConversionPreviewDialog`.
+- [x] Plain-text `.txt` source remains untouched on disk; saving still writes a separate `.chopro` with overwrite confirmation.
+- [x] Unit tests cover every section type, chord definition format, tab block, edge case (unclosed sections, consecutive blank lines, CRLF), and `ConversionPreviewDialog` interactions with **≥ 90%** branch coverage.
 
 ---
 

@@ -2338,6 +2338,78 @@ abstract class AppLocalizations {
   /// **'Editor palette collapsed'**
   String get dataTransferSettingPaletteCollapsed;
 
+  /// No description provided for @conversionPreviewTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Convert to ChordPro'**
+  String get conversionPreviewTitle;
+
+  /// No description provided for @conversionPreviewSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Review detected elements before converting. Your original .txt file remains untouched on disk.'**
+  String get conversionPreviewSubtitle;
+
+  /// No description provided for @conversionCategoryMetadata.
+  ///
+  /// In en, this message translates to:
+  /// **'Metadata headers ({count})'**
+  String conversionCategoryMetadata(int count);
+
+  /// No description provided for @conversionCategoryChordDefs.
+  ///
+  /// In en, this message translates to:
+  /// **'Chord definitions ({count})'**
+  String conversionCategoryChordDefs(int count);
+
+  /// No description provided for @conversionCategorySections.
+  ///
+  /// In en, this message translates to:
+  /// **'Sections wrapped ({count})'**
+  String conversionCategorySections(int count);
+
+  /// No description provided for @conversionCategoryTablature.
+  ///
+  /// In en, this message translates to:
+  /// **'Tablature blocks ({count})'**
+  String conversionCategoryTablature(int count);
+
+  /// No description provided for @conversionCategoryChords.
+  ///
+  /// In en, this message translates to:
+  /// **'Chords & grids ({count})'**
+  String conversionCategoryChords(int count);
+
+  /// No description provided for @conversionAmbiguousNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 ambiguous line left unchanged (line {lines})} other{{count} ambiguous lines left unchanged (lines {lines})}}'**
+  String conversionAmbiguousNotice(int count, String lines);
+
+  /// No description provided for @conversionNoChangesDetected.
+  ///
+  /// In en, this message translates to:
+  /// **'No structural changes detected; applying unlocks ChordPro editing.'**
+  String get conversionNoChangesDetected;
+
+  /// No description provided for @conversionTabBefore.
+  ///
+  /// In en, this message translates to:
+  /// **'Original'**
+  String get conversionTabBefore;
+
+  /// No description provided for @conversionTabAfter.
+  ///
+  /// In en, this message translates to:
+  /// **'Converted ChordPro'**
+  String get conversionTabAfter;
+
+  /// No description provided for @conversionApplyAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply Conversion'**
+  String get conversionApplyAction;
+
   /// No description provided for @outlineSongsInFile.
   ///
   /// In en, this message translates to:

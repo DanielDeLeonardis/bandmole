@@ -135,7 +135,11 @@ void main() {
       await tester.pumpAndSettle();
 
       await tester.tap(find.text('Convert to ChordPro'));
-      await tester.pump();
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const ValueKey<String>('conversion_apply_button')),
+      );
+      await tester.pumpAndSettle();
       await tester.enterText(
         find.byKey(const ValueKey<String>('chordpro_source')),
         '{title: Converted}\n{scroll_speed: 8}\n{start_of_verse}\n[C]Hello\n{end_of_verse}\n\n{start_of_chorus}\n[G]World\n{end_of_chorus}',
@@ -268,7 +272,11 @@ void main() {
       );
       await tester.pumpAndSettle();
       await tester.tap(find.text('Convert to ChordPro'));
-      await tester.pump();
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const ValueKey<String>('conversion_apply_button')),
+      );
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey<String>('chordpro_save')));
       await tester.pumpAndSettle();
 
@@ -395,6 +403,10 @@ void main() {
       );
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey<String>('chordpro_convert')));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const ValueKey<String>('conversion_apply_button')),
+      );
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey<String>('chordpro_save')));
       await waitForFinder(tester, find.text('Song saved.'));

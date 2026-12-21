@@ -326,6 +326,10 @@ void main() {
     // then save as a separate .chopro file.
     await tester.tap(find.byKey(const ValueKey<String>('chordpro_convert')));
     await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(const ValueKey<String>('conversion_apply_button')),
+    );
+    await tester.pumpAndSettle();
     expect(sourceField.controller!.text, contains('{start_of_verse: Verse}'));
     expect(sourceField.controller!.text, contains("[G]Don't stop"));
     expect(

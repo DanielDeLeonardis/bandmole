@@ -131,8 +131,17 @@ void main() {
       expect(find.byKey(const ValueKey<String>('chordpro_convert')), findsOneWidget);
       expect(find.byKey(const ValueKey<String>('editor_more_actions')), findsOneWidget);
 
-      // Convert in compact mode, then open overflow menu to trigger Charts picker without overflow
+      // Convert in compact mode (via ConversionPreviewDialog), then open overflow menu to trigger Charts picker without overflow
       await tester.tap(find.byKey(const ValueKey<String>('chordpro_convert')));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(
+        find.byKey(const ValueKey<String>('conversion_preview_dialog')),
+        findsOneWidget,
+      );
+      await tester.tap(
+        find.byKey(const ValueKey<String>('conversion_apply_button')),
+      );
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey<String>('editor_more_actions')));
       await tester.pumpAndSettle();

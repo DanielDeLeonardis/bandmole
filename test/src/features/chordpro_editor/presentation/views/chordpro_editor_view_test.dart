@@ -136,6 +136,30 @@ void main() {
 
       await tester.tap(find.text('Convert to ChordPro'));
       await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey<String>('conversion_preview_dialog')),
+        findsOneWidget,
+      );
+      // Cancel keeps plain-text source read-only.
+      await tester.tap(
+        find.byKey(const ValueKey<String>('conversion_cancel_button')),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<TextField>(
+              find.byKey(const ValueKey<String>('chordpro_source')),
+            )
+            .readOnly,
+        isTrue,
+      );
+
+      await tester.tap(find.text('Convert to ChordPro'));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const ValueKey<String>('conversion_apply_button')),
+      );
+      await tester.pumpAndSettle();
 
       expect(
         find.text('Converted with 1 line(s) left unchanged for review.'),
