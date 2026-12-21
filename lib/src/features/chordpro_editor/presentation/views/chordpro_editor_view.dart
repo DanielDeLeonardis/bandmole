@@ -8,12 +8,14 @@ import 'package:bandmole/src/features/chordpro_editor/domain/chordpro_document.d
 import 'package:bandmole/src/features/chordpro_editor/domain/chordpro_preferences_repository.dart';
 import 'package:bandmole/src/features/chordpro_editor/domain/chordpro_song_store.dart';
 import 'package:bandmole/src/features/chordpro_editor/domain/text_compatibility_scanner.dart';
+import 'package:bandmole/src/features/chordpro_editor/domain/text_to_chordpro_converter.dart';
 import 'package:bandmole/src/features/chordpro_editor/presentation/providers/chordpro_preferences_provider.dart';
 import 'package:bandmole/src/features/chordpro_editor/presentation/providers/chordpro_song_store_provider.dart';
 import 'package:bandmole/src/features/chordpro_editor/presentation/widgets/character_compatibility_dialog.dart';
 import 'package:bandmole/src/features/chordpro_editor/presentation/widgets/chordpro_editor_dialogs.dart';
 import 'package:bandmole/src/features/chordpro_editor/presentation/widgets/chordpro_outline_panel.dart';
 import 'package:bandmole/src/features/chordpro_editor/presentation/widgets/chordpro_palettes.dart';
+import 'package:bandmole/src/features/chordpro_editor/presentation/widgets/conversion_preview_dialog.dart';
 import 'package:bandmole/src/features/lyrics_scroller/data/song_asset_loader.dart';
 import 'package:bandmole/src/features/lyrics_scroller/domain/song_formatting.dart';
 import 'package:bandmole/src/features/lyrics_scroller/presentation/widgets/song_text_renderer.dart';
@@ -279,17 +281,23 @@ class _ChordProEditorViewState extends ConsumerState<ChordProEditorView>
     _editorFocus.requestFocus();
   }
 
-  void _convertPlainText() {
-    final result = ChordProDocument.convertDetailed(_textController.text);
-    _textController.text = result.document.text;
+  Future<void> _convertPlainText() async {
+    final l10n = _l10n;
+    final summary = await showDialog<TextToChordProConversionSummary>(
+      context: context,
+      builder: (_) => ConversionPreviewDialog(
+        sourceText: _textController.text,
+        l10n: l10n,
+      ),
+    );
+    if (!mounted || summary == null) return;
+    _textController.text = summary.document.text;
     setState(() {
       _converted = true;
       _plainTextRepaired = false;
     });
-    if (result.ambiguousLines.isNotEmpty) {
-      _showMessage(
-        _l10n.editorConversionAmbiguous(result.ambiguousLines.length),
-      );
+    if (summary.ambiguousLines.isNotEmpty) {
+      _showMessage(l10n.editorConversionAmbiguous(summary.ambiguousLines.length));
     }
     _editorFocus.requestFocus();
   }

@@ -830,5 +830,33 @@ class EnglishAppLocalizations extends AppLocalizations {
   @override
   String get dataTransferSettingPaletteCollapsed => 'Editor palette collapsed';
   @override
+  String get conversionPreviewTitle => 'Convert to ChordPro';
+  @override
+  String get conversionPreviewSubtitle =>
+      'Review detected elements before converting. Your original .txt file remains untouched on disk.';
+  @override
+  String conversionCategoryMetadata(int count) => 'Metadata headers ($count)';
+  @override
+  String conversionCategoryChordDefs(int count) => 'Chord definitions ($count)';
+  @override
+  String conversionCategorySections(int count) => 'Sections wrapped ($count)';
+  @override
+  String conversionCategoryTablature(int count) => 'Tablature blocks ($count)';
+  @override
+  String conversionCategoryChords(int count) => 'Chords & grids ($count)';
+  @override
+  String conversionAmbiguousNotice(int count, String lines) => count == 1
+      ? '1 ambiguous line left unchanged (line $lines)'
+      : '$count ambiguous lines left unchanged (lines $lines)';
+  @override
+  String get conversionNoChangesDetected =>
+      'No structural changes detected; applying unlocks ChordPro editing.';
+  @override
+  String get conversionTabBefore => 'Original';
+  @override
+  String get conversionTabAfter => 'Converted ChordPro';
+  @override
+  String get conversionApplyAction => 'Apply Conversion';
+  @override
   String get outlineSongsInFile => 'Songs in file';
 }

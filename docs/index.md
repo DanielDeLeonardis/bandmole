@@ -28,6 +28,7 @@
 | **Song Library & Lyrics Performance** | Implemented & verified | Implemented; emulator verified | Implemented (FS Access / `webkitdirectory`) | `integration_test/song_library_and_playback_test.dart` |
 | **Gigs & Sets (Set Mode)** | Implemented & verified | Implemented | Implemented (`localStorage` + quota retry) | `integration_test/gigs_and_sets_test.dart` |
 | **ChordPro Editor & Full 6.101 Palettes (Phase 2)** | Implemented & verified | Implemented; physical SAF write sign-off open | Implemented (write-through / session-only) | `integration_test/chordpro_editor_test.dart` |
+| **Smart Text-to-ChordPro Conversion (Phase 3)** | Implemented & verified | Implemented; physical SAF write sign-off open | Implemented (`TextToChordProConverter` + `ConversionPreviewDialog`) | `integration_test/chordpro_editor_test.dart` |
 | **Character Hygiene & Guided Repair (Phase 1)** | Implemented & verified | Implemented; physical SAF write sign-off open | Implemented (UTF-16/CP1252/syntax/line-ending repair) | `integration_test/chordpro_editor_test.dart` |
 | **Song Charts (Guitar, Bass, Ukulele)** | Implemented & verified | Implemented | Implemented | `integration_test/song_charts_test.dart` |
 | **Metadata Import (MusicBrainz)** | Implemented & verified | Implemented; live HTTPS sign-off open | Implemented (Fetch-safe headers; CORS check open) | `integration_test/metadata_import_test.dart` |

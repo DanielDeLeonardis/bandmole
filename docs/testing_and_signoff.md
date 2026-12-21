@@ -9,7 +9,7 @@
 ## 1. Automated Test Suite
 
 ### Unit & Widget Tests (`test/`)
-- **Current baseline**: **309 / 309** unit and widget tests passing.
+- **Current baseline**: **323 / 323** unit and widget tests passing.
 - **Test isolation**: `bandMoleDatabaseProvider` returns `null` under `flutter test`, so unit/widget tests use in-memory `SharedPreferences` or temporary SQLite databases and never touch the developer's AppData `bandmole.db`.
 - **Shared helpers**:
   - [test_app.dart](../test/helpers/test_app.dart) — localized `MaterialApp` wrapper exercising generated `AppLocalizationsEn`.
@@ -26,12 +26,12 @@ Run locally via `powershell -ExecutionPolicy Bypass -File tool/coverage.ps1` (or
 | `lyrics_scroller` | 94.2% (`615/653`) |
 | `preferences` | 96.4% (`27/28`) |
 | `song_groups` | 96.1% (`439/457`) |
-| `chordpro_editor` | 93.4% (`753/806`) |
+| `chordpro_editor` | 93.6% (`969/1035`) |
 | `song_charts` | 94.7% (`486/513`) |
 | `metadata` | 96.3% (`490/509`) |
 | `data_transfer` | 94.4% (`561/594`) |
 | `navigation` | 100.0% (`14/14`) |
-| **Overall Tracked** | **94.6% (`3839/4058`)** |
+| **Overall Tracked** | **94.6% (`4055/4287`)** |
 
 ### Functional Integration Suites (`integration_test/`)
 All integration suites run against isolated temporary unified `BandMoleDatabase` instances ([integration_test_helpers.dart](../integration_test/helpers/integration_test_helpers.dart)) with Windows-safe file-read and teardown retries:

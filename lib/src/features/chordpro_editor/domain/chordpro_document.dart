@@ -1,4 +1,5 @@
 import 'package:bandmole/src/features/chordpro_editor/domain/chordpro_directive_catalog.dart';
+import 'package:bandmole/src/features/chordpro_editor/domain/text_to_chordpro_converter.dart';
 import 'package:bandmole/src/features/lyrics_scroller/domain/song_formatting.dart';
 
 class ChordProSongSlice {
@@ -57,10 +58,12 @@ class ChordProConversionResult {
   const ChordProConversionResult({
     required this.document,
     this.ambiguousLines = const <int>[],
+    this.summary,
   });
 
   final ChordProDocument document;
   final List<int> ambiguousLines;
+  final TextToChordProConversionSummary? summary;
 }
 
 class ChordProDocument {
@@ -72,21 +75,11 @@ class ChordProDocument {
   static Set<String> get builtInDirectiveAliases =>
       ChordProDirectiveCatalog.allAliases;
 
-  static const Set<String> _ambiguousInlineChords = <String>{'A', 'Am'};
-
   static final RegExp _lineBreak = RegExp(r'\r\n|\r|\n');
   static final RegExp _directive = RegExp(
     r'^\s*\{([A-Za-z_][\w-]*!?)(?:(?::\s*|\s+)(.*?))?\}\s*$',
   );
-  static final RegExp _chord = RegExp(
-    r'^(?:N\.?C\.?|[A-G](?:#|b)?(?:(?:maj|min|dim|aug|sus|add|m|M|\+|°|ø)?(?:[245679]|11|13)?)*(?:(?:sus|add)[249]|(?:[#b+-](?:5|9|11|13))|\([^)]+\))*(?:/[A-G](?:#|b)?)?)$',
-  );
-  static final RegExp _tokens = RegExp(r'\S+');
   static final RegExp _inlineChordAnnotation = RegExp(r'\[([^\]]+)\]');
-  static final RegExp _plainSectionHeader = RegExp(
-    r'^\s*(?:\[\s*(verse|chorus|bridge)(?:\s+[^\]\r\n]+)?\s*\]|(verse|chorus|bridge)(?:\s+[0-9a-zA-Z]+)?\s*:)\s*$',
-    caseSensitive: false,
-  );
   static final RegExp _labelAttribute = RegExp(
     "label\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)'|(\\S+))",
     caseSensitive: false,
@@ -518,180 +511,20 @@ class ChordProDocument {
     return trimmed.replaceAll('"', '').replaceAll("'", '').trim();
   }
 
-  static bool _isChordToken(String token) {
-    if (token.isEmpty) return false;
-    return _chord.hasMatch(token);
-  }
+  static ChordProDocument convert(
+    String source, {
+    TextToChordProOptions options = const TextToChordProOptions(),
+  }) => convertDetailed(source, options: options).document;
 
-  static bool _isChordOnlyLine(List<RegExpMatch> tokens) {
-    if (tokens.isEmpty) return false;
-    if (!tokens.every((match) => _isChordToken(match.group(0)!))) {
-      return false;
-    }
-    if (tokens.length == 1 && _ambiguousInlineChords.contains(tokens.first.group(0))) {
-      return false;
-    }
-    return true;
-  }
-
-  static int _visualColumn(String line, int charIndex) {
-    var col = 0;
-    for (var i = 0; i < charIndex && i < line.length; i++) {
-      col += line[i] == '\t' ? 4 : 1;
-    }
-    return col;
-  }
-
-  static int _charIndexForVisualColumn(String line, int targetColumn) {
-    var col = 0;
-    for (var i = 0; i < line.length; i++) {
-      if (col >= targetColumn) return i;
-      col += line[i] == '\t' ? 4 : 1;
-    }
-    return line.length;
-  }
-
-  static ChordProDocument convert(String source) =>
-      convertDetailed(source).document;
-
-  static ChordProConversionResult convertDetailed(String source) {
-    final doc = ChordProDocument(source);
-    final ending = doc.lineEnding;
-    final lines = doc.lines;
-    final output = <String>[];
-    final ambiguousLines = <int>[];
-    String? openSectionKind;
-
-    void closeOpenSection() {
-      if (openSectionKind != null) {
-        output.add('{end_of_$openSectionKind}');
-        openSectionKind = null;
-      }
-    }
-
-    for (var index = 0; index < lines.length; index++) {
-      final line = lines[index];
-      final trimmed = line.trim();
-
-      if (trimmed.isEmpty) {
-        output.add(line);
-        continue;
-      }
-
-      if (trimmed.startsWith('#') || _directive.hasMatch(line)) {
-        output.add(line);
-        continue;
-      }
-
-      final sectionMatch = _plainSectionHeader.firstMatch(line);
-      if (sectionMatch != null) {
-        closeOpenSection();
-        final kind = (sectionMatch.group(1) ?? sectionMatch.group(2)!)
-            .toLowerCase();
-        var label = trimmed;
-        if (label.startsWith('[') && label.endsWith(']')) {
-          label = label.substring(1, label.length - 1).trim();
-        } else if (label.endsWith(':')) {
-          label = label.substring(0, label.length - 1).trim();
-        }
-        output.add('{start_of_$kind: $label}');
-        openSectionKind = kind;
-        continue;
-      }
-
-      final tokens = _tokens.allMatches(line).toList();
-      final isChordLine = _isChordOnlyLine(tokens);
-
-      if (isChordLine) {
-        final hasNext = index + 1 < lines.length;
-        final nextLine = hasNext ? lines[index + 1] : '';
-        final nextTrimmed = nextLine.trim();
-        final nextTokens = _tokens.allMatches(nextLine).toList();
-        final nextIsChordLine = _isChordOnlyLine(nextTokens);
-        final nextIsDirectiveOrComment =
-            nextTrimmed.startsWith('#') ||
-            _directive.hasMatch(nextLine) ||
-            _plainSectionHeader.hasMatch(nextLine);
-
-        final canMergeAboveLyric =
-            hasNext &&
-            nextTrimmed.isNotEmpty &&
-            !nextIsChordLine &&
-            !nextIsDirectiveOrComment &&
-            !nextLine.contains('[') &&
-            _visualColumn(line, tokens.first.start) <=
-                _visualColumn(nextLine, nextLine.length) + 4;
-
-        if (canMergeAboveLyric) {
-          var lyric = lines[++index];
-          final trailingChords = <String>[];
-          final lyricVisualLength = _visualColumn(lyric, lyric.length);
-          final inBounds = <RegExpMatch>[];
-          for (final token in tokens) {
-            final col = _visualColumn(line, token.start);
-            if (col > lyricVisualLength) {
-              trailingChords.add('[${token.group(0)}]');
-            } else {
-              inBounds.add(token);
-            }
-          }
-          for (final token in inBounds.reversed) {
-            final col = _visualColumn(line, token.start);
-            final offset = _charIndexForVisualColumn(lyric, col);
-            lyric = lyric.replaceRange(offset, offset, '[${token.group(0)}]');
-          }
-          if (trailingChords.isNotEmpty) {
-            final separator = lyric.isEmpty || lyric.endsWith(' ') ? '' : ' ';
-            lyric = '$lyric$separator${trailingChords.join(' ')}';
-          }
-          output.add(lyric);
-        } else {
-          final leadingSpaces = line.substring(0, tokens.first.start);
-          final chordList = tokens.map((m) => '[${m.group(0)}]').join(' ');
-          output.add('$leadingSpaces$chordList');
-        }
-        continue;
-      }
-
-      final chordTokens = tokens
-          .where((match) => _isChordToken(match.group(0)!))
-          .toList();
-      final unambiguousChords = chordTokens
-          .where((match) => !_ambiguousInlineChords.contains(match.group(0)))
-          .length;
-
-      if (!line.contains('[') &&
-          unambiguousChords >= 2 &&
-          chordTokens.length < tokens.length) {
-        var converted = line;
-        for (final token in chordTokens.reversed) {
-          converted = converted.replaceRange(
-            token.start,
-            token.end,
-            '[${token.group(0)}]',
-          );
-        }
-        output.add(converted.replaceAll(RegExp(r'\] +'), ']'));
-      } else {
-        if (!line.contains('[') && chordTokens.isNotEmpty) {
-          ambiguousLines.add(index + 1);
-        }
-        output.add(line);
-      }
-    }
-
-    if (openSectionKind != null) {
-      final trailingBlanks = <String>[];
-      while (output.isNotEmpty && output.last.trim().isEmpty) {
-        trailingBlanks.add(output.removeLast());
-      }
-      closeOpenSection();
-      output.addAll(trailingBlanks.reversed);
-    }
-
+  static ChordProConversionResult convertDetailed(
+    String source, {
+    TextToChordProOptions options = const TextToChordProOptions(),
+  }) {
+    final summary = TextToChordProConverter.convert(source, options: options);
     return ChordProConversionResult(
-      document: ChordProDocument(output.join(ending)),
-      ambiguousLines: List<int>.unmodifiable(ambiguousLines),
+      document: summary.document,
+      ambiguousLines: summary.ambiguousLines,
+      summary: summary,
     );
   }
 }

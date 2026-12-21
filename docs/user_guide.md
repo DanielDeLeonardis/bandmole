@@ -167,7 +167,13 @@ Open the **ChordPro Editor** from the top toolbar using **New ChordPro song** (c
 
 When you open a plain-text `.txt` file in the editor:
 - The source remains **read-only** with a clear banner: *"Plain-text source is read-only until you choose Convert to ChordPro."*
-- Click **Convert to ChordPro** in the toolbar to conservatively convert chords above lyrics, separate-line chords, inline chords, and explicit `[Verse]`/`[Chorus]`/`[Bridge]` headers into ChordPro syntax (flagging any ambiguous lines rather than guessing).
+- Click **Convert to ChordPro** in the toolbar to open the interactive **Conversion Preview** dialog. BandMole conservatively detects:
+  - **Metadata headers** at the top of the file (including Unicode first-line `Title - Artist` headings such as `I Feel The Earth Move - Carole King`, colon-less `Capo 2` / `Key of G`, plus `Title:`, `Artist:` / `By:`, `Key:`, `Capo:`, `Tempo:` / `BPM:`, `Time:`, `Tuning:`, etc.)
+  - **Plain-text chord definitions** (such as `G: 320003`, `Am = x02210`, `Fmaj7 (xx3210)`, `C: 0003`, optional `Chords:` / `Chords Used:` headings, and high-fret shapes like `B: x24442` or `A: 577655` normalized automatically to `{define: ... base-fret N frets ...}`)
+  - **Song sections** (`Intro`, `Verse`, `Pre-Chorus`, `Chorus` & smart `{chorus}` recall, `Bridge` / `Middle 8`, `Instrumental` / `Break` / `Solo` / `Interlude`, `Outro` / `Coda` / `Tag`—including inline chord progressions after `:` or spaced `-`)
+  - **ASCII tablature blocks** (`e|---`…`E|---` or 4-string staves wrapped verbatim in `{start_of_tab}`…`{end_of_tab}`, while preserving tuning rows like `E A D G B E` above tabs)
+  - **Structured chord grids** (`| G . D . | Em . C . |` wrapped in `{start_of_grid}`…`{end_of_grid}`), **bar-line and dash/slash progressions** (`| G | D | Em | C |`, `G - D - Em - C`), and **chords above lyrics** (flagging any ambiguous single-word lines like `A` or `Am` rather than guessing)
+- Toggle any detected category chip on or off while inspecting the live diff-highlighted **Original** vs **Converted ChordPro** preview (inserted directives and converted chord lines are highlighted, and clickable ambiguous-line chips scroll straight to each flagged line), then click **Apply Conversion** (or **Cancel** to stay in read-only mode).
 - Saving writes a **separate `.chopro` file** alongside your original `.txt` file, leaving the original `.txt` completely untouched!
 
 ![Plain-text song open in read-only mode inside ChordPro Editor with Convert to ChordPro action](screenshots/editor_plain_text_convert.png)
