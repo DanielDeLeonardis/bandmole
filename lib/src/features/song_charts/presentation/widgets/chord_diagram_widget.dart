@@ -1,6 +1,7 @@
 import 'package:bandmole/src/core/widgets/fretboard_diagram_painter.dart';
 import 'package:bandmole/src/core/widgets/keyboard_diagram_painter.dart';
 import 'package:bandmole/src/features/song_charts/domain/chord_chart.dart';
+import 'package:bandmole/src/features/song_charts/domain/parsed_chord.dart';
 import 'package:flutter/material.dart';
 
 class ChordDiagramWidget extends StatelessWidget {
@@ -22,15 +23,16 @@ class ChordDiagramWidget extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (chart.isKeyboard) {
+      final parsed = ParsedChord.tryParse(chart.chordName);
       final preferFlats =
-          chart.notes.any((note) => note.contains('b')) ||
-          chart.chordName.contains('b') ||
-          chart.chordName.contains('♭');
+          parsed?.preferFlats ?? chart.notes.any((note) => note.contains('b'));
+      final isThreeOctave = chart.keys.any((k) => k >= 24);
+      final minWidth = isThreeOctave ? 220.0 : 180.0;
       return KeyboardDiagramWidget(
         keys: chart.keys,
         rootPitchClass: chart.rootPitchClass,
         preferFlats: preferFlats,
-        width: width < 180 ? 180 : width,
+        width: width < minWidth ? minWidth : width,
         height: height > 112 ? 104 : height,
       );
     }

@@ -943,4 +943,70 @@ class EnglishAppLocalizations extends AppLocalizations {
   @override
   String get dataTransferSettingSelectedTunings =>
       'Selected instrument tunings';
+  @override
+  String get chartsBrowseChordsTooltip => 'Browse chord catalog';
+  @override
+  String get chartsShorthandHelpTooltip => 'Chord notation help';
+  @override
+  String get chartsShorthandHelpTitle => 'Chord Notation & Shorthand Help';
+  @override
+  String get chartsShorthandFilterHint =>
+      'Filter by name, shorthand, alias, or example...';
+  @override
+  String get chartsShorthandCopyTooltip => 'Copy chord example';
+  @override
+  String chartsShorthandCopied(String symbol) => 'Copied $symbol to clipboard.';
+  @override
+  String get chartsShorthandTryAction => 'Try';
+  @override
+  String get chartsShorthandInsertAction => 'Insert';
+  @override
+  String chartsShorthandAliasesLabel(String aliases) => 'Aliases: $aliases';
+  @override
+  String chartsShorthandIntervalsLabel(String intervals) =>
+      'Intervals: $intervals';
+  @override
+  String get chartsShorthandNoMatches =>
+      'No chord shorthand entries match your filter.';
+  @override
+  String get chartsCategoryAll => 'All';
+  @override
+  String get chartsCategoryTriads => 'Triads';
+  @override
+  String get chartsCategoryDiminished => 'Diminished & Half-Dim';
+  @override
+  String get chartsCategoryAugmentedAltered => 'Augmented & Altered 5ths';
+  @override
+  String get chartsCategorySeventhsSixths => 'Sevenths & Sixths';
+  @override
+  String get chartsCategoryExtended => 'Extended (9, 11, 13)';
+  @override
+  String get chartsCategorySuspendedAdded => 'Suspended & Added';
+  @override
+  String get chartsCategoryInversionsSlash => 'Inversions & Slash';
+  @override
+  String get chartsCategoryPolychords => 'Polychords';
+  @override
+  String get chartsInversionLabel => 'Inversion';
+  @override
+  String get chartsInversionAll => 'All';
+  @override
+  String get chartsInversionRoot => 'Root';
+  @override
+  String get chartsInversionFirst => '1st';
+  @override
+  String get chartsInversionSecond => '2nd';
+  @override
+  String get chartsInversionThird => '3rd';
+  @override
+  String get chartsPolychordUpperLabel => 'Upper';
+  @override
+  String get chartsPolychordLowerLabel => 'Lower';
+  @override
+  String get chartsVoicingPolychord => 'Polychord';
+  @override
+  String chartsVoicingPolychordAtFret(int fret) => 'Polychord (fret $fret)';
+  @override
+  String get chartsSelectCatalogSuggestion =>
+      'Select a matching chord from the list or press Enter.';
 }

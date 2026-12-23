@@ -1,6 +1,6 @@
 # Multi-Platform Support & Responsive Design
 
-> Last updated: 2026-12-21  
+> Last updated: 2026-12-23  
 > Application / Bundle ID: `com.bandmole.app` · Flutter `3.47.1` · Dart `^3.13.1`
 
 BandMole targets **Windows 10+** and **Android 10+** for first release, **Linux** and **Web** next, and maintains **macOS** and **iOS** runner configurations, security-scoped bookmarks, and CI build jobs.

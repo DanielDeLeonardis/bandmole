@@ -1403,6 +1403,9 @@ class BuiltInChordLibrary {
     if (instrument.isKeyboard) {
       return _lookupKeyboard(chord, instrument, activeTuning);
     }
+    if (chord.isPolychord) {
+      return const <ChordChart>[];
+    }
 
     final results = <ChordChart>[];
     final seenIds = <String>{};
@@ -1515,6 +1518,9 @@ class BuiltInChordLibrary {
     ChordInstrument instrument,
     InstrumentTuning tuning,
   ) {
+    if (chord.isPolychord) {
+      return _lookupKeyboardPolychord(chord, instrument, tuning);
+    }
     final orderedIntervals = chord.intervals.toList()..sort();
     final baseKeys = <int>[];
     final rootPc = chord.rootPitchClass;
@@ -1557,6 +1563,121 @@ class BuiltInChordLibrary {
         commonVoicingScore: 1.0,
       ),
     ];
+  }
+
+  List<ChordChart> _lookupKeyboardPolychord(
+    ParsedChord chord,
+    ChordInstrument instrument,
+    InstrumentTuning tuning,
+  ) {
+    final lower = chord.lowerChord!;
+    final upper = chord.upperChord!;
+    final lowerKeys = _stackChordKeysFromRoot(lower, startAtOrAbove: 0);
+    if (lowerKeys.isEmpty) return const <ChordChart>[];
+    final upperKeys = _stackChordKeysFromRoot(
+      upper,
+      startAtOrAbove: lowerKeys.last + 1,
+    );
+    if (upperKeys.length < upper.intervals.length) {
+      return const <ChordChart>[];
+    }
+
+    return <ChordChart>[
+      buildKeyboardPolychordChart(
+        chord: chord,
+        instrument: instrument,
+        tuning: tuning,
+        lowerKeys: lowerKeys,
+        upperKeys: upperKeys,
+        voicingName: 'Polychord',
+        source: ChordChartSource.builtIn,
+        commonVoicingScore: 1.0,
+      ),
+    ];
+  }
+
+  static List<int> _stackChordKeysFromRoot(
+    ParsedChord part, {
+    required int startAtOrAbove,
+    int maxKeyExclusive = 36,
+  }) {
+    final orderedIntervals = part.intervals.toList()..sort();
+    final keys = <int>[];
+    var floor = startAtOrAbove;
+    for (final interval in orderedIntervals) {
+      var key = (part.rootPitchClass + interval) % 12;
+      while (key < floor) {
+        key += 12;
+      }
+      if (key < maxKeyExclusive) {
+        keys.add(key);
+        floor = key + 1;
+      }
+    }
+    return keys;
+  }
+
+  static ChordChart buildKeyboardPolychordChart({
+    required ParsedChord chord,
+    required ChordInstrument instrument,
+    required InstrumentTuning tuning,
+    required List<int> lowerKeys,
+    required List<int> upperKeys,
+    required String voicingName,
+    required ChordChartSource source,
+    double commonVoicingScore = 0.9,
+  }) {
+    final lower = chord.lowerChord!;
+    final upper = chord.upperChord!;
+    final lowerSet = lowerKeys.toSet();
+    final combinedKeys = <int>{...lowerKeys, ...upperKeys}.toList()..sort();
+
+    final lowerNotes = lowerKeys
+        .map(
+          (k) => ChordInstrument.midiNoteName(
+            60 + k,
+            preferFlats: lower.preferFlats || chord.preferFlats,
+          ),
+        )
+        .toList(growable: false);
+    final upperNotes = upperKeys
+        .map(
+          (k) => ChordInstrument.midiNoteName(
+            60 + k,
+            preferFlats: upper.preferFlats || chord.preferFlats,
+          ),
+        )
+        .toList(growable: false);
+
+    final customIntervals = <String>[];
+    for (final key in combinedKeys) {
+      final pc = key % 12;
+      if (lowerSet.contains(key)) {
+        final semi = (pc - lower.rootPitchClass + 12) % 12;
+        customIntervals.add(
+          'L:${ParsedChord.intervalLabel(semi, chordIntervals: lower.intervals)}',
+        );
+      } else {
+        final semi = (pc - upper.rootPitchClass + 12) % 12;
+        customIntervals.add(
+          'U:${ParsedChord.intervalLabel(semi, chordIntervals: upper.intervals)}',
+        );
+      }
+    }
+
+    return buildKeyboardChart(
+      chord: chord,
+      instrument: instrument,
+      tuning: tuning,
+      keys: combinedKeys,
+      voicingName: voicingName,
+      voicingType: ChordVoicingType.polychord,
+      source: source,
+      commonVoicingScore: commonVoicingScore,
+      customIntervals: customIntervals,
+      polychordLowerLabel: '${lower.canonicalName}: ${lowerNotes.join(' ')}',
+      polychordUpperLabel: '${upper.canonicalName}: ${upperNotes.join(' ')}',
+    );
   }
 
   static Map<String, List<_BuiltInShape>> _openShapeTableFor(
@@ -1858,6 +1979,9 @@ class BuiltInChordLibrary {
     required ChordVoicingType voicingType,
     required ChordChartSource source,
     double commonVoicingScore = 0.9,
+    List<String>? customIntervals,
+    String? polychordLowerLabel,
+    String? polychordUpperLabel,
   }) {
     final sortedKeys = List<int>.of(keys)..sort();
     final notes = <String>[];
@@ -1912,8 +2036,11 @@ class BuiltInChordLibrary {
       fingers: const <int>[],
       keys: List<int>.unmodifiable(sortedKeys),
       rootPitchClass: chord.rootPitchClass,
+      lowestPitchClass: lowestPc,
+      polychordLowerLabel: polychordLowerLabel,
+      polychordUpperLabel: polychordUpperLabel,
       notes: List<String>.unmodifiable(notes),
-      intervals: List<String>.unmodifiable(intervals),
+      intervals: List<String>.unmodifiable(customIntervals ?? intervals),
       voicingName: voicingName,
       voicingType: voicingType,
       source: source,
@@ -1942,6 +2069,9 @@ class BuiltInChordLibrary {
     required ChordChartSource source,
     double? commonVoicingOverride,
     int referenceFret = 1,
+    List<String>? customIntervals,
+    String? polychordLowerLabel,
+    String? polychordUpperLabel,
   }) {
     final activeTuning =
         tuning ?? BuiltInInstrumentCatalog.defaultTuningFor(instrument);
@@ -2002,10 +2132,14 @@ class BuiltInChordLibrary {
       baseFret: baseFret,
       fingers: List<int>.unmodifiable(fingers),
       barres: List<ChordBarre>.unmodifiable(barres),
+      rootPitchClass: chord.rootPitchClass,
+      lowestPitchClass: lowestMidiPc ?? chord.rootPitchClass,
+      polychordLowerLabel: polychordLowerLabel,
+      polychordUpperLabel: polychordUpperLabel,
       stringNames: List<String>.unmodifiable(activeTuning.openStringNames),
       shortStringCapo: activeTuning.shortStringCapo,
       notes: List<String>.unmodifiable(notes),
-      intervals: List<String>.unmodifiable(intervals),
+      intervals: List<String>.unmodifiable(customIntervals ?? intervals),
       voicingName: voicingName,
       voicingType: resolvedVoicing.type,
       voicingFret: resolvedVoicing.fret,
@@ -2083,6 +2217,9 @@ class BuiltInChordLibrary {
     required ChordChartSource source,
     double? commonVoicingOverride,
     int referenceFret = 1,
+    List<String>? customIntervals,
+    String? polychordLowerLabel,
+    String? polychordUpperLabel,
   }) {
     final activeTuning =
         tuning ?? BuiltInInstrumentCatalog.defaultTuningFor(instrument);

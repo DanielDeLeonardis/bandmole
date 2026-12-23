@@ -37,8 +37,10 @@ class KeyboardDiagramPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final activeSet = keys.map((k) => ((k % 24) + 24) % 24).toSet();
-    final octaves = activeSet.any((k) => k >= 12) ? 2 : 1;
+    final activeSet = keys.where((k) => k >= 0 && k < 36).toSet();
+    final octaves = activeSet.any((k) => k >= 24)
+        ? 3
+        : (activeSet.any((k) => k >= 12) ? 2 : 1);
     final whiteCount = 7 * octaves;
     final keyWidth = size.width / whiteCount;
     final strokePaint = Paint()
@@ -69,13 +71,13 @@ class KeyboardDiagramPainter extends CustomPainter {
           isRoot ? rootFill : (isActive ? activeFill : whiteFill),
         );
         canvas.drawRect(rect, strokePaint);
-        if (showNoteLabels && isActive && keyWidth >= 10) {
+        if (showNoteLabels && isActive && keyWidth >= 8) {
           _drawLabel(
             canvas,
             ChordInstrument.pitchClassName(pitch, preferFlats: preferFlats),
             Offset(rect.center.dx, rect.bottom - 10),
             isRoot ? resolvedOnRoot : onActiveColor,
-            keyWidth < 14 ? 7.5 : 9.0,
+            keyWidth < 11 ? 6.5 : (keyWidth < 14 ? 7.5 : 9.0),
           );
         }
         whiteIndex++;

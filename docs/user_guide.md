@@ -193,24 +193,26 @@ Song files imported from older editors or word processors can contain UTF-16LE/U
 
 ---
 
-## 6. Chord Charts (Guitar, Bass Guitar & Ukulele)
+## 6. Chord Charts (12 Instruments, Alternate Tunings, Extended Harmony & Polychords)
 
-Open the **Charts** tab (or press the grid icon inside the ChordPro Editor) to search diagrams, voicings, and fingerings across **Guitar**, **Bass Guitar**, and **Ukulele**.
+Open the **Charts** tab (or press the grid icon inside the ChordPro Editor) to search diagrams, voicings, and fingerings across **12 instruments** and **33+ tunings**.
 
 ![Chord Charts showing Guitar search results for G with Built-in and Generated voicings, notes, intervals, frets, and fingerings](screenshots/chord_charts.png)
 
 ### Searching, Filtering & Mirroring
 
 1. **Select Instrument & Tuning:** Tap the grouped, searchable **Instrument Selector** button to choose from **12 instruments** (**Guitar 6- & 7-string**, **Bass Guitar 4- & 5-string**, **Ukulele & Baritone Ukulele**, **Mandolin**, **Banjo 5-string & 4-string Tenor**, **Cavaquinho / Cavaco**, **Irish Bouzouki**, and **Piano / Keyboard**)—or press **`Alt+1`**, **`Alt+2`**, **`Alt+3`** on desktop for Guitar, Bass Guitar, or Ukulele. On fretted instruments, pick any of **33 built-in alternate tunings** (e.g., Drop D, DADGAD, Open G, Low-G, Cross-A, Sawmill) in the **Tuning** dropdown right beside it, or click the tune icon to create, edit, or delete your own **4–7 string Custom Tunings**. Songs containing `{meta: tuning ...}` also surface a one-tap **Switch Charts** suggestion banner in performance view. Your active instrument and per-instrument tunings are remembered across sessions.
-2. **Search Chords:** Type any simple or complex chord (sharps, flats, slash chords, extensions, altered chords)—for example `G`, `F#m7`, `Cm7`, `D/F#`, `G7#9`, `Cdim`, `Cdim7`, `Bm7b5`, `Aaug`, `Dsus4`.
-   - **Common Shorthand Reference:**
-     - Major: `C` · Minor: `Cm` or `Cmin` · Dominant 7th: `C7` · Major 7th: `Cmaj7` or `CΔ7`
-     - Diminished triad: `Cdim` or `C°` · Diminished 7th: `Cdim7` or `C°7` · Half-diminished: `Bm7b5` or `Bø`
-     - Augmented: `Caug` or `C+` · Suspended: `Csus2`, `Csus4` · Slash bass: `D/F#`
-3. **Filter Aspects:** View **All** details together or isolate **Diagrams**, **Voicings** (exact notes & intervals), or **Fingerings** (frets, fingers, barre frets, and fret span).
-4. **Built-in & Generated Ranking:** Cards display whether each voicing is **Built-in** or dynamically **Generated**, plus **Difficulty** (`Easy`, `Intermediate`, `Advanced`) and a **Match %** confidence score.
-5. **Left-Handed Mode:** Toggle **Left-handed** to mirror fretboard diagrams horizontally across **Charts**, **ChordPro Editor Preview**, and **Song Performance View** (persisted across restarts).
-6. **Favorites & Copy `{define}`:**
+2. **Searchable Chord Dropdown, Full Musical Names & Shorthand Help:**
+   - Type into the search box—or click its dropdown arrow—to browse over **950 chord combinations** plus dynamic slash inversions and polychords. Match by **symbol** (`F6add9`, `G7b5`, `D9b5`, `Bm7b5`, `C/E`, `D|C`), **shorthand alias** (`C°`, `Co7`, `Bø`, `Bø7`, `F6ad9`, `G7-5`, `C7+5`), or **full English name** (`"diminished fifth"`, `"sixth added ninth"`, `"half-diminished"`), and navigate with **`ArrowDown`**, **`ArrowUp`**, **`Enter`**, and **`Esc`**.
+   - Every chart card, dropdown row, and performance chord popover displays the chord's **full musical name** (for example, `F6add9` → *"F major sixth added ninth"*, `Cb5` → *"C major diminished fifth (flat five)"*, `C/E` → *"C major — 1st inversion (E bass)"*, `D|C` → *"D major over C major (polychord)"*).
+   - Click the **`?`** (**Chord Notation Help**) button beside the search bar (or the **Chord notation help** chip in the ChordPro Editor) to open a searchable, 8-category shorthand reference table with one-tap **Copy** and **Try** (or **Insert** in the editor) actions.
+3. **Inversion Filtering & Polychords:**
+   - When searching a standard chord (like `C` or `G7`), an **Inversion** bar appears below the filters (`All`, `Root`, `1st`, `2nd`, and `3rd` for 7th/6th chords) so you can inspect voicings with a specific chord tone in the bass.
+   - Enter pipe notation (`Upper|Lower`, e.g., `D|C`, `F#m|G`, `Eb|C7`) to generate stacked **Polychord** voicings on both Keyboard and Fretted instruments with explicit **Upper** and **Lower** chord tone labels.
+4. **Filter Aspects:** View **All** details together or isolate **Diagrams**, **Voicings** (exact notes & intervals), or **Fingerings** (frets, fingers, barre frets, and fret span).
+5. **Built-in & Generated Ranking:** Cards display whether each voicing is **Built-in** or dynamically **Generated**, plus **Difficulty** (`Easy`, `Intermediate`, `Advanced`) and a **Match %** confidence score.
+6. **Left-Handed Mode:** Toggle **Left-handed** to mirror fretboard diagrams horizontally across **Charts**, **ChordPro Editor Preview**, and **Song Performance View** (persisted across restarts).
+7. **Favorites & Copy `{define}`:**
    - Click the **Star** icon on any card to save it as a favorite (persisted per instrument, tuning, and chord name).
    - Toggle **Favorites** to browse your saved charts (non-standard tunings display a tuning badge on the card), switch on **All instruments** to browse favorites across all 12 instruments together, or tap **All voicings** on a favorite card to jump back to all search shapes for that chord.
    - Click the **Copy** icon on any card to copy a ready-to-paste ChordPro `{define: ...}` directive (using `frets` for fretted instruments or `keys` for Piano) to your clipboard.
@@ -305,7 +307,8 @@ BandMole packages full or selective backups into portable `.zip` archives (schem
 | **ChordPro Editor** | `Ctrl+S` (Windows/Linux) / `Cmd+S` (macOS) | Save current song |
 | **ChordPro Editor** | `Esc` | Close editor (prompts if unsaved changes exist) |
 | **Chord Charts** | `Ctrl+F` / `Cmd+F` | Focus chord search box |
-| **Chord Charts** | `Esc` | Clear chord search |
+| **Chord Charts** | `ArrowDown` / `ArrowUp` / `Enter` | Navigate & select from the searchable chord dropdown (auto-scrolling highlighted items) |
+| **Chord Charts** | `Esc` | Close open chord dropdown, or clear chord search |
 | **Chord Charts** | `Alt+1` / `Alt+2` / `Alt+3` | Switch active instrument (Guitar / Bass Guitar / Ukulele) |
 | **Metadata Review** | `Ctrl+F` / `Cmd+F` | Focus search query |
 | **Metadata Review** | `Esc` | Cancel & close review (without saving) |

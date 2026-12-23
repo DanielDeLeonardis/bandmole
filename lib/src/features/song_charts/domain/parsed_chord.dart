@@ -1,5 +1,31 @@
 import 'package:bandmole/src/features/song_charts/domain/chord_instrument.dart';
 
+/// Harmonic inversion classification of a parsed chord.
+enum ChordInversion {
+  rootPosition('root'),
+  firstInversion('first'),
+  secondInversion('second'),
+  thirdInversion('third'),
+  slashNonChordTone('slash_non_chord_tone');
+
+  const ChordInversion(this.id);
+
+  final String id;
+}
+
+/// Interactive filter for viewing specific chord inversions in Song Charts.
+enum ChordInversionFilter {
+  all('all'),
+  root('root'),
+  first('first'),
+  second('second'),
+  third('third');
+
+  const ChordInversionFilter(this.id);
+
+  final String id;
+}
+
 class ParsedChord {
   const ParsedChord({
     required this.rawInput,
@@ -14,6 +40,12 @@ class ParsedChord {
     required this.requiredIntervals,
     required this.optionalIntervals,
     required this.qualitySuffix,
+    this.qualityTokens = const <String>[],
+    this.thirdInterval,
+    this.fifthInterval,
+    this.seventhOrSixthInterval,
+    this.upperChord,
+    this.lowerChord,
   });
 
   final String rawInput;
@@ -28,8 +60,26 @@ class ParsedChord {
   final Set<int> requiredIntervals;
   final Set<int> optionalIntervals;
   final String qualitySuffix;
+  final List<String> qualityTokens;
 
-  bool get isSlashChord => bassName != null;
+  /// Interval of the 3rd (or suspended 2nd/4th) relative to root, if present.
+  final int? thirdInterval;
+
+  /// Interval of the 5th (5, b5, or #5) relative to root, if present.
+  final int? fifthInterval;
+
+  /// Interval of the 7th (or 6th on 6th chords) relative to root, if present.
+  final int? seventhOrSixthInterval;
+
+  /// Upper component when this chord is a pipe-delimited polychord (`Upper|Lower`).
+  final ParsedChord? upperChord;
+
+  /// Lower component when this chord is a pipe-delimited polychord (`Upper|Lower`).
+  final ParsedChord? lowerChord;
+
+  bool get isSlashChord => bassName != null && !isPolychord;
+
+  bool get isPolychord => upperChord != null && lowerChord != null;
 
   Set<int> get pitchClasses =>
       intervals.map((interval) => (rootPitchClass + interval) % 12).toSet();
@@ -37,6 +87,146 @@ class ParsedChord {
   Set<int> get requiredPitchClasses => requiredIntervals
       .map((interval) => (rootPitchClass + interval) % 12)
       .toSet();
+
+  /// Computes the harmonic inversion of this chord based on its bass note.
+  ChordInversion get inversion {
+    if (isPolychord || !isSlashChord || bassPitchClass == rootPitchClass) {
+      return ChordInversion.rootPosition;
+    }
+    final bassInterval = (bassPitchClass - rootPitchClass + 12) % 12;
+    if (bassInterval == 0) return ChordInversion.rootPosition;
+    if (thirdInterval != null && bassInterval == thirdInterval) {
+      return ChordInversion.firstInversion;
+    }
+    if (fifthInterval != null && bassInterval == fifthInterval) {
+      return ChordInversion.secondInversion;
+    }
+    if (seventhOrSixthInterval != null &&
+        bassInterval == seventhOrSixthInterval) {
+      return ChordInversion.thirdInversion;
+    }
+    return ChordInversion.slashNonChordTone;
+  }
+
+  /// Returns the target bass pitch class for [filter], or `null` when [filter]
+  /// is [ChordInversionFilter.all] or inapplicable for this chord.
+  int? bassPitchClassForInversion(ChordInversionFilter filter) {
+    switch (filter) {
+      case ChordInversionFilter.all:
+        return null;
+      case ChordInversionFilter.root:
+        return rootPitchClass;
+      case ChordInversionFilter.first:
+        return thirdInterval == null
+            ? null
+            : (rootPitchClass + thirdInterval!) % 12;
+      case ChordInversionFilter.second:
+        return fifthInterval == null
+            ? null
+            : (rootPitchClass + fifthInterval!) % 12;
+      case ChordInversionFilter.third:
+        return seventhOrSixthInterval == null
+            ? null
+            : (rootPitchClass + seventhOrSixthInterval!) % 12;
+    }
+  }
+
+  /// Returns the inversion filters applicable to this chord.
+  List<ChordInversionFilter> get availableInversionFilters {
+    if (isPolychord || isSlashChord) {
+      return const <ChordInversionFilter>[ChordInversionFilter.all];
+    }
+    return <ChordInversionFilter>[
+      ChordInversionFilter.all,
+      ChordInversionFilter.root,
+      if (thirdInterval != null) ChordInversionFilter.first,
+      if (fifthInterval != null) ChordInversionFilter.second,
+      if (seventhOrSixthInterval != null) ChordInversionFilter.third,
+    ];
+  }
+
+  /// Human-readable interval formula in harmonic stacking order
+  /// (e.g. `1 3 5 6 9`, `1 3 b5 b7`).
+  String get intervalFormula {
+    if (isPolychord) {
+      return '${upperChord!.intervalFormula} | ${lowerChord!.intervalFormula}';
+    }
+
+    final hasMaj3 = intervals.contains(4);
+    final hasMin3 = intervals.contains(3) && !hasMaj3;
+    final hasAny3 = hasMaj3 || hasMin3;
+    final hasFifth = fifthInterval != null;
+    final hasPerf5 = fifthInterval == 7;
+    final hasSeventh = intervals.contains(10) || intervals.contains(11);
+    final isDimTriad = hasMin3 && fifthInterval == 6;
+
+    final labels = <String>['1'];
+    final used = <int>{0};
+
+    // 1. 3rd or suspension
+    if (hasMin3) {
+      labels.add('b3');
+      used.add(3);
+    } else if (hasMaj3) {
+      labels.add('3');
+      used.add(4);
+    } else if (intervals.contains(2)) {
+      labels.add('2');
+      used.add(2);
+    } else if (intervals.contains(5)) {
+      labels.add('4');
+      used.add(5);
+    }
+
+    // 2. 5th (diminished, perfect, or augmented)
+    if (hasFifth) {
+      final f = fifthInterval!;
+      if (f == 6) {
+        labels.add('b5');
+      } else if (f == 8) {
+        labels.add('#5');
+      } else {
+        labels.add('5');
+      }
+      used.add(f);
+    }
+
+    // 3. 6th / 7th
+    if (intervals.contains(9) && !hasSeventh) {
+      labels.add(isDimTriad ? 'bb7' : '6');
+      used.add(9);
+    }
+    if (intervals.contains(10)) {
+      labels.add('b7');
+      used.add(10);
+    }
+    if (intervals.contains(11)) {
+      labels.add('7');
+      used.add(11);
+    }
+
+    // 4. Upper extensions & alterations in natural order (b9, 9, #9, 11, #11, b13, 13)
+    void addIfPresent(int semitone, String label) {
+      if (intervals.contains(semitone) && !used.contains(semitone)) {
+        labels.add(label);
+        used.add(semitone);
+      }
+    }
+
+    addIfPresent(1, 'b9');
+    addIfPresent(2, hasAny3 ? '9' : '2');
+    addIfPresent(3, hasMaj3 ? '#9' : 'b3');
+    addIfPresent(5, hasAny3 ? '11' : '4');
+    addIfPresent(6, hasPerf5 || !hasFifth ? '#11' : 'b5');
+    addIfPresent(8, hasPerf5 || !hasFifth ? 'b13' : '#5');
+    addIfPresent(9, hasSeventh ? '13' : '6');
+
+    final formula = labels.join(' ');
+    if (isSlashChord && bassName != null) {
+      return '$formula ($bassName bass)';
+    }
+    return formula;
+  }
 
   static const Map<String, int> _letterToPitchClass = <String, int>{
     'C': 0,
@@ -136,6 +326,11 @@ class ParsedChord {
     final trimmed = rawInput.trim().replaceAll(RegExp(r'\s+'), '');
     if (trimmed.isEmpty) return null;
 
+    // Polychord syntax: Upper|Lower (e.g. D|C, F#m|G, Eb|C7)
+    if (trimmed.contains('|')) {
+      return _tryParsePolychord(rawInput.trim(), trimmed);
+    }
+
     var mainPart = trimmed;
     int? bassPitchClass;
     String? bassName;
@@ -158,8 +353,23 @@ class ParsedChord {
     final rootMatch = _rootPattern.firstMatch(mainPart);
     if (rootMatch == null) return null;
 
-    final rootLetter = rootMatch.group(1)!;
-    final rootAccidental = rootMatch.group(2)!;
+    var rootLetter = rootMatch.group(1)!;
+    var rootAccidental = rootMatch.group(2)!;
+    var rest = rootMatch.group(3)!;
+
+    // Disambiguate Cb5 / Fb5 ("C major flat-5" / "F major flat-5") from
+    // enharmonic power chords; Db5/Eb5/Gb5/Ab5/Bb5 remain flat-root power chords
+    // while D(b5)/D-5/Ddim5 represent diminished fifth.
+    if ((rootLetter == 'C' ||
+            rootLetter == 'c' ||
+            rootLetter == 'F' ||
+            rootLetter == 'f') &&
+        (rootAccidental == 'b' || rootAccidental == '♭') &&
+        rest.startsWith('5')) {
+      rest = 'b$rest';
+      rootAccidental = '';
+    }
+
     final rootPitchClass = _parseNotePitchClass(rootLetter, rootAccidental);
     if (rootPitchClass == null) return null;
 
@@ -170,14 +380,16 @@ class ParsedChord {
         rootName == 'F' ||
         (bassName != null && bassName.endsWith('b'));
 
-    var rest = rootMatch.group(3)!;
-    // Normalize unicode symbols and remove outer parentheses/commas around alterations
+    // Normalize unicode symbols and shorthand glyphs before tokenization.
+    // Replace ø7 before ø so Bø7 parses cleanly as Bm7b5.
     rest = rest
         .replaceAll('♯', '#')
         .replaceAll('♭', 'b')
+        .replaceAll('−', '-')
         .replaceAll('Δ', 'maj')
-        .replaceAll('°', 'dim')
-        .replaceAll('ø', 'm7b5');
+        .replaceAll('ø7', 'm7b5')
+        .replaceAll('ø', 'm7b5')
+        .replaceAll('°', 'dim');
 
     final intervals = <int>{0};
     final required = <int>{0};
@@ -188,6 +400,8 @@ class ParsedChord {
     var hasFifth = true;
     var fifth = 7; // perfect 5th default
     int? seventh;
+    int? sixth;
+    int? suspendedInterval;
     var isDim7 = false;
     var isPower = false;
 
@@ -205,13 +419,25 @@ class ParsedChord {
       return true;
     }
 
+    bool startsWithIgnoreCase(String literal) {
+      if (cursor + literal.length > rest.length) return false;
+      return rest.substring(cursor, cursor + literal.length).toLowerCase() ==
+          literal.toLowerCase();
+    }
+
     // 1. Base triad quality
-    if (consume('m7b5')) {
+    if (consume('m7b5') || consume('m7-5') || consume('m7dim5')) {
       third = 3;
       fifth = 6;
       seventh = 10;
       qualityTokens.add('m7b5');
-    } else if (consume('dim7')) {
+    } else if (consume('dim5')) {
+      // Cdim5 = major 3rd + diminished 5th (flat five), distinct from Cdim triad.
+      third = 4;
+      fifth = 6;
+      qualityTokens.add('b5');
+    } else if (consume('dim7') ||
+        (startsWithIgnoreCase('o7') && cursor == 0 && consume('o7'))) {
       third = 3;
       fifth = 6;
       seventh = 9;
@@ -221,7 +447,28 @@ class ParsedChord {
       third = 3;
       fifth = 6;
       qualityTokens.add('dim');
-    } else if (consume('aug') || consume('+')) {
+    } else if (cursor == 0 &&
+        rest.isNotEmpty &&
+        (rest[0] == 'o' || rest[0] == 'O') &&
+        (rest.length == 1 ||
+            rest[1] == '(' ||
+            rest.substring(1).toLowerCase().startsWith('maj'))) {
+      cursor += 1;
+      third = 3;
+      fifth = 6;
+      qualityTokens.add('dim');
+    } else if (consume('aug5')) {
+      third = 4;
+      fifth = 8;
+      qualityTokens.add('#5');
+    } else if (consume('aug')) {
+      third = 4;
+      fifth = 8;
+      qualityTokens.add('aug');
+    } else if (cursor < rest.length &&
+        rest[cursor] == '+' &&
+        !rest.substring(cursor).startsWith('+5')) {
+      cursor += 1;
       third = 4;
       fifth = 8;
       qualityTokens.add('aug');
@@ -231,8 +478,13 @@ class ParsedChord {
       third = 3;
       seventh = 11;
       qualityTokens.add('mMaj');
-    } else if (consume('min', caseSensitive: false) ||
-        consume('-', caseSensitive: true)) {
+    } else if (consume('min', caseSensitive: false)) {
+      third = 3;
+      qualityTokens.add('m');
+    } else if (cursor < rest.length &&
+        rest[cursor] == '-' &&
+        !rest.substring(cursor).startsWith('-5')) {
+      cursor += 1;
       third = 3;
       qualityTokens.add('m');
     } else if (cursor < rest.length &&
@@ -262,6 +514,7 @@ class ParsedChord {
       final remaining = rest.substring(cursor);
       if (remaining.startsWith('6/9') || remaining.startsWith('69')) {
         cursor += remaining.startsWith('6/9') ? 3 : 2;
+        sixth = 9;
         intervals.addAll(<int>[9, 2]);
         required.addAll(<int>[9, 2]);
         qualityTokens.add('6/9');
@@ -293,6 +546,7 @@ class ParsedChord {
         qualityTokens.add('7');
       } else if (remaining.startsWith('6')) {
         cursor += 1;
+        sixth = 9;
         intervals.add(9);
         required.add(9);
         qualityTokens.add('6');
@@ -304,12 +558,14 @@ class ParsedChord {
       } else if (remaining.startsWith('2') && qualityTokens.isEmpty) {
         cursor += 1;
         hasThird = false;
+        suspendedInterval = 2;
         intervals.add(2);
         required.add(2);
         qualityTokens.add('sus2');
       } else if (remaining.startsWith('4') && qualityTokens.isEmpty) {
         cursor += 1;
         hasThird = false;
+        suspendedInterval = 5;
         intervals.add(5);
         required.add(5);
         qualityTokens.add('sus4');
@@ -318,7 +574,7 @@ class ParsedChord {
 
     // 3. Modifiers, suspensions, additions, alterations, omissions
     final modRegex = RegExp(
-      r'^(?:sus4|sus2|sus|add13|add11|add9|add4|add2|no5|no3|alt|maj7|maj9|maj11|maj13|[#b](?:5|9|11|13))',
+      r'^(?:sus4|sus2|sus|add13|add11|add9|add4|add2|ad13|ad11|ad9|ad4|ad2|dim5|aug5|no5|no3|alt|maj7|maj9|maj11|maj13|[#b+\-](?:5|9|11|13))',
       caseSensitive: false,
     );
 
@@ -341,25 +597,38 @@ class ParsedChord {
         case 'sus4':
         case 'sus':
           hasThird = false;
+          suspendedInterval = 5;
           intervals.add(5);
           required.add(5);
           qualityTokens.add('sus4');
         case 'sus2':
           hasThird = false;
+          suspendedInterval = 2;
           intervals.add(2);
           required.add(2);
           qualityTokens.add('sus2');
         case 'add2':
-        case 'add9':
+        case 'ad2':
           intervals.add(2);
           required.add(2);
-          qualityTokens.add(lower == 'add2' ? 'add2' : 'add9');
+          qualityTokens.add('add2');
+        case 'add9':
+        case 'ad9':
+          intervals.add(2);
+          required.add(2);
+          qualityTokens.add('add9');
         case 'add4':
-        case 'add11':
+        case 'ad4':
           intervals.add(5);
           required.add(5);
-          qualityTokens.add(lower == 'add4' ? 'add4' : 'add11');
+          qualityTokens.add('add4');
+        case 'add11':
+        case 'ad11':
+          intervals.add(5);
+          required.add(5);
+          qualityTokens.add('add11');
         case 'add13':
+        case 'ad13':
           intervals.add(9);
           required.add(9);
           qualityTokens.add('add13');
@@ -370,36 +639,46 @@ class ParsedChord {
           hasThird = false;
           qualityTokens.add('no3');
         case 'b5':
+        case '-5':
+        case 'dim5':
           fifth = 6;
           hasFifth = true;
           required.add(6);
           qualityTokens.add('b5');
         case '#5':
+        case '+5':
+        case 'aug5':
           fifth = 8;
           hasFifth = true;
           required.add(8);
           qualityTokens.add('#5');
         case 'b9':
+        case '-9':
           intervals.add(1);
           required.add(1);
           qualityTokens.add('b9');
         case '#9':
+        case '+9':
           intervals.add(3);
           required.add(3);
           qualityTokens.add('#9');
         case '#11':
+        case '+11':
           intervals.add(6);
           required.add(6);
           qualityTokens.add('#11');
         case 'b11':
+        case '-11':
           intervals.add(4);
           required.add(4);
           qualityTokens.add('b11');
         case 'b13':
+        case '-13':
           intervals.add(8);
           required.add(8);
           qualityTokens.add('b13');
         case '#13':
+        case '+13':
           intervals.add(10);
           required.add(10);
           qualityTokens.add('#13');
@@ -442,7 +721,9 @@ class ParsedChord {
       // Altered 5ths (dim/aug/b5/#5) and power chords always require the 5th;
       // natural 5th is optional on 4+-note extended chords for 4-string instruments.
       final isAlteredFifth = fifth != 7;
-      if (isPower || isAlteredFifth || (seventh == null && intervals.length <= 3)) {
+      if (isPower ||
+          isAlteredFifth ||
+          (seventh == null && intervals.length <= 3)) {
         required.add(fifth);
       } else {
         optional.add(fifth);
@@ -460,7 +741,10 @@ class ParsedChord {
       intervals.add(bassInterval);
     }
 
-    final qualitySuffix = qualityTokens.join();
+    final qualitySuffix = _formatQualitySuffix(
+      qualityTokens,
+      rootName: rootName,
+    );
     final canonicalName =
         '$rootName$qualitySuffix${bassName != null ? '/$bassName' : ''}';
     final normalizedKey =
@@ -481,6 +765,79 @@ class ParsedChord {
       requiredIntervals: Set<int>.unmodifiable(required),
       optionalIntervals: Set<int>.unmodifiable(optional),
       qualitySuffix: qualitySuffix,
+      qualityTokens: List<String>.unmodifiable(qualityTokens),
+      thirdInterval: hasThird ? third : suspendedInterval,
+      fifthInterval: hasFifth ? fifth : null,
+      seventhOrSixthInterval: seventh ?? sixth,
     );
+  }
+
+  static ParsedChord? _tryParsePolychord(String rawTrimmed, String compact) {
+    final parts = compact.split('|');
+    if (parts.length != 2 || parts[0].isEmpty || parts[1].isEmpty) return null;
+
+    final upper = tryParse(parts[0]);
+    final lower = tryParse(parts[1]);
+    if (upper == null ||
+        lower == null ||
+        upper.isPolychord ||
+        lower.isPolychord) {
+      return null;
+    }
+
+    final rootPc = lower.rootPitchClass;
+    final combinedPcs = <int>{...lower.pitchClasses, ...upper.pitchClasses};
+    final combinedIntervals = combinedPcs
+        .map((pc) => (pc - rootPc + 12) % 12)
+        .toSet();
+    final combinedRequiredPcs = <int>{
+      ...lower.requiredPitchClasses,
+      ...upper.requiredPitchClasses,
+    };
+    final combinedRequired = combinedRequiredPcs
+        .map((pc) => (pc - rootPc + 12) % 12)
+        .toSet();
+    final combinedOptional = combinedIntervals.difference(combinedRequired);
+
+    return ParsedChord(
+      rawInput: rawTrimmed,
+      canonicalName: '${upper.canonicalName}|${lower.canonicalName}',
+      normalizedKey: '${upper.normalizedKey}|${lower.normalizedKey}',
+      rootPitchClass: rootPc,
+      rootName: lower.rootName,
+      bassPitchClass: lower.bassPitchClass,
+      bassName: lower.bassName,
+      preferFlats: upper.preferFlats || lower.preferFlats,
+      intervals: Set<int>.unmodifiable(combinedIntervals),
+      requiredIntervals: Set<int>.unmodifiable(combinedRequired),
+      optionalIntervals: Set<int>.unmodifiable(combinedOptional),
+      qualitySuffix: '${upper.canonicalName}|${lower.canonicalName}',
+      upperChord: upper,
+      lowerChord: lower,
+    );
+  }
+
+  static String _formatQualitySuffix(
+    List<String> tokens, {
+    required String rootName,
+  }) {
+    if (tokens.isEmpty) return '';
+    // Keep Cdim(maj7) readable instead of Cdimmaj7.
+    if (tokens.length >= 2 && tokens[0] == 'dim' && tokens[1] == 'maj7') {
+      return 'dim(maj7)${tokens.sublist(2).join()}';
+    }
+    // Disambiguate leading b5/#5 on natural roots that form power chords
+    // (e.g. D(b5) vs Db5, C(#5) vs C#5) while keeping Cb5/Fb5 concise.
+    final isNaturalRoot = rootName.length == 1;
+    if (isNaturalRoot &&
+        tokens.first == 'b5' &&
+        rootName != 'C' &&
+        rootName != 'F') {
+      return '(b5)${tokens.sublist(1).join()}';
+    }
+    if (isNaturalRoot && tokens.first == '#5') {
+      return '(#5)${tokens.sublist(1).join()}';
+    }
+    return tokens.join();
   }
 }

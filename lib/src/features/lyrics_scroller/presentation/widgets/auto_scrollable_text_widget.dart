@@ -10,6 +10,7 @@ import 'package:bandmole/src/features/lyrics_scroller/presentation/providers/son
 import 'package:bandmole/src/features/lyrics_scroller/presentation/widgets/song_text_renderer.dart';
 import 'package:bandmole/src/features/lyrics_scroller/presentation/widgets/transposed_chord_definition_resolver.dart';
 import 'package:bandmole/src/features/song_charts/domain/chord_instrument.dart';
+import 'package:bandmole/src/features/song_charts/domain/chord_name_formatter.dart';
 import 'package:bandmole/src/features/song_charts/domain/instrument_tuning.dart';
 import 'package:bandmole/src/features/song_charts/presentation/providers/song_charts_controller.dart';
 import 'package:bandmole/src/features/song_charts/presentation/widgets/chord_diagram_widget.dart';
@@ -238,12 +239,34 @@ class _AutoScrollableTextWidgetState
         builder: (context, dialogRef, _) {
           final liveState = dialogRef.watch(songChartsControllerProvider);
           final isFav = liveState.isFavorite(chart);
+          final fullName = ChordNameFormatter.fullNameForSymbol(
+            chart.chordName,
+          );
           return AlertDialog(
             key: const ValueKey<String>('song_chord_popover'),
             scrollable: true,
             title: Row(
               children: [
-                Expanded(child: Text(chart.chordName)),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(chart.chordName),
+                      if (fullName.isNotEmpty)
+                        Text(
+                          fullName,
+                          key: const ValueKey<String>(
+                            'song_chord_popover_full_name',
+                          ),
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(
+                                color: Theme.of(context).colorScheme.primary,
+                              ),
+                        ),
+                    ],
+                  ),
+                ),
                 IconButton(
                   key: const ValueKey<String>('song_chord_popover_favorite'),
                   tooltip: isFav
@@ -266,6 +289,18 @@ class _AutoScrollableTextWidgetState
                   leftHanded: liveState.leftHanded,
                 ),
                 const SizedBox(height: 8),
+                if (chart.isPolychord &&
+                    chart.polychordUpperLabel != null &&
+                    chart.polychordLowerLabel != null) ...[
+                  Text(
+                    '${l10n.chartsPolychordUpperLabel}: ${chart.polychordUpperLabel}',
+                    style: const TextStyle(fontFamily: 'Consolas'),
+                  ),
+                  Text(
+                    '${l10n.chartsPolychordLowerLabel}: ${chart.polychordLowerLabel}',
+                    style: const TextStyle(fontFamily: 'Consolas'),
+                  ),
+                ],
                 Text(
                   '${l10n.chartsVoicingNotes}: ${chart.notes.join(' ')}',
                   style: const TextStyle(fontFamily: 'Consolas'),

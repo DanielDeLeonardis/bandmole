@@ -2058,15 +2058,45 @@ class SongFormatter {
     }
 
     final trimmed = chord.trim();
-    final slashIndex = trimmed.indexOf('/');
-    final rootPart = slashIndex == -1
-        ? trimmed
-        : trimmed.substring(0, slashIndex);
-    final bassPart = slashIndex == -1
-        ? null
-        : trimmed.substring(slashIndex + 1);
 
-    final transposedRoot = _transposeChordRoot(rootPart, semitones);
+    // Polychord syntax: Upper|Lower (transpose both components independently).
+    if (trimmed.contains('|')) {
+      final parts = trimmed.split('|');
+      if (parts.length == 2 && parts[0].isNotEmpty && parts[1].isNotEmpty) {
+        return '${transposeChord(parts[0], semitones)}|${transposeChord(parts[1], semitones)}';
+      }
+      return chord;
+    }
+
+    // Detect slash bass with lastIndexOf('/') while preserving 6/9 chords.
+    var rootPart = trimmed;
+    String? bassPart;
+    final slashIndex = trimmed.lastIndexOf('/');
+    if (slashIndex > 0) {
+      final isSixNineSlash =
+          trimmed[slashIndex - 1] == '6' &&
+          trimmed.substring(slashIndex + 1).startsWith('9');
+      if (!isSixNineSlash) {
+        rootPart = trimmed.substring(0, slashIndex);
+        bassPart = trimmed.substring(slashIndex + 1);
+      }
+    }
+
+    // Disambiguate Cb5 / Fb5 ("C/F major flat-5") from flat-root power chords.
+    var disambiguatedFlatFive = false;
+    var effectiveRootPart = rootPart;
+    if (rootPart.length >= 3 &&
+        (rootPart[0] == 'C' ||
+            rootPart[0] == 'c' ||
+            rootPart[0] == 'F' ||
+            rootPart[0] == 'f') &&
+        (rootPart[1] == 'b' || rootPart[1] == '♭') &&
+        rootPart[2] == '5') {
+      disambiguatedFlatFive = true;
+      effectiveRootPart = '${rootPart[0]}(b${rootPart.substring(2)})';
+    }
+
+    final transposedRoot = _transposeChordRoot(effectiveRootPart, semitones);
     if (transposedRoot == null) {
       return chord;
     }
@@ -2074,7 +2104,12 @@ class SongFormatter {
     final transposedBass = bassPart == null
         ? null
         : _transposeChordRoot(bassPart, semitones);
-    final suffix = rootPart.substring(_rootLength(rootPart));
+    var suffix = effectiveRootPart.substring(_rootLength(effectiveRootPart));
+    if (disambiguatedFlatFive &&
+        (transposedRoot == 'C' || transposedRoot == 'F') &&
+        suffix.startsWith('(b5)')) {
+      suffix = 'b5${suffix.substring(4)}';
+    }
 
     if (bassPart == null || transposedBass == null) {
       return '$transposedRoot$suffix';
@@ -2120,7 +2155,17 @@ class SongFormatter {
       return sharpIndex;
     }
 
-    return _flatNotes.indexOf(note);
+    final flatIndex = _flatNotes.indexOf(note);
+    if (flatIndex != -1) {
+      return flatIndex;
+    }
+    return switch (note) {
+      'Cb' => 11,
+      'Fb' => 4,
+      'E#' => 5,
+      'B#' => 0,
+      _ => null,
+    };
   }
 }
 

@@ -67,6 +67,7 @@ void main() {
       await tester.tap(find.text('G').first);
       await tester.pumpAndSettle();
       expect(find.byType(ChordDiagramWidget), findsWidgets);
+      expect(find.text('G major'), findsOneWidget);
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
 
@@ -197,7 +198,7 @@ void main() {
       await enterSearchQuery('C/G');
       expect(find.textContaining('chart(s) for C/G'), findsOneWidget);
 
-      // Switch to Piano / Keyboard and verify interactive keyboard diagram renders
+      // Switch to Piano / Keyboard and verify interactive keyboard diagram + polychord rendering
       await tester.tap(
         find.byKey(const ValueKey<String>('charts_instrument_selector')),
       );
@@ -213,6 +214,40 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Standard Keyboard'), findsOneWidget);
       expect(find.byType(KeyboardDiagramWidget), findsWidgets);
+
+      // Verify Phase 5 polychord (D|C), full name, forgiving alias (F6ad9 -> F6add9),
+      // inversion filtering (G7 -> 3rd inversion), and Shorthand Help "Try" flow.
+      await enterSearchQuery('D|C');
+      expect(find.text('D major over C major (polychord)'), findsWidgets);
+      expect(find.textContaining('Upper:'), findsWidgets);
+      expect(find.textContaining('Lower:'), findsWidgets);
+
+      await enterSearchQuery('F6ad9');
+      expect(find.textContaining('chart(s) for F6add9'), findsOneWidget);
+      expect(find.text('F major sixth added ninth'), findsWidgets);
+
+      await enterSearchQuery('G7');
+      await tester.tap(
+        find.byKey(const ValueKey<String>('charts_inversion_third')),
+      );
+      await tester.pumpAndSettle();
+      expect(find.textContaining('chart(s) for G7'), findsOneWidget);
+
+      await tester.tap(
+        find.byKey(const ValueKey<String>('charts_shorthand_help_button')),
+      );
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey<String>('shorthand_help_filter')),
+        'half-diminished',
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const ValueKey<String>('shorthand_try_Bm7b5')),
+      );
+      await tester.pumpAndSettle();
+      expect(find.textContaining('chart(s) for Bm7b5'), findsOneWidget);
+      expect(find.text('B half-diminished seventh'), findsWidgets);
 
       // Focus inside ChartsPanelView and switch back to Guitar via Alt+1 keyboard shortcut
       await tester.tap(find.byKey(const ValueKey<String>('charts_search_input')));

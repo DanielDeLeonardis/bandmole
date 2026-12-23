@@ -24,6 +24,7 @@ class ChordProPaletteDock extends StatefulWidget {
     required this.onRemoveGlobalDirective,
     this.favoriteChords = const <String>[],
     this.onOpenChartsPicker,
+    this.onOpenShorthandHelp,
     this.initialCollapsed = false,
     this.onToggleCollapsed,
     this.allowWrap = true,
@@ -46,6 +47,7 @@ class ChordProPaletteDock extends StatefulWidget {
   final VoidCallback onAddCustomDirective;
   final ValueChanged<String> onRemoveGlobalDirective;
   final VoidCallback? onOpenChartsPicker;
+  final VoidCallback? onOpenShorthandHelp;
   final bool initialCollapsed;
   final ValueChanged<bool>? onToggleCollapsed;
   final bool allowWrap;
@@ -172,6 +174,7 @@ class _ChordProPaletteDockState extends State<ChordProPaletteDock> {
                 onInsert: widget.onInsertChord,
                 onAddCustomChord: widget.onAddCustomChord,
                 onOpenChartsPicker: widget.onOpenChartsPicker,
+                onOpenShorthandHelp: widget.onOpenShorthandHelp,
               )
             else
               ChordProDirectivePalette(
@@ -209,6 +212,7 @@ class ChordProChordPalette extends StatelessWidget {
     this.favoriteChords = const <String>[],
     this.songKey,
     this.onOpenChartsPicker,
+    this.onOpenShorthandHelp,
     this.allowWrap = true,
   });
 
@@ -221,6 +225,7 @@ class ChordProChordPalette extends StatelessWidget {
   final ValueChanged<ChordProInsertTemplate> onInsert;
   final VoidCallback onAddCustomChord;
   final VoidCallback? onOpenChartsPicker;
+  final VoidCallback? onOpenShorthandHelp;
   final bool allowWrap;
 
   @override
@@ -253,6 +258,13 @@ class ChordProChordPalette extends StatelessWidget {
           avatar: const Icon(Icons.search, size: 16),
           label: Text(l10n.paletteSearchChord),
           onPressed: enabled ? onOpenChartsPicker : null,
+        ),
+      if (onOpenShorthandHelp != null)
+        ActionChip(
+          key: const ValueKey<String>('palette_shorthand_help_chip'),
+          avatar: const Icon(Icons.help_outline, size: 16),
+          label: Text(l10n.chartsShorthandHelpTooltip),
+          onPressed: onOpenShorthandHelp,
         ),
     ];
 
