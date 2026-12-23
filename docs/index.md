@@ -30,10 +30,10 @@
 | **ChordPro Editor & Full 6.101 Palettes (Phase 2)** | Implemented & verified | Implemented; physical SAF write sign-off open | Implemented (write-through / session-only) | `integration_test/chordpro_editor_test.dart` |
 | **Smart Text-to-ChordPro Conversion (Phase 3)** | Implemented & verified | Implemented; physical SAF write sign-off open | Implemented (`TextToChordProConverter` + `ConversionPreviewDialog`) | `integration_test/chordpro_editor_test.dart` |
 | **Character Hygiene & Guided Repair (Phase 1)** | Implemented & verified | Implemented; physical SAF write sign-off open | Implemented (UTF-16/CP1252/syntax/line-ending repair) | `integration_test/chordpro_editor_test.dart` |
-| **Song Charts & Alternate/Custom Tunings (Phase 4)** | Implemented & verified (12 instruments, 33 built-in tunings, custom tunings, Piano keyboard) | Implemented | Implemented | `integration_test/song_charts_test.dart` |
+| **Song Charts, Alternate/Custom Tunings & Harmony Search (Phases 4–5)** | Implemented & verified (12 instruments, 33 built-in tunings, custom tunings, Piano keyboard, extended chords, inversions, polychords, full names, searchable dropdown & shorthand help) | Implemented | Implemented | `integration_test/song_charts_test.dart` |
 | **Metadata Import (MusicBrainz)** | Implemented & verified | Implemented; live HTTPS sign-off open | Implemented (Fetch-safe headers; CORS check open) | `integration_test/metadata_import_test.dart` |
 | **Backup & Restore (ZIP Transfer)** | Implemented & verified | Implemented; physical SAF sign-off open | Implemented (Blob download + staged rollback) | `integration_test/data_transfer_test.dart` |
 | **Responsive UI & Light/Dark Polish** | Verified (`320 px`–`2560 px`, `2.0x` text scale) | Verified (phone & tablet emulators) | Verified (`flutter build web` JS + Wasm) | `test/responsive_layout_matrix_test.dart` |
 | **macOS & iOS Configuration** | Bookmarks & CI build jobs (`macos-build`, `ios-build`) | — | — | Interactive Mac/Xcode sign-off open |
 
-Last updated: 2026-12-21
+Last updated: 2026-12-23

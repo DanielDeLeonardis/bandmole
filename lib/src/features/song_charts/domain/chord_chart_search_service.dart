@@ -14,6 +14,7 @@ class ChordChartSearchResult {
     required this.tuning,
     required this.parsedChord,
     required this.charts,
+    this.inversionFilter = ChordInversionFilter.all,
     this.isStarterSet = false,
     this.isInvalidQuery = false,
   });
@@ -23,6 +24,7 @@ class ChordChartSearchResult {
   final InstrumentTuning tuning;
   final ParsedChord? parsedChord;
   final List<ChordChart> charts;
+  final ChordInversionFilter inversionFilter;
   final bool isStarterSet;
   final bool isInvalidQuery;
 }
@@ -47,6 +49,7 @@ class ChordChartSearchService {
     required String query,
     required ChordInstrument instrument,
     InstrumentTuning? tuning,
+    ChordInversionFilter inversionFilter = ChordInversionFilter.all,
     int maxResults = 10,
   }) {
     final activeTuning =
@@ -104,8 +107,18 @@ class ChordChartSearchService {
       );
     }
 
+    final effectiveFilter =
+        (parsed.isSlashChord ||
+            parsed.isPolychord ||
+            parsed.bassPitchClassForInversion(inversionFilter) == null)
+        ? ChordInversionFilter.all
+        : inversionFilter;
+    final requiredBassPc = effectiveFilter == ChordInversionFilter.all
+        ? null
+        : parsed.bassPitchClassForInversion(effectiveFilter);
+
     final cacheKey =
-        '${activeTuning.cacheSignature}:${parsed.canonicalName}:$maxResults';
+        '${activeTuning.cacheSignature}:${parsed.canonicalName}:${effectiveFilter.id}:$maxResults';
     final cached = _cache.remove(cacheKey);
     if (cached != null) {
       _cache[cacheKey] = cached;
@@ -115,14 +128,26 @@ class ChordChartSearchService {
         tuning: cached.tuning,
         parsedChord: cached.parsedChord,
         charts: cached.charts,
+        inversionFilter: cached.inversionFilter,
       );
     }
 
-    final builtInCharts = builtInLibrary.lookup(
+    final rawBuiltInCharts = builtInLibrary.lookup(
       parsed,
       instrument,
       tuning: activeTuning,
     );
+    final builtInCharts = requiredBassPc == null
+        ? rawBuiltInCharts
+        : rawBuiltInCharts
+              .where(
+                (chart) => _matchesBassPitchClass(
+                  chart,
+                  activeTuning,
+                  requiredBassPc,
+                ),
+              )
+              .toList(growable: false);
     final excludeIds = builtInCharts.map((chart) => chart.id).toSet();
     final remainingSlots = maxResults > builtInCharts.length
         ? maxResults - builtInCharts.length
@@ -134,6 +159,7 @@ class ChordChartSearchService {
             tuning: activeTuning,
             maxResults: remainingSlots,
             excludeIds: excludeIds,
+            requiredBassPitchClass: requiredBassPc,
           )
         : const <ChordChart>[];
 
@@ -159,9 +185,29 @@ class ChordChartSearchService {
       tuning: activeTuning,
       parsedChord: parsed,
       charts: List<ChordChart>.unmodifiable(capped),
+      inversionFilter: effectiveFilter,
     );
     _putCache(cacheKey, result);
     return result;
+  }
+
+  static bool _matchesBassPitchClass(
+    ChordChart chart,
+    InstrumentTuning tuning,
+    int requiredBassPc,
+  ) {
+    if (chart.lowestPitchClass != null &&
+        chart.lowestPitchClass == requiredBassPc) {
+      return true;
+    }
+    if (!chart.isKeyboard && tuning.isReentrant && chart.frets.isNotEmpty) {
+      final firstFret = chart.frets.first;
+      if (firstFret >= 0) {
+        final midi = tuning.midiForStringFret(0, firstFret);
+        if (midi != null && midi % 12 == requiredBassPc) return true;
+      }
+    }
+    return false;
   }
 
   void _putCache(String key, ChordChartSearchResult value) {

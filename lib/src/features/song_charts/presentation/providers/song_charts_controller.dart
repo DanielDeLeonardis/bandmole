@@ -5,8 +5,10 @@ import 'package:bandmole/src/features/song_charts/domain/chord_chart.dart';
 import 'package:bandmole/src/features/song_charts/domain/chord_chart_favorites_repository.dart';
 import 'package:bandmole/src/features/song_charts/domain/chord_chart_search_service.dart';
 import 'package:bandmole/src/features/song_charts/domain/chord_instrument.dart';
+import 'package:bandmole/src/features/song_charts/domain/chord_name_formatter.dart';
 import 'package:bandmole/src/features/song_charts/domain/instrument_tuning.dart';
 import 'package:bandmole/src/features/song_charts/domain/instrument_tuning_repository.dart';
+import 'package:bandmole/src/features/song_charts/domain/parsed_chord.dart';
 import 'package:bandmole/src/features/song_charts/presentation/providers/chord_chart_favorites_provider.dart';
 import 'package:bandmole/src/features/song_charts/presentation/providers/instrument_tuning_repository_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -19,6 +21,7 @@ class SongChartsState {
     required this.activeTuning,
     required this.query,
     required this.aspect,
+    this.inversionFilter = ChordInversionFilter.all,
     required this.searchResult,
     required this.favorites,
     this.customTunings = const <InstrumentTuning>[],
@@ -34,6 +37,7 @@ class SongChartsState {
   final InstrumentTuning activeTuning;
   final String query;
   final ChordSearchAspect aspect;
+  final ChordInversionFilter inversionFilter;
   final ChordChartSearchResult searchResult;
   final List<ChordChart> favorites;
   final List<InstrumentTuning> customTunings;
@@ -65,15 +69,25 @@ class SongChartsState {
 
   List<ChordChart> get visibleCharts {
     if (!showFavoritesOnly) return searchResult.charts;
-    final trimmed = query.trim().toLowerCase();
+    final trimmed = query.trim();
     if (trimmed.isEmpty) return favorites;
+    final lower = trimmed.toLowerCase();
+    final parsedKey = ParsedChord.tryParse(trimmed)?.normalizedKey;
     return favorites
-        .where(
-          (chart) =>
-              chart.chordName.toLowerCase().contains(trimmed) ||
-              chart.normalizedChordName.contains(trimmed) ||
-              chart.instrument.id.contains(trimmed),
-        )
+        .where((chart) {
+          if (chart.chordName.toLowerCase().contains(lower) ||
+              chart.normalizedChordName.contains(lower) ||
+              chart.instrument.id.contains(lower)) {
+            return true;
+          }
+          if (parsedKey != null && chart.normalizedChordName == parsedKey) {
+            return true;
+          }
+          final fullName = ChordNameFormatter.fullNameForSymbol(
+            chart.chordName,
+          ).toLowerCase();
+          return fullName.isNotEmpty && fullName.contains(lower);
+        })
         .toList(growable: false);
   }
 
@@ -82,12 +96,15 @@ class SongChartsState {
     ChordInstrument target, {
     String? tuningId,
   }) {
-    final normalized = chordName.trim().toLowerCase();
+    final trimmed = chordName.trim();
+    final rawLower = trimmed.toLowerCase();
+    final normalizedKey = ParsedChord.normalizeChordKey(trimmed);
     ChordChart? fallback;
     for (final chart in favorites) {
       if (chart.instrument == target &&
-          (chart.chordName.toLowerCase() == normalized ||
-              chart.normalizedChordName == normalized)) {
+          (chart.chordName.toLowerCase() == rawLower ||
+              chart.normalizedChordName == rawLower ||
+              chart.normalizedChordName == normalizedKey)) {
         if (tuningId == null || chart.tuningId == tuningId) {
           return chart;
         }
@@ -102,6 +119,7 @@ class SongChartsState {
     InstrumentTuning? activeTuning,
     String? query,
     ChordSearchAspect? aspect,
+    ChordInversionFilter? inversionFilter,
     ChordChartSearchResult? searchResult,
     List<ChordChart>? favorites,
     List<InstrumentTuning>? customTunings,
@@ -118,6 +136,7 @@ class SongChartsState {
       activeTuning: activeTuning ?? this.activeTuning,
       query: query ?? this.query,
       aspect: aspect ?? this.aspect,
+      inversionFilter: inversionFilter ?? this.inversionFilter,
       searchResult: searchResult ?? this.searchResult,
       favorites: favorites ?? this.favorites,
       customTunings: customTunings ?? this.customTunings,
@@ -227,10 +246,12 @@ class SongChartsController extends Notifier<SongChartsState> {
       query: state.query,
       instrument: targetInstrument,
       tuning: resolvedTuning,
+      inversionFilter: state.inversionFilter,
     );
     state = state.copyWith(
       instrument: targetInstrument,
       activeTuning: resolvedTuning,
+      inversionFilter: result.inversionFilter,
       customTunings: List<InstrumentTuning>.unmodifiable(customTunings),
       selectedTuningIds: Map<String, String>.unmodifiable(savedTuningIds),
       leftHanded: leftHanded,
@@ -285,10 +306,12 @@ class SongChartsController extends Notifier<SongChartsState> {
       query: state.query,
       instrument: instrument,
       tuning: resolvedTuning,
+      inversionFilter: state.inversionFilter,
     );
     state = state.copyWith(
       instrument: instrument,
       activeTuning: resolvedTuning,
+      inversionFilter: result.inversionFilter,
       selectedTuningIds: Map<String, String>.unmodifiable(updatedMap),
       searchResult: result,
       clearError: true,
@@ -318,9 +341,11 @@ class SongChartsController extends Notifier<SongChartsState> {
       query: state.query,
       instrument: state.instrument,
       tuning: tuning,
+      inversionFilter: state.inversionFilter,
     );
     state = state.copyWith(
       activeTuning: tuning,
+      inversionFilter: result.inversionFilter,
       selectedTuningIds: Map<String, String>.unmodifiable(updatedMap),
       searchResult: result,
       clearError: true,
@@ -362,10 +387,12 @@ class SongChartsController extends Notifier<SongChartsState> {
       query: state.query,
       instrument: state.instrument,
       tuning: nextActive,
+      inversionFilter: state.inversionFilter,
     );
     state = state.copyWith(
       customTunings: List<InstrumentTuning>.unmodifiable(loaded),
       activeTuning: nextActive,
+      inversionFilter: result.inversionFilter,
       selectedTuningIds: Map<String, String>.unmodifiable(nextSelectedMap),
       searchResult: result,
     );
@@ -396,10 +423,12 @@ class SongChartsController extends Notifier<SongChartsState> {
       query: state.query,
       instrument: state.instrument,
       tuning: nextActive,
+      inversionFilter: state.inversionFilter,
     );
     state = state.copyWith(
       customTunings: List<InstrumentTuning>.unmodifiable(loaded),
       activeTuning: nextActive,
+      inversionFilter: result.inversionFilter,
       selectedTuningIds: Map<String, String>.unmodifiable(nextSelectedMap),
       searchResult: result,
     );
@@ -429,7 +458,24 @@ class SongChartsController extends Notifier<SongChartsState> {
       instrument: state.instrument,
       tuning: state.activeTuning,
     );
-    state = state.copyWith(query: query, searchResult: result);
+    state = state.copyWith(
+      query: query,
+      inversionFilter: ChordInversionFilter.all,
+      searchResult: result,
+    );
+  }
+
+  void setInversionFilter(ChordInversionFilter filter) {
+    final result = _searchService.search(
+      query: state.query,
+      instrument: state.instrument,
+      tuning: state.activeTuning,
+      inversionFilter: filter,
+    );
+    state = state.copyWith(
+      inversionFilter: result.inversionFilter,
+      searchResult: result,
+    );
   }
 
   void setAspect(ChordSearchAspect aspect) {
@@ -476,6 +522,7 @@ class SongChartsController extends Notifier<SongChartsState> {
       instrument: chart.instrument,
       activeTuning: targetTuning,
       query: chart.chordName,
+      inversionFilter: ChordInversionFilter.all,
       searchResult: result,
       showFavoritesOnly: false,
       showAllInstrumentsFavorites: false,

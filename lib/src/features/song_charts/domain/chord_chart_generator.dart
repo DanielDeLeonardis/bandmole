@@ -14,6 +14,7 @@ class ChordChartGenerator {
     int maxResults = 8,
     Set<String> excludeIds = const <String>{},
     int referenceFret = 1,
+    int? requiredBassPitchClass,
   }) {
     final activeTuning =
         tuning ?? BuiltInInstrumentCatalog.defaultTuningFor(instrument);
@@ -24,6 +25,7 @@ class ChordChartGenerator {
         tuning: activeTuning,
         maxResults: maxResults,
         excludeIds: excludeIds,
+        requiredBassPitchClass: requiredBassPitchClass,
       );
     }
 
@@ -35,6 +37,7 @@ class ChordChartGenerator {
       excludeIds: excludeIds,
       referenceFret: referenceFret,
       allowInversionFallback: false,
+      requiredBassPitchClass: requiredBassPitchClass,
     );
 
     if (strict.length >= maxResults) {
@@ -50,6 +53,7 @@ class ChordChartGenerator {
       excludeIds: seen,
       referenceFret: referenceFret,
       allowInversionFallback: true,
+      requiredBassPitchClass: requiredBassPitchClass,
     );
 
     final combined = <ChordChart>[...strict, ...relaxed]
@@ -71,7 +75,18 @@ class ChordChartGenerator {
     required InstrumentTuning tuning,
     required int maxResults,
     required Set<String> excludeIds,
+    int? requiredBassPitchClass,
   }) {
+    if (chord.isPolychord) {
+      return _generateKeyboardPolychord(
+        chord: chord,
+        instrument: instrument,
+        tuning: tuning,
+        maxResults: maxResults,
+        excludeIds: excludeIds,
+      );
+    }
+
     final results = <ChordChart>[];
     final seenIds = <String>{...excludeIds};
     final intervals = chord.intervals.toList()..sort();
@@ -79,6 +94,10 @@ class ChordChartGenerator {
         .map((interval) => (chord.rootPitchClass + interval) % 12)
         .toList(growable: false);
     if (pcs.isEmpty) return results;
+
+    final targetBass =
+        requiredBassPitchClass ??
+        (chord.isSlashChord ? chord.bassPitchClass : null);
 
     void addCandidate(
       List<int> rawKeys,
@@ -89,6 +108,7 @@ class ChordChartGenerator {
       if (results.length >= maxResults || rawKeys.isEmpty) return;
       final normalized = _normalizeKeyboardKeys(rawKeys);
       if (normalized.isEmpty) return;
+      if (targetBass != null && normalized.first % 12 != targetBass) return;
       final chart = BuiltInChordLibrary.buildKeyboardChart(
         chord: chord,
         instrument: instrument,
@@ -104,7 +124,7 @@ class ChordChartGenerator {
       }
     }
 
-    // 1. Inversions (1st, 2nd, 3rd) for close-position voicings
+    // 1. Inversions (root, 1st, 2nd, 3rd) for close-position voicings
     const inversionNames = <String>[
       'Root position',
       '1st inversion',
@@ -116,7 +136,7 @@ class ChordChartGenerator {
         ...pcs.sublist(rot),
         ...pcs.sublist(0, rot),
       ];
-      if (chord.isSlashChord && rotated.first != chord.bassPitchClass) {
+      if (targetBass != null && rotated.first != targetBass) {
         continue;
       }
       final keys = _stackAscendingKeys(rotated);
@@ -126,10 +146,29 @@ class ChordChartGenerator {
         rot == 0 ? ChordVoicingType.openVoicing : ChordVoicingType.inversion,
         0.92 - (rot * 0.04),
       );
+
+      // Also provide a spread/open voicing when filtering to a specific bass note
+      if (targetBass != null && keys.length >= 3) {
+        final spread = <int>[
+          keys[0],
+          ...keys.sublist(2),
+          keys[1] + 12,
+        ]..sort();
+        if (spread.last < 24) {
+          addCandidate(
+            spread,
+            '${inversionNames[rot]} (open)',
+            rot == 0
+                ? ChordVoicingType.openVoicing
+                : ChordVoicingType.inversion,
+            0.84 - (rot * 0.03),
+          );
+        }
+      }
     }
 
     // 2. Open/spread voicing (raise the middle tone up an octave for 3-4 note chords)
-    if (pcs.length >= 3 && !chord.isSlashChord) {
+    if (pcs.length >= 3 && targetBass == null) {
       final close = _stackAscendingKeys(pcs);
       if (close.length >= 3) {
         final spread = <int>[
@@ -149,21 +188,23 @@ class ChordChartGenerator {
     }
 
     // 3. Slash bass + upper chord inversions
-    if (chord.isSlashChord) {
-      final upperPcs = pcs.where((pc) => pc != chord.bassPitchClass).toList();
+    if (targetBass != null) {
+      final upperPcs = pcs.where((pc) => pc != targetBass).toList();
       for (var rot = 0; rot < upperPcs.length && rot < 3; rot++) {
         final rotatedUpper = <int>[
           ...upperPcs.sublist(rot),
           ...upperPcs.sublist(0, rot),
         ];
         final keys = _stackAscendingKeys(<int>[
-          chord.bassPitchClass,
+          targetBass,
           ...rotatedUpper,
         ]);
         addCandidate(
           keys,
-          'Slash voicing',
-          ChordVoicingType.slashVoicing,
+          chord.isSlashChord ? 'Slash voicing' : 'Inversion',
+          chord.isSlashChord
+              ? ChordVoicingType.slashVoicing
+              : ChordVoicingType.inversion,
           0.9 - (rot * 0.04),
         );
       }
@@ -172,14 +213,96 @@ class ChordChartGenerator {
     return results;
   }
 
-  static List<int> _stackAscendingKeys(List<int> orderedPitchClasses) {
+  List<ChordChart> _generateKeyboardPolychord({
+    required ParsedChord chord,
+    required ChordInstrument instrument,
+    required InstrumentTuning tuning,
+    required int maxResults,
+    required Set<String> excludeIds,
+  }) {
+    final results = <ChordChart>[];
+    final seenIds = <String>{...excludeIds};
+    final lower = chord.lowerChord!;
+    final upper = chord.upperChord!;
+
+    final lowerPcs = (lower.intervals.toList()..sort())
+        .map((i) => (lower.rootPitchClass + i) % 12)
+        .toList(growable: false);
+    final upperPcs = (upper.intervals.toList()..sort())
+        .map((i) => (upper.rootPitchClass + i) % 12)
+        .toList(growable: false);
+    if (lowerPcs.isEmpty || upperPcs.isEmpty) return results;
+
+    void tryAdd(
+      List<int> lowerOrder,
+      List<int> upperOrder,
+      String name,
+      double commonScore,
+    ) {
+      if (results.length >= maxResults) return;
+      final lowerKeys = _stackAscendingKeys(lowerOrder, maxKeyExclusive: 36);
+      if (lowerKeys.length < lowerOrder.length) return;
+      final floor = lowerKeys.last + 1;
+      final upperKeys = <int>[];
+      var cursor = floor;
+      for (final pc in upperOrder) {
+        var key = pc % 12;
+        while (key < cursor) {
+          key += 12;
+        }
+        if (key < 36) {
+          upperKeys.add(key);
+          cursor = key + 1;
+        }
+      }
+      if (upperKeys.length < upperOrder.length) return;
+      final chart = BuiltInChordLibrary.buildKeyboardPolychordChart(
+        chord: chord,
+        instrument: instrument,
+        tuning: tuning,
+        lowerKeys: lowerKeys,
+        upperKeys: upperKeys,
+        voicingName: name,
+        source: ChordChartSource.generated,
+        commonVoicingScore: commonScore,
+      );
+      if (seenIds.add(chart.id)) {
+        results.add(chart);
+      }
+    }
+
+    const upperLabels = <String>[
+      'Polychord (root stack)',
+      'Polychord (upper 1st inv)',
+      'Polychord (upper 2nd inv)',
+    ];
+    for (var rot = 0; rot < upperPcs.length && rot < upperLabels.length; rot++) {
+      final rotatedUpper = <int>[
+        ...upperPcs.sublist(rot),
+        ...upperPcs.sublist(0, rot),
+      ];
+      tryAdd(lowerPcs, rotatedUpper, upperLabels[rot], 0.9 - (rot * 0.04));
+    }
+
+    if (lowerPcs.length >= 2) {
+      final rotatedLower = <int>[...lowerPcs.sublist(1), lowerPcs.first];
+      tryAdd(rotatedLower, upperPcs, 'Polychord (lower 1st inv)', 0.8);
+    }
+
+    return results;
+  }
+
+  static List<int> _stackAscendingKeys(
+    List<int> orderedPitchClasses, {
+    int maxKeyExclusive = 24,
+  }) {
     final keys = <int>[];
     for (final pc in orderedPitchClasses) {
       var candidate = pc % 12;
       while (keys.isNotEmpty && candidate <= keys.last) {
         candidate += 12;
       }
-      if (candidate < 24) {
+      if (candidate < maxKeyExclusive) {
         keys.add(candidate);
       }
     }
@@ -204,6 +327,7 @@ class ChordChartGenerator {
     required Set<String> excludeIds,
     required int referenceFret,
     required bool allowInversionFallback,
+    int? requiredBassPitchClass,
   }) {
     final candidates = <ChordChart>[];
     final seenIds = <String>{...excludeIds};
@@ -211,6 +335,9 @@ class ChordChartGenerator {
     final requiredPcs = chord.requiredPitchClasses;
     final stringCount = tuning.stringCount;
     if (stringCount <= 0) return candidates;
+    final explicitBassPc =
+        requiredBassPitchClass ??
+        (chord.isSlashChord ? chord.bassPitchClass : null);
 
     final isBassFamily =
         instrument == ChordInstrument.bass ||
@@ -284,6 +411,7 @@ class ChordChartGenerator {
 
           // Check pitch classes & lowest sounded pitch
           final soundedPcs = <int>{};
+          final soundedByMidi = <({int stringIndex, int midi, int pc})>[];
           int? lowestMidi;
           int? lowestPc;
           for (var s = 0; s < stringCount; s++) {
@@ -292,42 +420,136 @@ class ChordChartGenerator {
             if (midi == null) return;
             final pc = midi % 12;
             soundedPcs.add(pc);
+            soundedByMidi.add((stringIndex: s, midi: midi, pc: pc));
             if (lowestMidi == null || midi < lowestMidi) {
               lowestMidi = midi;
               lowestPc = pc;
             }
           }
 
-          // Bass requirement:
-          // - Slash chords: match lowest pitch OR string-0 on re-entrant tunings.
-          // - Non-slash chords: root in bass during strict pass (unless re-entrant).
-          if (chord.isSlashChord) {
-            final string0Midi = current[0] >= 0
-                ? tuning.midiForStringFret(0, current[0])
-                : null;
-            final matchesSlash =
-                lowestPc == chord.bassPitchClass ||
-                (tuning.isReentrant &&
-                    string0Midi != null &&
-                    string0Midi % 12 == chord.bassPitchClass);
-            if (!matchesSlash) return;
-          } else if (!allowInversionFallback &&
-              !tuning.isReentrant &&
-              lowestPc != chord.rootPitchClass) {
-            return;
-          }
+          List<String>? customIntervals;
+          String? polychordLowerLabel;
+          String? polychordUpperLabel;
 
-          // Required tone coverage
-          var targetRequiredCount = requiredPcs.length > stringCount
-              ? stringCount
-              : (isBassFamily && requiredPcs.length > 3
-                    ? 3
-                    : requiredPcs.length);
-          if (allowInversionFallback && targetRequiredCount > 2) {
-            targetRequiredCount -= 1;
+          if (chord.isPolychord) {
+            final lower = chord.lowerChord!;
+            final upper = chord.upperChord!;
+            final lowerAllowed = lower.pitchClasses;
+            final upperAllowed = upper.pitchClasses;
+            soundedByMidi.sort((a, b) => a.midi.compareTo(b.midi));
+
+            // Lowest sounded note must anchor the lower chord.
+            if (!allowInversionFallback && lowestPc != lower.bassPitchClass) {
+              return;
+            }
+            if (allowInversionFallback && !lowerAllowed.contains(lowestPc)) {
+              return;
+            }
+
+            final split = (soundedByMidi.length / 2).floor().clamp(
+              1,
+              soundedByMidi.length - 1,
+            );
+            final lowerVoice = soundedByMidi.sublist(0, split);
+            final upperVoice = soundedByMidi.sublist(split);
+
+            final lowerHitPcs = lowerVoice
+                .where((n) => lowerAllowed.contains(n.pc))
+                .map((n) => n.pc)
+                .toSet();
+            final upperHitPcs = upperVoice
+                .where((n) => upperAllowed.contains(n.pc))
+                .map((n) => n.pc)
+                .toSet();
+
+            final minLowerHits =
+                (stringCount >= 5 && !allowInversionFallback) ? 2 : 1;
+            final minUpperHits = allowInversionFallback ? 1 : 2;
+            if (lowerHitPcs.length < minLowerHits ||
+                upperHitPcs.length < minUpperHits) {
+              return;
+            }
+            if (!allowInversionFallback &&
+                !upperHitPcs.contains(upper.rootPitchClass)) {
+              return;
+            }
+
+            final lowerStringIndices = lowerVoice
+                .map((n) => n.stringIndex)
+                .toSet();
+            final lowerNotes = lowerVoice
+                .map(
+                  (n) => ChordInstrument.midiNoteName(
+                    n.midi,
+                    preferFlats: lower.preferFlats || chord.preferFlats,
+                  ),
+                )
+                .toList(growable: false);
+            final upperNotes = upperVoice
+                .map(
+                  (n) => ChordInstrument.midiNoteName(
+                    n.midi,
+                    preferFlats: upper.preferFlats || chord.preferFlats,
+                  ),
+                )
+                .toList(growable: false);
+            polychordLowerLabel =
+                '${lower.canonicalName}: ${lowerNotes.join(' ')}';
+            polychordUpperLabel =
+                '${upper.canonicalName}: ${upperNotes.join(' ')}';
+
+            customIntervals = <String>[];
+            for (var s = 0; s < stringCount; s++) {
+              if (current[s] < 0) continue;
+              final midi = tuning.midiForStringFret(s, current[s])!;
+              final pc = midi % 12;
+              if (lowerStringIndices.contains(s)) {
+                final semi = (pc - lower.rootPitchClass + 12) % 12;
+                customIntervals.add(
+                  'L:${ParsedChord.intervalLabel(semi, chordIntervals: lower.intervals)}',
+                );
+              } else {
+                final semi = (pc - upper.rootPitchClass + 12) % 12;
+                customIntervals.add(
+                  'U:${ParsedChord.intervalLabel(semi, chordIntervals: upper.intervals)}',
+                );
+              }
+            }
+          } else {
+            // Bass requirement:
+            // - Slash chords or explicit inversion filters: match lowest pitch
+            //   OR string-0 on re-entrant tunings.
+            // - Non-slash chords: root in bass during strict pass (unless re-entrant).
+            if (explicitBassPc != null) {
+              final string0Midi = current[0] >= 0
+                  ? tuning.midiForStringFret(0, current[0])
+                  : null;
+              final matchesBass =
+                  lowestPc == explicitBassPc ||
+                  (tuning.isReentrant &&
+                      string0Midi != null &&
+                      string0Midi % 12 == explicitBassPc);
+              if (!matchesBass) return;
+            } else if (!allowInversionFallback &&
+                !tuning.isReentrant &&
+                lowestPc != chord.rootPitchClass) {
+              return;
+            }
+
+            // Required tone coverage
+            var targetRequiredCount = requiredPcs.length > stringCount
+                ? stringCount
+                : (isBassFamily && requiredPcs.length > 3
+                      ? 3
+                      : requiredPcs.length);
+            if (allowInversionFallback && targetRequiredCount > 2) {
+              targetRequiredCount -= 1;
+            }
+            final coveredRequired = requiredPcs
+                .where(soundedPcs.contains)
+                .length;
+            if (coveredRequired < targetRequiredCount) return;
           }
-          final coveredRequired = requiredPcs.where(soundedPcs.contains).length;
-          if (coveredRequired < targetRequiredCount) return;
 
           final fingering = assignFingering(
             current,
@@ -355,6 +577,9 @@ class ChordChartGenerator {
             voicingFret: voicing.fret,
             source: ChordChartSource.generated,
             referenceFret: referenceFret,
+            customIntervals: customIntervals,
+            polychordLowerLabel: polychordLowerLabel,
+            polychordUpperLabel: polychordUpperLabel,
           );
           seenIds.add(id);
           windowCandidates.add(chart);
@@ -537,6 +762,19 @@ class ChordChartGenerator {
     final hasOpen = frets.any((f) => f == 0);
     final minFret = positive.isEmpty ? 0 : positive.first;
 
+    if (chord.isPolychord) {
+      return hasOpen
+          ? (
+              name: 'Open polychord',
+              type: ChordVoicingType.polychord,
+              fret: null,
+            )
+          : (
+              name: 'Polychord (fret $minFret)',
+              type: ChordVoicingType.polychord,
+              fret: minFret,
+            );
+    }
     if (chord.isSlashChord) {
       return hasOpen
           ? (name: 'Open slash', type: ChordVoicingType.openSlash, fret: null)

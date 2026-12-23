@@ -23,6 +23,7 @@ import 'package:bandmole/src/features/lyrics_scroller/presentation/widgets/trans
 import 'package:bandmole/src/features/metadata/presentation/views/metadata_review_view.dart';
 import 'package:bandmole/src/features/song_charts/presentation/providers/song_charts_controller.dart';
 import 'package:bandmole/src/features/song_charts/presentation/views/charts_panel_view.dart';
+import 'package:bandmole/src/features/song_charts/presentation/widgets/chord_shorthand_help_dialog.dart';
 import 'package:bandmole/src/features/song_loader/domain/song.dart';
 import 'package:bandmole/src/features/song_loader/domain/song_file.dart';
 import 'package:bandmole/src/navigation/app_routes.dart';
@@ -633,6 +634,7 @@ class _ChordProEditorViewState extends ConsumerState<ChordProEditorView>
             onAddCustomDirective: _addCustomDirective,
             onRemoveGlobalDirective: _removeGlobalCustomDirective,
             onOpenChartsPicker: _openChartsPicker,
+            onOpenShorthandHelp: _openShorthandHelp,
             onToggleCollapsed: _onPaletteCollapsedChanged,
           ),
           const SizedBox(height: 6),
@@ -728,6 +730,23 @@ class _ChordProEditorViewState extends ConsumerState<ChordProEditorView>
     );
     if (!mounted || template == null) return;
     _insertTemplate(template);
+  }
+
+  Future<void> _openShorthandHelp() async {
+    final l10n = _l10n;
+    final example = await showDialog<String>(
+      context: context,
+      builder: (_) => ChordShorthandHelpDialog(
+        l10n: l10n,
+        tryActionLabel: _converted
+            ? l10n.chartsShorthandInsertAction
+            : l10n.chartsShorthandTryAction,
+      ),
+    );
+    if (!mounted || example == null || example.trim().isEmpty || !_converted) {
+      return;
+    }
+    _insertTemplate(ChordProInsertTemplate('[$example]'));
   }
 
   Future<void> _openMetadataImport() async {

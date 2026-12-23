@@ -119,7 +119,7 @@ abstract final class TextToChordProConverter {
   );
 
   static final RegExp _chordTokenRegExp = RegExp(
-    r'^(?:N\.?C\.?|[A-G](?:#|b)?(?:(?:maj|min|dim|aug|sus|add|m|M|\+|°|ø)?(?:[245679]|11|13)?)*(?:(?:sus|add)[249]|(?:[#b+-](?:5|9|11|13))|\([^)]+\))*(?:/[A-G](?:#|b)?)?)$',
+    r'^(?:N\.?C\.?|[A-G](?:#|b)?(?:(?:maj|min|dim|aug|sus|add|ad|m|M|\+|°|ø|o7|Δ)?(?:6/9|[245679]|11|13)?)*(?:(?:sus|add|ad)(?:[249]|11|13)|dim5|aug5|alt|no[35]|(?:[#b+-](?:5|9|11|13))|\([^)]+\))*(?:/[A-G](?:#|b)?)?)$',
   );
 
   static final RegExp _tokensRegExp = RegExp(r'\S+');
@@ -574,6 +574,14 @@ abstract final class TextToChordProConverter {
 
   static bool isChordToken(String token) {
     if (token.isEmpty) return false;
+    if (token.contains('|')) {
+      final parts = token.split('|');
+      return parts.length == 2 &&
+          parts[0].isNotEmpty &&
+          parts[1].isNotEmpty &&
+          _chordTokenRegExp.hasMatch(parts[0]) &&
+          _chordTokenRegExp.hasMatch(parts[1]);
+    }
     return _chordTokenRegExp.hasMatch(token);
   }
 

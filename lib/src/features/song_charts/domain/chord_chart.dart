@@ -75,6 +75,7 @@ enum ChordVoicingType {
   minor7thShell('minor_7th_shell'),
   slashVoicing('slash_voicing'),
   inversion('inversion'),
+  polychord('polychord'),
   openVoicing('open_voicing'),
   position('position'),
   custom('custom');
@@ -204,6 +205,9 @@ class ChordChart {
     this.barres = const <ChordBarre>[],
     this.keys = const <int>[],
     this.rootPitchClass,
+    this.lowestPitchClass,
+    this.polychordLowerLabel,
+    this.polychordUpperLabel,
     this.stringNames = const <String>[],
     this.shortStringCapo,
     required this.notes,
@@ -240,6 +244,15 @@ class ChordChart {
   /// Optional root pitch class (`0`–`11`) highlighted on keyboard diagrams.
   final int? rootPitchClass;
 
+  /// Pitch class (`0`–`11`) of the lowest sounded note in this voicing.
+  final int? lowestPitchClass;
+
+  /// Human-readable summary of the lower polychord component (e.g. `C: C4 E4 G4`).
+  final String? polychordLowerLabel;
+
+  /// Human-readable summary of the upper polychord component (e.g. `D: D5 F#5 A5`).
+  final String? polychordUpperLabel;
+
   /// Active tuning's string labels (falls back to [instrument.openStringNames]
   /// when empty for legacy serialized records).
   final List<String> stringNames;
@@ -257,6 +270,10 @@ class ChordChart {
 
   bool get isKeyboard =>
       instrument.isKeyboard || (frets.isEmpty && keys.isNotEmpty);
+
+  bool get isPolychord =>
+      (polychordLowerLabel != null && polychordUpperLabel != null) ||
+      chordName.contains('|');
 
   List<String> get resolvedStringNames =>
       stringNames.isNotEmpty ? stringNames : instrument.openStringNames;
@@ -326,6 +343,9 @@ class ChordChart {
     'barres': barres.map((barre) => barre.toJson()).toList(growable: false),
     if (keys.isNotEmpty) 'keys': keys,
     if (rootPitchClass != null) 'rootPitchClass': rootPitchClass,
+    if (lowestPitchClass != null) 'lowestPitchClass': lowestPitchClass,
+    if (polychordLowerLabel != null) 'polychordLowerLabel': polychordLowerLabel,
+    if (polychordUpperLabel != null) 'polychordUpperLabel': polychordUpperLabel,
     if (stringNames.isNotEmpty) 'stringNames': stringNames,
     if (shortStringCapo != null) 'shortStringCapo': shortStringCapo,
     'notes': notes,
@@ -357,6 +377,9 @@ class ChordChart {
         .map((value) => (value! as num).toInt())
         .toList(growable: false),
     rootPitchClass: (json['rootPitchClass'] as num?)?.toInt(),
+    lowestPitchClass: (json['lowestPitchClass'] as num?)?.toInt(),
+    polychordLowerLabel: json['polychordLowerLabel'] as String?,
+    polychordUpperLabel: json['polychordUpperLabel'] as String?,
     stringNames: ((json['stringNames'] as List<Object?>?) ?? const <Object?>[])
         .map((value) => value! as String)
         .toList(growable: false),

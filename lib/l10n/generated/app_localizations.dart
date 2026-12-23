@@ -2655,6 +2655,192 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Selected instrument tunings'**
   String get dataTransferSettingSelectedTunings;
+
+  /// No description provided for @chartsBrowseChordsTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Browse chord catalog'**
+  String get chartsBrowseChordsTooltip;
+
+  /// No description provided for @chartsShorthandHelpTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Chord notation help'**
+  String get chartsShorthandHelpTooltip;
+
+  /// No description provided for @chartsShorthandHelpTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Chord Notation & Shorthand Help'**
+  String get chartsShorthandHelpTitle;
+
+  /// No description provided for @chartsShorthandFilterHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Filter by name, shorthand, alias, or example...'**
+  String get chartsShorthandFilterHint;
+
+  /// No description provided for @chartsShorthandCopyTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy chord example'**
+  String get chartsShorthandCopyTooltip;
+
+  /// No description provided for @chartsShorthandCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Copied {symbol} to clipboard.'**
+  String chartsShorthandCopied(String symbol);
+
+  /// No description provided for @chartsShorthandTryAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Try'**
+  String get chartsShorthandTryAction;
+
+  /// No description provided for @chartsShorthandInsertAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Insert'**
+  String get chartsShorthandInsertAction;
+
+  /// No description provided for @chartsShorthandAliasesLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Aliases: {aliases}'**
+  String chartsShorthandAliasesLabel(String aliases);
+
+  /// No description provided for @chartsShorthandIntervalsLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Intervals: {intervals}'**
+  String chartsShorthandIntervalsLabel(String intervals);
+
+  /// No description provided for @chartsShorthandNoMatches.
+  ///
+  /// In en, this message translates to:
+  /// **'No chord shorthand entries match your filter.'**
+  String get chartsShorthandNoMatches;
+
+  /// No description provided for @chartsCategoryAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get chartsCategoryAll;
+
+  /// No description provided for @chartsCategoryTriads.
+  ///
+  /// In en, this message translates to:
+  /// **'Triads'**
+  String get chartsCategoryTriads;
+
+  /// No description provided for @chartsCategoryDiminished.
+  ///
+  /// In en, this message translates to:
+  /// **'Diminished & Half-Dim'**
+  String get chartsCategoryDiminished;
+
+  /// No description provided for @chartsCategoryAugmentedAltered.
+  ///
+  /// In en, this message translates to:
+  /// **'Augmented & Altered 5ths'**
+  String get chartsCategoryAugmentedAltered;
+
+  /// No description provided for @chartsCategorySeventhsSixths.
+  ///
+  /// In en, this message translates to:
+  /// **'Sevenths & Sixths'**
+  String get chartsCategorySeventhsSixths;
+
+  /// No description provided for @chartsCategoryExtended.
+  ///
+  /// In en, this message translates to:
+  /// **'Extended (9, 11, 13)'**
+  String get chartsCategoryExtended;
+
+  /// No description provided for @chartsCategorySuspendedAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'Suspended & Added'**
+  String get chartsCategorySuspendedAdded;
+
+  /// No description provided for @chartsCategoryInversionsSlash.
+  ///
+  /// In en, this message translates to:
+  /// **'Inversions & Slash'**
+  String get chartsCategoryInversionsSlash;
+
+  /// No description provided for @chartsCategoryPolychords.
+  ///
+  /// In en, this message translates to:
+  /// **'Polychords'**
+  String get chartsCategoryPolychords;
+
+  /// No description provided for @chartsInversionLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Inversion'**
+  String get chartsInversionLabel;
+
+  /// No description provided for @chartsInversionAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get chartsInversionAll;
+
+  /// No description provided for @chartsInversionRoot.
+  ///
+  /// In en, this message translates to:
+  /// **'Root'**
+  String get chartsInversionRoot;
+
+  /// No description provided for @chartsInversionFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'1st'**
+  String get chartsInversionFirst;
+
+  /// No description provided for @chartsInversionSecond.
+  ///
+  /// In en, this message translates to:
+  /// **'2nd'**
+  String get chartsInversionSecond;
+
+  /// No description provided for @chartsInversionThird.
+  ///
+  /// In en, this message translates to:
+  /// **'3rd'**
+  String get chartsInversionThird;
+
+  /// No description provided for @chartsPolychordUpperLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Upper'**
+  String get chartsPolychordUpperLabel;
+
+  /// No description provided for @chartsPolychordLowerLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Lower'**
+  String get chartsPolychordLowerLabel;
+
+  /// No description provided for @chartsVoicingPolychord.
+  ///
+  /// In en, this message translates to:
+  /// **'Polychord'**
+  String get chartsVoicingPolychord;
+
+  /// No description provided for @chartsVoicingPolychordAtFret.
+  ///
+  /// In en, this message translates to:
+  /// **'Polychord (fret {fret})'**
+  String chartsVoicingPolychordAtFret(int fret);
+
+  /// No description provided for @chartsSelectCatalogSuggestion.
+  ///
+  /// In en, this message translates to:
+  /// **'Select a matching chord from the list or press Enter.'**
+  String get chartsSelectCatalogSuggestion;
 }
 
 class _AppLocalizationsDelegate

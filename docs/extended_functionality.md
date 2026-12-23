@@ -217,11 +217,13 @@ Users need deeper harmonic coverage (e.g., diminished fifth `b5`, `7b5`, `9b5`, 
      - Each row displays: **Full Name**, **Primary Shorthand** (e.g., `dim`, `7b5`, `9b5`, `6add9`, `m7b5`), **Accepted Aliases** (`°`, `o`, `ø`, `+`), **Example** (`G7b5`), **Intervals** (`1 3 b5 b7`), a **Copy** icon (copies the shorthand or example to clipboard with snackbar feedback), and a **Try** button (loads the example directly into Charts!).
 
 ### Success Criteria (Phase 5)
-- [ ] `ParsedChord` parses all listed extended, altered-5th (`b5`, `7b5`, `9b5`, `maj7b5`), `6add9`/`6ad9`, diminished (`dim`, `°`, `o`), half-diminished (`m7b5`, `ø`), inversion, and polychord (`|`) inputs deterministically with accurate pitch-class intervals.
-- [ ] `ChordNameFormatter` produces accurate, localized full names for all supported chord types, inversions, and polychords, displayed on every chart result card and performance chord popover.
-- [ ] Searchable chord dropdown filters instantaneously by symbol, alias, or full name and supports keyboard navigation (`ArrowDown`/`ArrowUp`/`Enter`/`Esc`).
-- [ ] `ChordShorthandHelpDialog` displays categorized shorthands with working **Copy** and **Try in Charts** actions.
-- [ ] Unit tests cover ≥ 50 chord/inversion/polychord/full-name cases; widget tests cover dropdown search, inversion filtering, and shorthand copy with **≥ 90%** branch coverage.
+> **Status:** Implemented & verified (`flutter analyze --no-pub`: 0 issues; `flutter test --no-pub --coverage --branch-coverage`: 360/360 tests passing; `tool/check_coverage.dart`: 93.8% overall tracked branch coverage with `song_charts` 91.8%, `core` 97.4%, `lyrics_scroller` 93.7%, `chordpro_editor` 93.4%; `integration_test/song_charts_test.dart -d windows`: 1/1 passing; `flutter build web --no-pub`: passing JS + Wasm dry run).
+
+- [x] `ParsedChord` parses all listed extended, altered-5th (`b5`, `-5`, `dim5`, `7b5`, `9b5`, `maj7b5`), `6add9`/`6ad9`, diminished (`dim`, `°`, `o`, `dim7`, `°7`, `o7`, `dim(maj7)`), half-diminished (`m7b5`, `ø`, `ø7`), augmented (`aug`, `+`, `7#5`/`7+5`, `maj7#5`, `9#5`, `7#5#9`, `7#5b9`), inversion, and polychord (`|`) inputs deterministically with accurate pitch-class intervals (while keeping flat/sharp-root power chords like `Db5`/`Bb5`/`C#5` unambiguous vs `Cb5`/`Fb5`/`D(b5)`/`C(#5)`).
+- [x] `ChordNameFormatter` produces accurate, localized full names for all supported chord types, inversions, and polychords, displayed on every chart result card, dropdown row, summary banner, and performance chord popover.
+- [x] Searchable chord dropdown (`ChordSearchDropdown` backed by `ChordCatalog` with >950 combinations plus dynamic slash/polychord entries) filters instantaneously by symbol, alias, or full name and supports keyboard navigation (`ArrowDown`/`ArrowUp`/`Enter`/`Esc`).
+- [x] `ChordShorthandHelpDialog` displays categorized shorthands with working **Copy** and **Try** (or **Insert** in the ChordPro Editor) actions.
+- [x] Unit tests (`phase_5_harmony_and_catalog_test.dart`) cover ≥ 100 chord/inversion/polychord/full-name/catalog cases; widget tests (`phase_5_charts_ui_test.dart`) and `integration_test/song_charts_test.dart` cover dropdown search, inversion filtering, polychords, and shorthand copy/try with **≥ 90%** branch coverage across all 10 tracked areas.
 
 ---
 

@@ -2,13 +2,18 @@ import 'dart:async';
 
 import 'package:bandmole/l10n/app_localizations_fallback.dart';
 import 'package:bandmole/l10n/generated/app_localizations.dart';
+import 'package:bandmole/src/features/song_charts/domain/chord_catalog.dart';
 import 'package:bandmole/src/features/song_charts/domain/chord_chart.dart';
 import 'package:bandmole/src/features/song_charts/domain/chord_chart_favorites_repository.dart';
 import 'package:bandmole/src/features/song_charts/domain/chord_instrument.dart';
+import 'package:bandmole/src/features/song_charts/domain/chord_name_formatter.dart';
 import 'package:bandmole/src/features/song_charts/domain/instrument_tuning.dart';
 import 'package:bandmole/src/features/song_charts/domain/instrument_tuning_repository.dart';
+import 'package:bandmole/src/features/song_charts/domain/parsed_chord.dart';
 import 'package:bandmole/src/features/song_charts/presentation/providers/song_charts_controller.dart';
 import 'package:bandmole/src/features/song_charts/presentation/widgets/chord_diagram_widget.dart';
+import 'package:bandmole/src/features/song_charts/presentation/widgets/chord_search_dropdown.dart';
+import 'package:bandmole/src/features/song_charts/presentation/widgets/chord_shorthand_help_dialog.dart';
 import 'package:bandmole/src/features/song_charts/presentation/widgets/custom_tuning_dialog.dart';
 import 'package:bandmole/src/features/song_charts/presentation/widgets/instrument_l10n.dart';
 import 'package:flutter/material.dart';
@@ -116,6 +121,49 @@ class _ChartsPanelViewState extends ConsumerState<ChartsPanelView> {
     }
   }
 
+  String _inversionFilterLabel(
+    AppLocalizations l10n,
+    ChordInversionFilter filter,
+  ) {
+    switch (filter) {
+      case ChordInversionFilter.all:
+        return l10n.chartsInversionAll;
+      case ChordInversionFilter.root:
+        return l10n.chartsInversionRoot;
+      case ChordInversionFilter.first:
+        return l10n.chartsInversionFirst;
+      case ChordInversionFilter.second:
+        return l10n.chartsInversionSecond;
+      case ChordInversionFilter.third:
+        return l10n.chartsInversionThird;
+    }
+  }
+
+  Future<void> _openShorthandHelp() async {
+    final l10n = _l10n;
+    final selectedExample = await showDialog<String>(
+      context: context,
+      builder: (_) => ChordShorthandHelpDialog(l10n: l10n),
+    );
+    if (!mounted || selectedExample == null || selectedExample.trim().isEmpty) {
+      return;
+    }
+    _debounceTimer?.cancel();
+    _searchController.value = TextEditingValue(
+      text: selectedExample,
+      selection: TextSelection.collapsed(offset: selectedExample.length),
+    );
+    final notifier = ref.read(songChartsControllerProvider.notifier);
+    if (ref.read(songChartsControllerProvider).showFavoritesOnly) {
+      await notifier.setShowFavoritesOnly(
+        false,
+        repository: widget.favoritesRepository,
+      );
+      if (!mounted) return;
+    }
+    notifier.setQuery(selectedExample);
+  }
+
   String _voicingLabel(AppLocalizations l10n, ChordChart chart) {
     final fret = chart.voicingFret;
     switch (chart.voicingType) {
@@ -139,6 +187,12 @@ class _ChartsPanelViewState extends ConsumerState<ChartsPanelView> {
         return fret != null
             ? l10n.chartsVoicingInversionAtFret(fret)
             : chart.voicingName;
+      case ChordVoicingType.polychord:
+        return fret != null
+            ? l10n.chartsVoicingPolychordAtFret(fret)
+            : (chart.voicingName.isNotEmpty
+                  ? chart.voicingName
+                  : l10n.chartsVoicingPolychord);
       case ChordVoicingType.openVoicing:
         return chart.isKeyboard
             ? chart.voicingName
@@ -348,26 +402,28 @@ class _ChartsPanelViewState extends ConsumerState<ChartsPanelView> {
               ],
             ),
             const SizedBox(height: 10),
-            TextField(
-              key: const ValueKey<String>('charts_search_input'),
-              controller: _searchController,
-              focusNode: _searchFocusNode,
-              onChanged: _onSearchChanged,
-              onSubmitted: _onSearchSubmitted,
-              decoration: InputDecoration(
-                hintText: l10n.chartsSearchHint,
-                prefixIcon: const Icon(Icons.search),
-                suffixIcon: state.query.isEmpty
-                    ? null
-                    : IconButton(
-                        key: const ValueKey<String>('charts_clear_search'),
-                        tooltip: l10n.chartsClearSearch,
-                        icon: const Icon(Icons.clear),
-                        onPressed: _clearSearch,
-                      ),
-                border: const OutlineInputBorder(),
-                isDense: true,
-              ),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: ChordSearchDropdown(
+                    controller: _searchController,
+                    focusNode: _searchFocusNode,
+                    l10n: l10n,
+                    onQueryChanged: _onSearchChanged,
+                    onSubmitted: _onSearchSubmitted,
+                    onSelectChord: _onSearchSubmitted,
+                    onClear: _clearSearch,
+                  ),
+                ),
+                const SizedBox(width: 4),
+                IconButton(
+                  key: const ValueKey<String>('charts_shorthand_help_button'),
+                  tooltip: l10n.chartsShorthandHelpTooltip,
+                  icon: const Icon(Icons.help_outline),
+                  onPressed: _openShorthandHelp,
+                ),
+              ],
             ),
             const SizedBox(height: 10),
             Wrap(
@@ -415,6 +471,42 @@ class _ChartsPanelViewState extends ConsumerState<ChartsPanelView> {
                   ),
               ],
             ),
+            if (!state.showFavoritesOnly &&
+                state.searchResult.parsedChord != null &&
+                state
+                        .searchResult
+                        .parsedChord!
+                        .availableInversionFilters
+                        .length >
+                    2) ...[
+              const SizedBox(height: 8),
+              Wrap(
+                key: const ValueKey<String>('charts_inversion_bar'),
+                spacing: 6,
+                runSpacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text(
+                    '${l10n.chartsInversionLabel}:',
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  for (final filter
+                      in state
+                          .searchResult
+                          .parsedChord!
+                          .availableInversionFilters)
+                    ChoiceChip(
+                      key: ValueKey<String>('charts_inversion_${filter.id}'),
+                      label: Text(_inversionFilterLabel(l10n, filter)),
+                      selected: state.inversionFilter == filter,
+                      visualDensity: VisualDensity.compact,
+                      onSelected: (_) => notifier.setInversionFilter(filter),
+                    ),
+                ],
+              ),
+            ],
             if (state.error != null) ...[
               const SizedBox(height: 8),
               MaterialBanner(
@@ -450,28 +542,40 @@ class _ChartsPanelViewState extends ConsumerState<ChartsPanelView> {
     String instrumentName,
     ThemeData theme,
   ) {
+    final hasCatalogSuggestions =
+        state.searchResult.isInvalidQuery &&
+        !state.showFavoritesOnly &&
+        ChordCatalog.search(state.query, limit: 1).isNotEmpty;
     final String text;
     if (state.showFavoritesOnly) {
       final scope = state.showAllInstrumentsFavorites
           ? l10n.chartsAllInstruments
           : instrumentName;
       text = '${l10n.chartsFavorites} • $scope';
+    } else if (hasCatalogSuggestions) {
+      text = l10n.chartsSelectCatalogSuggestion;
     } else if (state.searchResult.isInvalidQuery) {
       text = l10n.chartsInvalidQuery;
     } else if (state.searchResult.isStarterSet) {
       text = '${l10n.chartsStarterHeading} • $instrumentName';
     } else {
-      text = l10n.chartsResultsSummary(
+      final parsed = state.searchResult.parsedChord;
+      final baseSummary = l10n.chartsResultsSummary(
         state.searchResult.charts.length,
-        state.searchResult.parsedChord?.canonicalName ?? state.query,
+        parsed?.canonicalName ?? state.query,
       );
+      final fullName = parsed != null ? ChordNameFormatter.fullName(parsed) : '';
+      text = fullName.isNotEmpty ? '$baseSummary — $fullName' : baseSummary;
     }
 
     return Text(
       text,
       key: const ValueKey<String>('charts_summary_text'),
       style: theme.textTheme.labelLarge?.copyWith(
-        color: state.searchResult.isInvalidQuery && !state.showFavoritesOnly
+        color:
+            state.searchResult.isInvalidQuery &&
+                !state.showFavoritesOnly &&
+                !hasCatalogSuggestions
             ? theme.colorScheme.error
             : theme.colorScheme.onSurfaceVariant,
       ),
@@ -499,6 +603,19 @@ class _ChartsPanelViewState extends ConsumerState<ChartsPanelView> {
     }
 
     if (!state.showFavoritesOnly && state.searchResult.isInvalidQuery) {
+      final hasCatalogSuggestions = ChordCatalog.search(
+        state.query,
+        limit: 1,
+      ).isNotEmpty;
+      if (hasCatalogSuggestions) {
+        return Center(
+          child: Text(
+            l10n.chartsSelectCatalogSuggestion,
+            key: const ValueKey<String>('charts_catalog_suggestion_prompt'),
+            textAlign: TextAlign.center,
+          ),
+        );
+      }
       return Center(
         child: Text(
           l10n.chartsInvalidQuery,
@@ -633,6 +750,7 @@ class _ChordChartCard extends StatelessWidget {
     final showFingering =
         aspect == ChordSearchAspect.all ||
         aspect == ChordSearchAspect.fingerings;
+    final fullName = ChordNameFormatter.fullNameForSymbol(chart.chordName);
 
     return Card(
       key: ValueKey<String>('chart_card_${chart.id}'),
@@ -653,6 +771,15 @@ class _ChordChartCard extends StatelessWidget {
                           fontWeight: FontWeight.w700,
                         ),
                       ),
+                      if (fullName.isNotEmpty)
+                        Text(
+                          fullName,
+                          key: ValueKey<String>('chart_full_name_${chart.id}'),
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.primary,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
                       Text(
                         voicingLabel,
                         style: theme.textTheme.bodySmall?.copyWith(
@@ -730,6 +857,32 @@ class _ChordChartCard extends StatelessWidget {
             ],
             if (showVoicing) ...[
               const SizedBox(height: 8),
+              if (chart.isPolychord &&
+                  chart.polychordUpperLabel != null &&
+                  chart.polychordLowerLabel != null)
+                Padding(
+                  key: ValueKey<String>('chart_polychord_layers_${chart.id}'),
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '${l10n.chartsPolychordUpperLabel}: ${chart.polychordUpperLabel}',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          fontFamily: 'Consolas',
+                          color: theme.colorScheme.primary,
+                        ),
+                      ),
+                      Text(
+                        '${l10n.chartsPolychordLowerLabel}: ${chart.polychordLowerLabel}',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          fontFamily: 'Consolas',
+                          color: theme.colorScheme.secondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               Text(
                 '${l10n.chartsVoicingNotes}: ${chart.notes.join(' ')}',
                 key: ValueKey<String>('chart_voicing_${chart.id}'),
