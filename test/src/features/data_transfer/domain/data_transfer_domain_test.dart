@@ -8,6 +8,7 @@ import 'package:bandmole/src/features/data_transfer/domain/bandmole_archive_code
 import 'package:bandmole/src/features/data_transfer/domain/data_transfer_models.dart';
 import 'package:bandmole/src/features/song_charts/domain/built_in_chord_library.dart';
 import 'package:bandmole/src/features/song_charts/domain/chord_instrument.dart';
+import 'package:bandmole/src/features/song_charts/domain/instrument_tuning.dart';
 import 'package:bandmole/src/features/song_charts/domain/parsed_chord.dart';
 import 'package:bandmole/src/features/song_groups/domain/gig.dart';
 import 'package:bandmole/src/features/song_groups/domain/gig_song.dart';
@@ -63,7 +64,7 @@ void main() {
   });
 
   group('ArchiveMigrator', () {
-    test('migrates v1 to current v2 automatically and rejects unsupported or cyclic versions', () {
+    test('migrates v1 and v2 to current v3 automatically and rejects unsupported or cyclic versions', () {
       final defaultMigrator = ArchiveMigrator();
       final fromV1 = defaultMigrator.migrateToCurrent(
         schemaVersion: 1,
@@ -71,29 +72,45 @@ void main() {
       );
       expect(fromV1['schemaVersion'], DataTransferManifest.currentSchemaVersion);
       expect(fromV1['editorChords'], isEmpty);
+      expect(fromV1['customTunings'], isEmpty);
+
+      final fromV2 = defaultMigrator.migrateToCurrent(
+        schemaVersion: 2,
+        payload: const <String, Object?>{'schemaVersion': 2},
+      );
+      expect(fromV2['schemaVersion'], DataTransferManifest.currentSchemaVersion);
+      expect(fromV2['customTunings'], isEmpty);
 
       final customMigrator = ArchiveMigrator(
         migrations: <int, ArchiveSchemaMigration>{
-          3: (payload) => <String, Object?>{
+          4: (payload) => <String, Object?>{
             ...payload,
-            'schemaVersion': 2,
+            'schemaVersion': DataTransferManifest.currentSchemaVersion,
             'migrated': true,
           },
         },
       );
 
-      final v2 = customMigrator.migrateToCurrent(
-        schemaVersion: 2,
-        payload: const <String, Object?>{'schemaVersion': 2},
+      final current = customMigrator.migrateToCurrent(
+        schemaVersion: DataTransferManifest.currentSchemaVersion,
+        payload: <String, Object?>{
+          'schemaVersion': DataTransferManifest.currentSchemaVersion,
+        },
       );
-      expect(v2['schemaVersion'], 2);
+      expect(
+        current['schemaVersion'],
+        DataTransferManifest.currentSchemaVersion,
+      );
 
-      final fromV3 = customMigrator.migrateToCurrent(
-        schemaVersion: 3,
-        payload: const <String, Object?>{'schemaVersion': 3},
+      final fromV4 = customMigrator.migrateToCurrent(
+        schemaVersion: 4,
+        payload: const <String, Object?>{'schemaVersion': 4},
       );
-      expect(fromV3['schemaVersion'], 2);
-      expect(fromV3['migrated'], isTrue);
+      expect(
+        fromV4['schemaVersion'],
+        DataTransferManifest.currentSchemaVersion,
+      );
+      expect(fromV4['migrated'], isTrue);
 
       expect(
         () => customMigrator.migrateToCurrent(
@@ -118,13 +135,13 @@ void main() {
 
       final cyclic = ArchiveMigrator(
         migrations: <int, ArchiveSchemaMigration>{
-          3: (payload) => <String, Object?>{...payload, 'schemaVersion': 3},
+          4: (payload) => <String, Object?>{...payload, 'schemaVersion': 4},
         },
       );
       expect(
         () => cyclic.migrateToCurrent(
-          schemaVersion: 3,
-          payload: const <String, Object?>{'schemaVersion': 3},
+          schemaVersion: 4,
+          payload: const <String, Object?>{'schemaVersion': 4},
         ),
         throwsA(isA<ArchiveValidationException>()),
       );
@@ -396,6 +413,16 @@ void main() {
               .lookup(ParsedChord.tryParse('C')!, ChordInstrument.guitar)
               .first,
         ],
+        customTunings: const [
+          InstrumentTuning(
+            id: 'custom_open_b',
+            instrumentId: 'guitar',
+            name: 'Open B',
+            openStringMidi: <int>[35, 42, 47, 54, 59, 63],
+            openStringNames: <String>['B', 'F#', 'B', 'F#', 'B', 'D#'],
+            isCustom: true,
+          ),
+        ],
         customDirectives: const ['x_capo'],
         settings: const {'themeData': 'blueDark'},
         songs: [
@@ -413,9 +440,9 @@ void main() {
         selection = selection.toggleCategory(category, bundle, true);
         expect(selection.triStateForCategory(category, bundle), isTrue);
       }
-      expect(selection.totalSelectedCount, 5);
+      expect(selection.totalSelectedCount, 6);
 
-      // Toggle off individual items across all 5 categories.
+      // Toggle off individual items across all 6 categories.
       selection = selection
           .toggleItem(DataTransferCategory.gigs, 'g1', false)
           .toggleItem(
@@ -423,6 +450,7 @@ void main() {
             DataTransferBundle.favoriteKey(bundle.favorites.first),
             false,
           )
+          .toggleItem(DataTransferCategory.customTunings, 'custom_open_b', false)
           .toggleItem(DataTransferCategory.customDirectives, 'x_capo', false)
           .toggleItem(DataTransferCategory.settings, 'themeData', false)
           .toggleItem(DataTransferCategory.songs, 'song.chopro', false);
@@ -436,10 +464,11 @@ void main() {
             DataTransferBundle.favoriteKey(bundle.favorites.first),
             true,
           )
+          .toggleItem(DataTransferCategory.customTunings, 'custom_open_b', true)
           .toggleItem(DataTransferCategory.customDirectives, 'x_capo', true)
           .toggleItem(DataTransferCategory.settings, 'themeData', true)
           .toggleItem(DataTransferCategory.songs, 'song.chopro', true);
-      expect(selection.totalSelectedCount, 5);
+      expect(selection.totalSelectedCount, 6);
 
       // Toggle each category off.
       for (final category in DataTransferCategory.values) {
@@ -483,7 +512,10 @@ void main() {
         customEditorChords: const ['Cmaj9', 'F#m7b5'],
       );
       final decodedChords = codec.decode(codec.encode(withChords));
-      expect(decodedChords.manifest.schemaVersion, 2);
+      expect(
+        decodedChords.manifest.schemaVersion,
+        DataTransferManifest.currentSchemaVersion,
+      );
       expect(decodedChords.customEditorChords, ['Cmaj9', 'F#m7b5']);
       expect(
         decodedChords.selectAll().settingKeys,

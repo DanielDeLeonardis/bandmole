@@ -84,8 +84,10 @@ void main() {
     final starters = await unified.loadStarterChords('guitar');
     expect(starters, BandMoleDatabase.defaultStarterChords);
     final tunings = await unified.loadInstrumentTunings('ukulele');
-    expect(tunings.single['name'], 'Standard (High G)');
-    expect(tunings.single['open_string_midi'], [67, 60, 64, 69]);
+    expect(tunings.length, 3);
+    expect(tunings.first['name'], 'Standard (High G)');
+    expect(tunings.first['open_string_midi'], [67, 60, 64, 69]);
+    expect(tunings.first['is_reentrant'], 1);
 
     // Verify all 4 shared repositories read migrated data & persist new data into the same bandmole.db.
     final settings = SqliteAppSettingsRepository(

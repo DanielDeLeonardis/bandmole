@@ -859,4 +859,88 @@ class EnglishAppLocalizations extends AppLocalizations {
   String get conversionApplyAction => 'Apply Conversion';
   @override
   String get outlineSongsInFile => 'Songs in file';
+  @override
+  String get chartsInstrumentGuitar7 => 'Guitar (7-string)';
+  @override
+  String get chartsInstrumentBass5 => 'Bass Guitar (5-string)';
+  @override
+  String get chartsInstrumentBaritoneUkulele => 'Baritone Ukulele';
+  @override
+  String get chartsInstrumentMandolin => 'Mandolin';
+  @override
+  String get chartsInstrumentBanjo5 => 'Banjo (5-string)';
+  @override
+  String get chartsInstrumentBanjoTenor => 'Banjo (4-string Tenor)';
+  @override
+  String get chartsInstrumentCavaquinho => 'Cavaquinho / Cavaco';
+  @override
+  String get chartsInstrumentBouzouki => 'Irish Bouzouki';
+  @override
+  String get chartsInstrumentPiano => 'Piano / Keyboard';
+  @override
+  String get chartsGroupGuitar => 'Guitars';
+  @override
+  String get chartsGroupBass => 'Bass';
+  @override
+  String get chartsGroupUkulele => 'Ukuleles';
+  @override
+  String get chartsGroupFolkAndWorld => 'Folk & World';
+  @override
+  String get chartsGroupKeyboard => 'Keyboard';
+  @override
+  String get chartsSelectInstrumentTitle => 'Select Instrument';
+  @override
+  String get chartsFilterInstrumentsHint => 'Filter instruments...';
+  @override
+  String get chartsTuningLabel => 'Tuning';
+  @override
+  String get chartsKeyboardTuning => 'Standard Keyboard';
+  @override
+  String get chartsManageCustomTunings => 'Manage custom tunings';
+  @override
+  String get chartsCustomTuningsTitle => 'Custom Tunings';
+  @override
+  String get chartsAddCustomTuning => 'Add Custom Tuning';
+  @override
+  String get chartsEditCustomTuning => 'Edit Custom Tuning';
+  @override
+  String get chartsCustomTuningNameLabel => 'Tuning name';
+  @override
+  String get chartsCustomTuningNameHint => 'e.g. Open B, Drop C#';
+  @override
+  String get chartsCustomTuningStringsLabel => 'Strings';
+  @override
+  String chartsCustomTuningStringIndex(int index) => 'String $index';
+  @override
+  String chartsCustomTuningPreview(String notes) => 'Notes: $notes';
+  @override
+  String get chartsCustomTuningSave => 'Save Tuning';
+  @override
+  String get chartsCustomTuningDelete => 'Delete';
+  @override
+  String get chartsCustomTuningEmpty =>
+      'No custom tunings saved for this instrument yet.';
+  @override
+  String get chartsCustomTuningNameRequired => 'Enter a tuning name.';
+  @override
+  String get chartsCustomTuningDuplicateName =>
+      'A tuning with this name already exists.';
+  @override
+  String get chartsCustomTuningSaveError =>
+      'Unable to save custom tuning changes.';
+  @override
+  String get chartsCustomTuningCancelEdit => 'Cancel edit';
+  @override
+  String get chartsKeysLabel => 'Keys';
+  @override
+  String songTuningSuggestion(String tuning) => 'Song tuning: $tuning';
+  @override
+  String get songTuningSwitchAction => 'Switch Charts';
+  @override
+  String get songTuningDismissTooltip => 'Dismiss tuning suggestion';
+  @override
+  String get dataTransferCategoryCustomTunings => 'Custom Tunings';
+  @override
+  String get dataTransferSettingSelectedTunings =>
+      'Selected instrument tunings';
 }

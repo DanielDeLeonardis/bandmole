@@ -28,11 +28,13 @@ void main() {
       List<ChordChart> favorites = const <ChordChart>[],
     }) => SongChartsState(
       instrument: instrument,
+      activeTuning: instrument.defaultTuning,
       query: '',
       aspect: ChordSearchAspect.all,
       searchResult: ChordChartSearchResult(
         query: '',
         instrument: instrument,
+        tuning: instrument.defaultTuning,
         parsedChord: null,
         charts: const <ChordChart>[],
       ),
@@ -119,7 +121,7 @@ void main() {
     expect(resolvedABass, isNotNull);
     expect(resolvedABass!.frets, hasLength(4));
 
-    // 3. Unparseable chord or 5-string instrument returns null so chromatic shift handles it.
+    // 3. Unparseable chord or unsupported 8-string instrument returns null so chromatic shift handles it.
     expect(
       guitarResolver(
         'NotAChord!!!',
@@ -138,12 +140,50 @@ void main() {
         const SongChordDefinition(
           name: 'G',
           baseFret: 1,
-          frets: ['0', '0', '0', '0', '0'],
+          frets: ['0', '0', '0', '0', '0', '0', '0', '0'],
           diagramEnabled: true,
         ),
       ),
       isNull,
     );
+
+    // 4. Keyboard and 5-string/7-string definitions resolve cleanly.
+    final resolvedKeys = guitarResolver(
+      'D',
+      const SongChordDefinition(
+        name: 'C',
+        baseFret: 1,
+        frets: <String>[],
+        keys: <int>[0, 4, 7],
+        diagramEnabled: true,
+      ),
+    );
+    expect(resolvedKeys, isNotNull);
+    expect(resolvedKeys!.keys, isNotEmpty);
+
+    final resolvedBanjo = guitarResolver(
+      'A',
+      const SongChordDefinition(
+        name: 'G',
+        baseFret: 1,
+        frets: ['0', '0', '0', '0', '0'],
+        diagramEnabled: true,
+      ),
+    );
+    expect(resolvedBanjo, isNotNull);
+    expect(resolvedBanjo!.frets, hasLength(5));
+
+    final resolvedGuitar7 = guitarResolver(
+      'A',
+      const SongChordDefinition(
+        name: 'G',
+        baseFret: 1,
+        frets: ['x', '3', '2', '0', '0', '0', '3'],
+        diagramEnabled: true,
+      ),
+    );
+    expect(resolvedGuitar7, isNotNull);
+    expect(resolvedGuitar7!.frets, hasLength(7));
   });
 
   testWidgets('SongView updates displayed chord diagram definitions when transposing key up and back to 0', (tester) async {

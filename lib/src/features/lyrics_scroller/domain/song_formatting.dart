@@ -79,6 +79,7 @@ class SongFormattingResult {
     this.time,
     this.key,
     this.capo,
+    this.tuning,
     this.sortTitle,
     this.sortArtist,
     this.copyright,
@@ -128,6 +129,7 @@ class SongFormattingResult {
   final String? time;
   final String? key;
   final int? capo;
+  final String? tuning;
   final List<String> tags;
   final int? columns;
   final String? pageType;
@@ -535,6 +537,7 @@ class SongFormatter {
     String? time;
     String? rawKey;
     int? capo;
+    String? tuning;
     final tags = <String>[];
     final customMeta = <String, String>{};
     int? columns;
@@ -602,6 +605,7 @@ class SongFormatter {
         'time': time,
         'key': effectiveKey,
         'capo': capo?.toString(),
+        'tuning': tuning,
         'tag': tags.isEmpty ? null : tags.join(', '),
       };
       return _interpolateBalanced(input, metaMap);
@@ -666,6 +670,9 @@ class SongFormatter {
           break;
         case 'capo':
           capo = int.tryParse(nonEmpty ?? '');
+          break;
+        case 'tuning':
+          tuning = nonEmpty;
           break;
         case 'tag':
           if (nonEmpty != null) tags.add(nonEmpty);
@@ -803,6 +810,7 @@ class SongFormatter {
           case 'time':
           case 'key':
           case 'capo':
+          case 'tuning':
           case 'tag':
             applyMetadata(directive, value);
             hasRichFormatting = true;
@@ -1314,6 +1322,7 @@ class SongFormatter {
       time: time,
       key: resolvedKey,
       capo: capo,
+      tuning: tuning,
       tags: List<String>.unmodifiable(tags),
       columns: columns,
       pageType: pageType,
@@ -1516,11 +1525,45 @@ class SongFormatter {
   static String _normalizeSelectorToken(String selector) {
     final cleaned = selector.trim().toLowerCase();
     switch (cleaned) {
+      case 'guitar6':
+        return 'guitar';
+      case '7-string':
+      case '7_string':
+      case 'guitar_7':
+      case 'guitar-7':
+        return 'guitar7';
       case 'bass_guitar':
+      case 'bass-guitar':
         return 'bass';
+      case '5-string-bass':
+      case '5_string_bass':
+      case 'bass_5':
+      case 'bass-5':
+        return 'bass5';
       case 'uke':
         return 'ukulele';
+      case 'baritone-uke':
+      case 'baritone_uke':
+      case 'baritone-ukulele':
+        return 'baritone_ukulele';
+      case 'mando':
+        return 'mandolin';
+      case '5-string-banjo':
+      case '5_string_banjo':
+      case 'banjo-5':
+      case 'banjo_5':
+        return 'banjo5';
+      case 'tenor-banjo':
+      case 'tenor_banjo':
+      case 'banjo-tenor':
+        return 'banjo_tenor';
+      case 'cavaco':
+        return 'cavaquinho';
+      case 'irish-bouzouki':
+      case 'irish_bouzouki':
+        return 'bouzouki';
       case 'piano':
+      case 'keys':
         return 'keyboard';
       default:
         return cleaned;

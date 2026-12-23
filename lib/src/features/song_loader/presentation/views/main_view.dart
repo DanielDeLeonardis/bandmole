@@ -25,6 +25,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:bandmole/l10n/generated/app_localizations.dart';
 import 'package:bandmole/l10n/app_localizations_fallback.dart';
+import 'package:bandmole/src/features/song_charts/presentation/providers/song_charts_controller.dart';
 import 'package:bandmole/src/features/song_charts/presentation/views/charts_panel_view.dart';
 import 'package:bandmole/src/features/song_groups/domain/gig_song.dart';
 import 'package:bandmole/src/features/song_groups/domain/song_group_utils.dart';
@@ -74,6 +75,10 @@ class _MainViewState extends ConsumerState<MainView>
     _panelTabController = TabController(length: 4, vsync: this);
     _widePanelTabController = TabController(length: 3, vsync: this);
     _loadPersistedState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      ref.read(songChartsControllerProvider.notifier).initialize();
+    });
   }
 
   @override

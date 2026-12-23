@@ -1,5 +1,6 @@
 import 'package:bandmole/src/features/song_charts/domain/chord_chart.dart';
 import 'package:bandmole/src/features/song_charts/domain/chord_instrument.dart';
+import 'package:bandmole/src/features/song_charts/domain/instrument_tuning.dart';
 import 'package:bandmole/src/features/song_charts/domain/parsed_chord.dart';
 
 class _BuiltInShape {
@@ -340,6 +341,219 @@ class BuiltInChordLibrary {
             fingers: [0, 2, 1, 3, 0, 4],
             voicingName: 'Open',
             commonVoicingScore: 0.96,
+          ),
+        ],
+      };
+
+  static const Map<String, List<_BuiltInShape>> _guitarDropDOpenShapes =
+      <String, List<_BuiltInShape>>{
+        'd': [
+          _BuiltInShape(
+            frets: [0, 0, 0, 2, 3, 2],
+            fingers: [0, 0, 0, 1, 3, 2],
+            voicingName: 'Open',
+            commonVoicingScore: 1.0,
+          ),
+        ],
+        'dm': [
+          _BuiltInShape(
+            frets: [0, 0, 0, 2, 3, 1],
+            fingers: [0, 0, 0, 2, 3, 1],
+            voicingName: 'Open',
+            commonVoicingScore: 1.0,
+          ),
+        ],
+        'd5': [
+          _BuiltInShape(
+            frets: [0, 0, 0, 2, 3, -1],
+            fingers: [0, 0, 0, 1, 3, 0],
+            voicingName: 'Power chord',
+            commonVoicingScore: 0.99,
+          ),
+        ],
+        'd7': [
+          _BuiltInShape(
+            frets: [0, 0, 0, 2, 1, 2],
+            fingers: [0, 0, 0, 2, 1, 3],
+            voicingName: 'Open',
+            commonVoicingScore: 0.98,
+          ),
+        ],
+        'g': [
+          _BuiltInShape(
+            frets: [5, -1, 0, 0, 0, 3],
+            fingers: [3, 0, 0, 0, 0, 1],
+            voicingName: 'Open',
+            commonVoicingScore: 0.96,
+          ),
+        ],
+        'a': [
+          _BuiltInShape(
+            frets: [-1, 0, 2, 2, 2, 0],
+            fingers: [0, 0, 1, 2, 3, 0],
+            voicingName: 'Open',
+            commonVoicingScore: 0.98,
+          ),
+        ],
+        'am': [
+          _BuiltInShape(
+            frets: [-1, 0, 2, 2, 1, 0],
+            fingers: [0, 0, 2, 3, 1, 0],
+            voicingName: 'Open',
+            commonVoicingScore: 0.98,
+          ),
+        ],
+        'em': [
+          _BuiltInShape(
+            frets: [2, 2, 2, 0, 0, 0],
+            fingers: [1, 1, 1, 0, 0, 0],
+            barres: [ChordBarre(fret: 2, startString: 0, endString: 2)],
+            voicingName: 'Open',
+            commonVoicingScore: 0.99,
+          ),
+        ],
+        'c': [
+          _BuiltInShape(
+            frets: [-1, 3, 2, 0, 1, 0],
+            fingers: [0, 3, 2, 0, 1, 0],
+            voicingName: 'Open',
+            commonVoicingScore: 0.98,
+          ),
+        ],
+        'f': [
+          _BuiltInShape(
+            frets: [3, 3, 3, 2, 1, 1],
+            fingers: [3, 3, 3, 2, 1, 1],
+            barres: [
+              ChordBarre(fret: 1, startString: 4, endString: 5),
+              ChordBarre(fret: 3, startString: 0, endString: 2, finger: 3),
+            ],
+            voicingName: 'Barre',
+            commonVoicingScore: 0.95,
+          ),
+        ],
+      };
+
+  static const Map<String, List<_BuiltInShape>> _guitarDadgadOpenShapes =
+      <String, List<_BuiltInShape>>{
+        'dsus4': [
+          _BuiltInShape(
+            frets: [0, 0, 0, 0, 0, 0],
+            fingers: [0, 0, 0, 0, 0, 0],
+            voicingName: 'Open',
+            commonVoicingScore: 1.0,
+          ),
+        ],
+        'd': [
+          _BuiltInShape(
+            frets: [0, 0, 4, 2, 0, 0],
+            fingers: [0, 0, 3, 1, 0, 0],
+            voicingName: 'Open',
+            commonVoicingScore: 0.99,
+          ),
+        ],
+        'd5': [
+          _BuiltInShape(
+            frets: [0, 0, 0, 2, 0, 0],
+            fingers: [0, 0, 0, 1, 0, 0],
+            voicingName: 'Open',
+            commonVoicingScore: 0.99,
+          ),
+        ],
+        'g': [
+          _BuiltInShape(
+            frets: [5, 5, 0, 0, 2, 0],
+            fingers: [3, 4, 0, 0, 1, 0],
+            voicingName: 'Open',
+            commonVoicingScore: 0.95,
+          ),
+        ],
+        'a': [
+          _BuiltInShape(
+            frets: [-1, 0, 2, 2, 4, 2],
+            fingers: [0, 0, 1, 1, 3, 1],
+            barres: [ChordBarre(fret: 2, startString: 2, endString: 5)],
+            voicingName: 'Open',
+            commonVoicingScore: 0.95,
+          ),
+        ],
+        'bm': [
+          _BuiltInShape(
+            frets: [-1, 2, 4, 4, 2, 0],
+            fingers: [0, 1, 3, 4, 1, 0],
+            barres: [ChordBarre(fret: 2, startString: 1, endString: 4)],
+            voicingName: 'Open',
+            commonVoicingScore: 0.95,
+          ),
+        ],
+        'em': [
+          _BuiltInShape(
+            frets: [2, 2, 2, 0, 2, 2],
+            fingers: [1, 1, 1, 0, 2, 3],
+            barres: [ChordBarre(fret: 2, startString: 0, endString: 2)],
+            voicingName: 'Open',
+            commonVoicingScore: 0.96,
+          ),
+        ],
+        'c': [
+          _BuiltInShape(
+            frets: [-1, 3, 2, 0, 3, 2],
+            fingers: [0, 2, 1, 0, 4, 3],
+            voicingName: 'Open',
+            commonVoicingScore: 0.96,
+          ),
+        ],
+      };
+
+  static const Map<String, List<_BuiltInShape>> _guitarOpenGShapes =
+      <String, List<_BuiltInShape>>{
+        'g': [
+          _BuiltInShape(
+            frets: [-1, 0, 0, 0, 0, 0],
+            fingers: [0, 0, 0, 0, 0, 0],
+            voicingName: 'Open',
+            commonVoicingScore: 1.0,
+          ),
+        ],
+        'c': [
+          _BuiltInShape(
+            frets: [-1, 5, 5, 5, 5, 5],
+            fingers: [0, 1, 1, 1, 1, 1],
+            barres: [ChordBarre(fret: 5, startString: 1, endString: 5)],
+            voicingName: 'Barre (fret 5)',
+            commonVoicingScore: 0.96,
+          ),
+        ],
+        'd': [
+          _BuiltInShape(
+            frets: [0, 2, 4, 2, 3, 0],
+            fingers: [0, 1, 4, 1, 2, 0],
+            voicingName: 'Open',
+            commonVoicingScore: 0.96,
+          ),
+        ],
+        'em': [
+          _BuiltInShape(
+            frets: [2, 0, 2, 0, 0, 2],
+            fingers: [1, 0, 2, 0, 0, 3],
+            voicingName: 'Open',
+            commonVoicingScore: 0.98,
+          ),
+        ],
+        'am': [
+          _BuiltInShape(
+            frets: [-1, 2, 2, 2, 1, 2],
+            fingers: [0, 2, 3, 4, 1, 4],
+            voicingName: 'Open',
+            commonVoicingScore: 0.95,
+          ),
+        ],
+        'g7': [
+          _BuiltInShape(
+            frets: [-1, 0, 0, 0, 0, 3],
+            fingers: [0, 0, 0, 0, 0, 3],
+            voicingName: 'Open',
+            commonVoicingScore: 0.99,
           ),
         ],
       };
@@ -750,6 +964,287 @@ class BuiltInChordLibrary {
         ],
       };
 
+  static const Map<String, List<_BuiltInShape>> _baritoneUkuleleOpenShapes =
+      <String, List<_BuiltInShape>>{
+        'g': [
+          _BuiltInShape(
+            frets: [0, 0, 0, 3],
+            fingers: [0, 0, 0, 3],
+            voicingName: 'Open',
+            commonVoicingScore: 1.0,
+          ),
+        ],
+        'c': [
+          _BuiltInShape(
+            frets: [2, 0, 1, 0],
+            fingers: [2, 0, 1, 0],
+            voicingName: 'Open',
+            commonVoicingScore: 1.0,
+          ),
+        ],
+        'd': [
+          _BuiltInShape(
+            frets: [0, 2, 3, 2],
+            fingers: [0, 1, 3, 2],
+            voicingName: 'Open',
+            commonVoicingScore: 1.0,
+          ),
+        ],
+        'dm': [
+          _BuiltInShape(
+            frets: [0, 2, 3, 1],
+            fingers: [0, 2, 3, 1],
+            voicingName: 'Open',
+            commonVoicingScore: 1.0,
+          ),
+        ],
+        'em': [
+          _BuiltInShape(
+            frets: [2, 0, 0, 0],
+            fingers: [2, 0, 0, 0],
+            voicingName: 'Open',
+            commonVoicingScore: 1.0,
+          ),
+        ],
+        'e': [
+          _BuiltInShape(
+            frets: [2, 1, 0, 0],
+            fingers: [2, 1, 0, 0],
+            voicingName: 'Open',
+            commonVoicingScore: 1.0,
+          ),
+        ],
+        'am': [
+          _BuiltInShape(
+            frets: [2, 2, 1, 0],
+            fingers: [2, 3, 1, 0],
+            voicingName: 'Open',
+            commonVoicingScore: 1.0,
+          ),
+        ],
+        'a': [
+          _BuiltInShape(
+            frets: [2, 2, 2, 0],
+            fingers: [1, 2, 3, 0],
+            voicingName: 'Open',
+            commonVoicingScore: 1.0,
+          ),
+        ],
+        'f': [
+          _BuiltInShape(
+            frets: [3, 2, 1, 1],
+            fingers: [3, 2, 1, 1],
+            barres: [ChordBarre(fret: 1, startString: 2, endString: 3)],
+            voicingName: 'Open',
+            commonVoicingScore: 0.98,
+          ),
+        ],
+        'g7': [
+          _BuiltInShape(
+            frets: [0, 0, 0, 1],
+            fingers: [0, 0, 0, 1],
+            voicingName: 'Open',
+            commonVoicingScore: 1.0,
+          ),
+        ],
+        'd7': [
+          _BuiltInShape(
+            frets: [0, 2, 1, 2],
+            fingers: [0, 2, 1, 3],
+            voicingName: 'Open',
+            commonVoicingScore: 0.99,
+          ),
+        ],
+        'c7': [
+          _BuiltInShape(
+            frets: [2, 3, 1, 3],
+            fingers: [2, 3, 1, 4],
+            voicingName: 'Open',
+            commonVoicingScore: 0.97,
+          ),
+        ],
+      };
+
+  static const Map<String, List<_BuiltInShape>> _mandolinOpenShapes =
+      <String, List<_BuiltInShape>>{
+        'g': [
+          _BuiltInShape(
+            frets: [0, 0, 2, 3],
+            fingers: [0, 0, 1, 2],
+            voicingName: 'Open',
+            commonVoicingScore: 1.0,
+          ),
+        ],
+        'c': [
+          _BuiltInShape(
+            frets: [0, 2, 3, 0],
+            fingers: [0, 1, 2, 0],
+            voicingName: 'Open',
+            commonVoicingScore: 1.0,
+          ),
+        ],
+        'd': [
+          _BuiltInShape(
+            frets: [2, 0, 0, 2],
+            fingers: [1, 0, 0, 2],
+            voicingName: 'Open',
+            commonVoicingScore: 1.0,
+          ),
+        ],
+        'dm': [
+          _BuiltInShape(
+            frets: [2, 0, 0, 1],
+            fingers: [2, 0, 0, 1],
+            voicingName: 'Open',
+            commonVoicingScore: 1.0,
+          ),
+        ],
+        'a': [
+          _BuiltInShape(
+            frets: [2, 2, 4, 0],
+            fingers: [1, 1, 3, 0],
+            barres: [ChordBarre(fret: 2, startString: 0, endString: 1)],
+            voicingName: 'Open',
+            commonVoicingScore: 0.98,
+          ),
+        ],
+        'am': [
+          _BuiltInShape(
+            frets: [2, 2, 3, 0],
+            fingers: [1, 1, 2, 0],
+            barres: [ChordBarre(fret: 2, startString: 0, endString: 1)],
+            voicingName: 'Open',
+            commonVoicingScore: 0.99,
+          ),
+        ],
+        'em': [
+          _BuiltInShape(
+            frets: [0, 2, 2, 0],
+            fingers: [0, 1, 2, 0],
+            voicingName: 'Open',
+            commonVoicingScore: 1.0,
+          ),
+        ],
+        'e': [
+          _BuiltInShape(
+            frets: [1, 2, 2, 0],
+            fingers: [1, 2, 3, 0],
+            voicingName: 'Open',
+            commonVoicingScore: 0.99,
+          ),
+        ],
+        'f': [
+          _BuiltInShape(
+            frets: [2, 3, 3, 1],
+            fingers: [2, 3, 4, 1],
+            voicingName: 'Open',
+            commonVoicingScore: 0.97,
+          ),
+        ],
+        'g7': [
+          _BuiltInShape(
+            frets: [0, 0, 2, 1],
+            fingers: [0, 0, 2, 1],
+            voicingName: 'Open',
+            commonVoicingScore: 0.99,
+          ),
+        ],
+        'd7': [
+          _BuiltInShape(
+            frets: [2, 0, 3, 2],
+            fingers: [1, 0, 3, 2],
+            voicingName: 'Open',
+            commonVoicingScore: 0.98,
+          ),
+        ],
+        'a7': [
+          _BuiltInShape(
+            frets: [2, 2, 4, 3],
+            fingers: [1, 1, 3, 2],
+            barres: [ChordBarre(fret: 2, startString: 0, endString: 1)],
+            voicingName: 'Open',
+            commonVoicingScore: 0.97,
+          ),
+        ],
+      };
+
+  static const Map<String, List<_BuiltInShape>> _banjo5OpenGShapes =
+      <String, List<_BuiltInShape>>{
+        'g': [
+          _BuiltInShape(
+            frets: [0, 0, 0, 0, 0],
+            fingers: [0, 0, 0, 0, 0],
+            voicingName: 'Open',
+            commonVoicingScore: 1.0,
+          ),
+        ],
+        'c': [
+          _BuiltInShape(
+            frets: [0, 2, 0, 1, 2],
+            fingers: [0, 2, 0, 1, 3],
+            voicingName: 'Open',
+            commonVoicingScore: 1.0,
+          ),
+        ],
+        'd': [
+          _BuiltInShape(
+            frets: [-1, 0, 2, 3, 4],
+            fingers: [0, 0, 1, 2, 3],
+            voicingName: 'Open',
+            commonVoicingScore: 0.98,
+          ),
+        ],
+        'd7': [
+          _BuiltInShape(
+            frets: [-1, 4, 2, 1, 0],
+            fingers: [0, 4, 2, 1, 0],
+            voicingName: 'Open',
+            commonVoicingScore: 0.98,
+          ),
+        ],
+        'em': [
+          _BuiltInShape(
+            frets: [0, 2, 0, 0, 2],
+            fingers: [0, 1, 0, 0, 2],
+            voicingName: 'Open',
+            commonVoicingScore: 1.0,
+          ),
+        ],
+        'am': [
+          _BuiltInShape(
+            frets: [-1, 2, 2, 1, 2],
+            fingers: [0, 2, 3, 1, 4],
+            voicingName: 'Open',
+            commonVoicingScore: 0.98,
+          ),
+        ],
+        'a': [
+          _BuiltInShape(
+            frets: [-1, 2, 2, 2, 2],
+            fingers: [0, 1, 1, 1, 1],
+            barres: [ChordBarre(fret: 2, startString: 1, endString: 4)],
+            voicingName: 'Barre (fret 2)',
+            commonVoicingScore: 0.97,
+          ),
+        ],
+        'e': [
+          _BuiltInShape(
+            frets: [-1, 2, 1, 0, 2],
+            fingers: [0, 2, 1, 0, 3],
+            voicingName: 'Open',
+            commonVoicingScore: 0.98,
+          ),
+        ],
+        'g7': [
+          _BuiltInShape(
+            frets: [0, 0, 0, 0, 3],
+            fingers: [0, 0, 0, 0, 3],
+            voicingName: 'Open',
+            commonVoicingScore: 0.99,
+          ),
+        ],
+      };
+
   static const Map<String, List<_MovableTemplate>> _ukuleleMovableTemplates =
       <String, List<_MovableTemplate>>{
         '': [
@@ -885,14 +1380,39 @@ class BuiltInChordLibrary {
         ],
       };
 
-  List<ChordChart> lookup(ParsedChord chord, ChordInstrument instrument) {
+  static bool _hasRelativeIntervals(
+    List<int> openMidi,
+    List<int> expectedOffsetsMod12,
+  ) {
+    if (openMidi.length != expectedOffsetsMod12.length) return false;
+    final base = openMidi.first % 12;
+    for (var i = 0; i < openMidi.length; i++) {
+      final offset = (openMidi[i] - base) % 12;
+      if (((offset + 12) % 12) != expectedOffsetsMod12[i]) return false;
+    }
+    return true;
+  }
+
+  List<ChordChart> lookup(
+    ParsedChord chord,
+    ChordInstrument instrument, {
+    InstrumentTuning? tuning,
+  }) {
+    final activeTuning =
+        tuning ?? BuiltInInstrumentCatalog.defaultTuningFor(instrument);
+    if (instrument.isKeyboard) {
+      return _lookupKeyboard(chord, instrument, activeTuning);
+    }
+
     final results = <ChordChart>[];
     final seenIds = <String>{};
 
     void addChart(_BuiltInShape shape) {
+      if (shape.frets.length != activeTuning.stringCount) return;
       final chart = buildChartFromShape(
         chord: chord,
         instrument: instrument,
+        tuning: activeTuning,
         frets: shape.frets,
         fingers: shape.fingers,
         barres: shape.barres,
@@ -905,12 +1425,8 @@ class BuiltInChordLibrary {
       }
     }
 
-    // 1. Exact open/curated shape lookup
-    final openTable = switch (instrument) {
-      ChordInstrument.guitar => _guitarOpenShapes,
-      ChordInstrument.ukulele => _ukuleleOpenShapes,
-      ChordInstrument.bass => const <String, List<_BuiltInShape>>{},
-    };
+    // 1. Exact open/curated shape lookup for instrument + tuning
+    final openTable = _openShapeTableFor(instrument, activeTuning);
     final exactShapes = openTable[chord.normalizedKey];
     if (exactShapes != null) {
       for (final shape in exactShapes) {
@@ -918,18 +1434,15 @@ class BuiltInChordLibrary {
       }
     }
 
-    // 2. Movable shapes for non-slash chords
+    // 2. Movable shapes for non-slash chords when relative string intervals match
     if (!chord.isSlashChord) {
-      final movableTable = switch (instrument) {
-        ChordInstrument.guitar => _guitarMovableTemplates,
-        ChordInstrument.ukulele => _ukuleleMovableTemplates,
-        ChordInstrument.bass => _bassMovableTemplates,
-      };
+      final movableTable = _movableTableFor(instrument, activeTuning);
       final templates = movableTable[chord.qualitySuffix.toLowerCase()];
       if (templates != null) {
         for (final template in templates) {
+          if (template.frets.length != activeTuning.stringCount) continue;
           final openRootPitch =
-              instrument.openStringMidi[template.rootStringIndex] % 12;
+              activeTuning.openStringMidi[template.rootStringIndex] % 12;
           final baseRootFret = template.frets[template.rootStringIndex];
           final targetShift =
               (chord.rootPitchClass - (openRootPitch + baseRootFret) + 12) % 12;
@@ -946,14 +1459,13 @@ class BuiltInChordLibrary {
           final maxFret = shiftedFrets
               .where((fret) => fret > 0)
               .fold<int>(0, (prev, f) => f > prev ? f : prev);
-          if (maxFret > instrument.maxFret) continue;
+          if (maxFret > activeTuning.maxFret) continue;
 
-          // Verify all sounded notes belong to the parsed chord
           var valid = true;
           for (var s = 0; s < shiftedFrets.length; s++) {
             if (shiftedFrets[s] < 0) continue;
-            final pc = (instrument.openStringMidi[s] + shiftedFrets[s]) % 12;
-            if (!chord.pitchClasses.contains(pc)) {
+            final midi = activeTuning.midiForStringFret(s, shiftedFrets[s]);
+            if (midi == null || !chord.pitchClasses.contains(midi % 12)) {
               valid = false;
               break;
             }
@@ -998,9 +1510,429 @@ class BuiltInChordLibrary {
     return results;
   }
 
+  List<ChordChart> _lookupKeyboard(
+    ParsedChord chord,
+    ChordInstrument instrument,
+    InstrumentTuning tuning,
+  ) {
+    final orderedIntervals = chord.intervals.toList()..sort();
+    final baseKeys = <int>[];
+    final rootPc = chord.rootPitchClass;
+    if (chord.isSlashChord) {
+      final bassPc = chord.bassPitchClass;
+      baseKeys.add(bassPc);
+      for (final interval in orderedIntervals) {
+        final pc = (rootPc + interval) % 12;
+        var key = pc;
+        while (key <= baseKeys.last) {
+          key += 12;
+        }
+        if (key < 24) {
+          baseKeys.add(key);
+        }
+      }
+    } else {
+      for (final interval in orderedIntervals) {
+        var key = (rootPc + interval) % 12;
+        if (baseKeys.isNotEmpty && key <= baseKeys.last) {
+          key += 12;
+        }
+        if (key < 24) {
+          baseKeys.add(key);
+        }
+      }
+    }
+    if (baseKeys.isEmpty) return const <ChordChart>[];
+    return <ChordChart>[
+      buildKeyboardChart(
+        chord: chord,
+        instrument: instrument,
+        tuning: tuning,
+        keys: baseKeys,
+        voicingName: chord.isSlashChord ? 'Slash voicing' : 'Root position',
+        voicingType: chord.isSlashChord
+            ? ChordVoicingType.slashVoicing
+            : ChordVoicingType.openVoicing,
+        source: ChordChartSource.builtIn,
+        commonVoicingScore: 1.0,
+      ),
+    ];
+  }
+
+  static Map<String, List<_BuiltInShape>> _openShapeTableFor(
+    ChordInstrument instrument,
+    InstrumentTuning tuning,
+  ) {
+    if (tuning.isCustom) return const <String, List<_BuiltInShape>>{};
+    switch (instrument) {
+      case ChordInstrument.guitar:
+        switch (tuning.id) {
+          case InstrumentTuning.standardId:
+            return _guitarOpenShapes;
+          case 'drop_d':
+            return _guitarDropDOpenShapes;
+          case 'dadgad':
+            return _guitarDadgadOpenShapes;
+          case 'open_g':
+            return _guitarOpenGShapes;
+          default:
+            return const <String, List<_BuiltInShape>>{};
+        }
+      case ChordInstrument.ukulele:
+        if (tuning.id == InstrumentTuning.standardId || tuning.id == 'low_g') {
+          return _ukuleleOpenShapes;
+        }
+        return const <String, List<_BuiltInShape>>{};
+      case ChordInstrument.baritoneUkulele:
+        return tuning.id == InstrumentTuning.standardId
+            ? _baritoneUkuleleOpenShapes
+            : const <String, List<_BuiltInShape>>{};
+      case ChordInstrument.mandolin:
+        return tuning.id == InstrumentTuning.standardId
+            ? _mandolinOpenShapes
+            : const <String, List<_BuiltInShape>>{};
+      case ChordInstrument.banjo5:
+        return tuning.id == InstrumentTuning.standardId
+            ? _banjo5OpenGShapes
+            : const <String, List<_BuiltInShape>>{};
+      default:
+        return const <String, List<_BuiltInShape>>{};
+    }
+  }
+
+  static const Map<String, List<_MovableTemplate>>
+  _baritoneUkuleleMovableTemplates = <String, List<_MovableTemplate>>{
+    '': [
+      _MovableTemplate(
+        rootStringIndex: 3,
+        frets: [2, 1, 0, 0],
+        fingers: [3, 2, 1, 1],
+        voicingName: 'Movable barre',
+        barreFromString: 2,
+        barreToString: 3,
+        commonVoicingScore: 0.91,
+      ),
+      _MovableTemplate(
+        rootStringIndex: 0,
+        frets: [0, 2, 3, 2],
+        fingers: [1, 2, 4, 3],
+        voicingName: 'Major triad',
+        commonVoicingScore: 0.9,
+      ),
+    ],
+    'm': [
+      _MovableTemplate(
+        rootStringIndex: 3,
+        frets: [2, 0, 0, 0],
+        fingers: [3, 1, 1, 1],
+        voicingName: 'Movable minor barre',
+        barreFromString: 1,
+        barreToString: 3,
+        commonVoicingScore: 0.92,
+      ),
+      _MovableTemplate(
+        rootStringIndex: 0,
+        frets: [0, 2, 3, 1],
+        fingers: [1, 3, 4, 2],
+        voicingName: 'Minor triad',
+        commonVoicingScore: 0.9,
+      ),
+    ],
+    '7': [
+      _MovableTemplate(
+        rootStringIndex: 3,
+        frets: [0, 1, 0, 0],
+        fingers: [1, 2, 1, 1],
+        voicingName: 'Movable 7th barre',
+        barreFromString: 0,
+        barreToString: 3,
+        commonVoicingScore: 0.9,
+      ),
+    ],
+    'm7': [
+      _MovableTemplate(
+        rootStringIndex: 3,
+        frets: [0, 0, 0, 0],
+        fingers: [1, 1, 1, 1],
+        voicingName: 'Full barre',
+        barreFromString: 0,
+        barreToString: 3,
+        commonVoicingScore: 0.91,
+      ),
+    ],
+    'maj7': [
+      _MovableTemplate(
+        rootStringIndex: 0,
+        frets: [0, 2, 2, 2],
+        fingers: [1, 3, 3, 3],
+        voicingName: 'Major 7th shell',
+        commonVoicingScore: 0.9,
+      ),
+    ],
+  };
+
+  static const Map<String, List<_MovableTemplate>> _guitar7MovableTemplates =
+      <String, List<_MovableTemplate>>{
+        '': [
+          _MovableTemplate(
+            rootStringIndex: 1,
+            frets: [-1, 0, 2, 2, 1, 0, 0],
+            fingers: [0, 1, 3, 4, 2, 1, 1],
+            voicingName: 'E-shape barre',
+            barreFromString: 1,
+            barreToString: 6,
+            commonVoicingScore: 0.92,
+          ),
+          _MovableTemplate(
+            rootStringIndex: 2,
+            frets: [-1, -1, 0, 2, 2, 2, 0],
+            fingers: [0, 0, 1, 2, 3, 4, 1],
+            voicingName: 'A-shape barre',
+            barreFromString: 2,
+            barreToString: 6,
+            commonVoicingScore: 0.9,
+          ),
+        ],
+        'm': [
+          _MovableTemplate(
+            rootStringIndex: 1,
+            frets: [-1, 0, 2, 2, 0, 0, 0],
+            fingers: [0, 1, 3, 4, 1, 1, 1],
+            voicingName: 'Em-shape barre',
+            barreFromString: 1,
+            barreToString: 6,
+            commonVoicingScore: 0.92,
+          ),
+          _MovableTemplate(
+            rootStringIndex: 2,
+            frets: [-1, -1, 0, 2, 2, 1, 0],
+            fingers: [0, 0, 1, 3, 4, 2, 1],
+            voicingName: 'Am-shape barre',
+            barreFromString: 2,
+            barreToString: 6,
+            commonVoicingScore: 0.91,
+          ),
+        ],
+        '7': [
+          _MovableTemplate(
+            rootStringIndex: 1,
+            frets: [-1, 0, 2, 0, 1, 0, 0],
+            fingers: [0, 1, 3, 1, 2, 1, 1],
+            voicingName: 'E7-shape barre',
+            barreFromString: 1,
+            barreToString: 6,
+            commonVoicingScore: 0.9,
+          ),
+        ],
+        'm7': [
+          _MovableTemplate(
+            rootStringIndex: 1,
+            frets: [-1, 0, 2, 0, 0, 0, 0],
+            fingers: [0, 1, 3, 1, 1, 1, 1],
+            voicingName: 'Em7-shape barre',
+            barreFromString: 1,
+            barreToString: 6,
+            commonVoicingScore: 0.9,
+          ),
+        ],
+        '5': [
+          _MovableTemplate(
+            rootStringIndex: 0,
+            frets: [0, 2, 2, -1, -1, -1, -1],
+            fingers: [1, 3, 4, 0, 0, 0, 0],
+            voicingName: 'Power chord',
+            commonVoicingScore: 0.95,
+          ),
+          _MovableTemplate(
+            rootStringIndex: 1,
+            frets: [-1, 0, 2, 2, -1, -1, -1],
+            fingers: [0, 1, 3, 4, 0, 0, 0],
+            voicingName: 'Power chord (6th)',
+            commonVoicingScore: 0.94,
+          ),
+        ],
+      };
+
+  static const Map<String, List<_MovableTemplate>> _bass5MovableTemplates =
+      <String, List<_MovableTemplate>>{
+        '': [
+          _MovableTemplate(
+            rootStringIndex: 1,
+            frets: [-1, 0, 2, 2, 1],
+            fingers: [0, 1, 3, 4, 2],
+            voicingName: 'Major triad',
+            commonVoicingScore: 0.95,
+          ),
+        ],
+        'm': [
+          _MovableTemplate(
+            rootStringIndex: 1,
+            frets: [-1, 0, 2, 2, 0],
+            fingers: [0, 1, 3, 4, 1],
+            voicingName: 'Minor triad',
+            barreFromString: 1,
+            barreToString: 4,
+            commonVoicingScore: 0.95,
+          ),
+        ],
+        '7': [
+          _MovableTemplate(
+            rootStringIndex: 1,
+            frets: [-1, 0, -1, 0, 1],
+            fingers: [0, 1, 0, 1, 2],
+            voicingName: 'Dominant shell',
+            barreFromString: 1,
+            barreToString: 3,
+            commonVoicingScore: 0.94,
+          ),
+        ],
+        'maj7': [
+          _MovableTemplate(
+            rootStringIndex: 1,
+            frets: [-1, 0, -1, 1, 1],
+            fingers: [0, 1, 0, 2, 3],
+            voicingName: 'Major 7th shell',
+            commonVoicingScore: 0.94,
+          ),
+        ],
+        'm7': [
+          _MovableTemplate(
+            rootStringIndex: 1,
+            frets: [-1, 0, -1, 0, 0],
+            fingers: [0, 1, 0, 1, 1],
+            voicingName: 'Minor 7th shell',
+            barreFromString: 1,
+            barreToString: 4,
+            commonVoicingScore: 0.94,
+          ),
+        ],
+        '5': [
+          _MovableTemplate(
+            rootStringIndex: 0,
+            frets: [0, 2, 2, -1, -1],
+            fingers: [1, 3, 4, 0, 0],
+            voicingName: 'Power chord',
+            commonVoicingScore: 0.96,
+          ),
+        ],
+      };
+
+  static Map<String, List<_MovableTemplate>> _movableTableFor(
+    ChordInstrument instrument,
+    InstrumentTuning tuning,
+  ) {
+    final openMidi = tuning.openStringMidi;
+    if (instrument == ChordInstrument.guitar &&
+        _hasRelativeIntervals(openMidi, const <int>[0, 5, 10, 3, 7, 0])) {
+      return _guitarMovableTemplates;
+    }
+    if (instrument == ChordInstrument.guitar7 &&
+        _hasRelativeIntervals(openMidi, const <int>[0, 5, 10, 3, 8, 0, 5])) {
+      return _guitar7MovableTemplates;
+    }
+    if (instrument == ChordInstrument.ukulele &&
+        _hasRelativeIntervals(openMidi, const <int>[0, 5, 9, 2])) {
+      return _ukuleleMovableTemplates;
+    }
+    if (instrument == ChordInstrument.baritoneUkulele &&
+        _hasRelativeIntervals(openMidi, const <int>[0, 5, 9, 2])) {
+      return _baritoneUkuleleMovableTemplates;
+    }
+    if (instrument == ChordInstrument.bass &&
+        _hasRelativeIntervals(openMidi, const <int>[0, 5, 10, 3])) {
+      return _bassMovableTemplates;
+    }
+    if (instrument == ChordInstrument.bass5 &&
+        _hasRelativeIntervals(openMidi, const <int>[0, 5, 10, 3, 8])) {
+      return _bass5MovableTemplates;
+    }
+    return const <String, List<_MovableTemplate>>{};
+  }
+
+  static ChordChart buildKeyboardChart({
+    required ParsedChord chord,
+    required ChordInstrument instrument,
+    required InstrumentTuning tuning,
+    required List<int> keys,
+    required String voicingName,
+    required ChordVoicingType voicingType,
+    required ChordChartSource source,
+    double commonVoicingScore = 0.9,
+  }) {
+    final sortedKeys = List<int>.of(keys)..sort();
+    final notes = <String>[];
+    final intervals = <String>[];
+    final soundedPcs = <int>{};
+    for (final key in sortedKeys) {
+      final midi = 60 + key; // C4 = 60
+      final pc = key % 12;
+      soundedPcs.add(pc);
+      notes.add(
+        ChordInstrument.midiNoteName(midi, preferFlats: chord.preferFlats),
+      );
+      final semitones = (pc - chord.rootPitchClass + 12) % 12;
+      intervals.add(
+        ParsedChord.intervalLabel(semitones, chordIntervals: chord.intervals),
+      );
+    }
+    final lowestPc = sortedKeys.isEmpty
+        ? chord.rootPitchClass
+        : sortedKeys.first % 12;
+    final requiredPcs = chord.requiredPitchClasses;
+    final requiredCoverage = requiredPcs.isEmpty
+        ? 1.0
+        : requiredPcs.where(soundedPcs.contains).length / requiredPcs.length;
+    final bassMatches = lowestPc == chord.bassPitchClass;
+    final musicalPreference = (requiredCoverage * 0.72 + (bassMatches ? 0.28 : 0.14))
+        .clamp(0.0, 1.0);
+    final span = sortedKeys.length <= 1
+        ? 0
+        : sortedKeys.last - sortedKeys.first;
+    final difficultyScore = ((span / 24.0) * 0.45 + (sortedKeys.length * 0.05))
+        .clamp(0.1, 0.85);
+    final overallScore = (musicalPreference * 0.45 +
+            commonVoicingScore * 0.3 +
+            (1.0 - difficultyScore) * 0.25)
+        .clamp(0.0, 1.0);
+    final confidence = source == ChordChartSource.builtIn ? 1.0 : 0.94;
+
+    return ChordChart(
+      id: ChordChart.buildId(
+        instrument,
+        const <int>[],
+        tuningId: tuning.id,
+        keys: sortedKeys,
+      ),
+      instrument: instrument,
+      tuningId: tuning.id,
+      chordName: chord.canonicalName,
+      normalizedChordName: chord.normalizedKey,
+      frets: const <int>[],
+      baseFret: 1,
+      fingers: const <int>[],
+      keys: List<int>.unmodifiable(sortedKeys),
+      rootPitchClass: chord.rootPitchClass,
+      notes: List<String>.unmodifiable(notes),
+      intervals: List<String>.unmodifiable(intervals),
+      voicingName: voicingName,
+      voicingType: voicingType,
+      source: source,
+      ranking: ChordChartRanking(
+        musicalPreference: musicalPreference,
+        commonVoicing: commonVoicingScore,
+        difficultyScore: difficultyScore,
+        fretMovement: 1.0,
+        overallScore: overallScore,
+        confidence: confidence,
+        difficulty: ChordDifficulty.fromScore(difficultyScore),
+      ),
+    );
+  }
+
   static ChordChart buildChartFromShape({
     required ParsedChord chord,
     required ChordInstrument instrument,
+    InstrumentTuning? tuning,
     required List<int> frets,
     required List<int> fingers,
     required List<ChordBarre> barres,
@@ -1011,8 +1943,9 @@ class BuiltInChordLibrary {
     double? commonVoicingOverride,
     int referenceFret = 1,
   }) {
-    final resolvedVoicing =
-        voicingType != null
+    final activeTuning =
+        tuning ?? BuiltInInstrumentCatalog.defaultTuningFor(instrument);
+    final resolvedVoicing = voicingType != null
         ? (type: voicingType, fret: voicingFret)
         : _inferVoicingDescriptor(voicingName);
     final positiveFrets = frets.where((f) => f > 0).toList()..sort();
@@ -1028,7 +1961,8 @@ class BuiltInChordLibrary {
 
     for (var s = 0; s < frets.length; s++) {
       if (frets[s] < 0) continue;
-      final midi = instrument.openStringMidi[s] + frets[s];
+      final midi = activeTuning.midiForStringFret(s, frets[s]);
+      if (midi == null) continue;
       final pc = midi % 12;
       soundedPcs.add(pc);
       notes.add(
@@ -1047,6 +1981,7 @@ class BuiltInChordLibrary {
     final ranking = scoreVoicing(
       chord: chord,
       instrument: instrument,
+      tuning: activeTuning,
       frets: frets,
       fingers: fingers,
       barres: barres,
@@ -1058,14 +1993,17 @@ class BuiltInChordLibrary {
     );
 
     return ChordChart(
-      id: ChordChart.buildId(instrument, frets),
+      id: ChordChart.buildId(instrument, frets, tuningId: activeTuning.id),
       instrument: instrument,
+      tuningId: activeTuning.id,
       chordName: chord.canonicalName,
       normalizedChordName: chord.normalizedKey,
       frets: List<int>.unmodifiable(frets),
       baseFret: baseFret,
       fingers: List<int>.unmodifiable(fingers),
       barres: List<ChordBarre>.unmodifiable(barres),
+      stringNames: List<String>.unmodifiable(activeTuning.openStringNames),
+      shortStringCapo: activeTuning.shortStringCapo,
       notes: List<String>.unmodifiable(notes),
       intervals: List<String>.unmodifiable(intervals),
       voicingName: voicingName,
@@ -1136,6 +2074,7 @@ class BuiltInChordLibrary {
   static ChordChartRanking scoreVoicing({
     required ParsedChord chord,
     required ChordInstrument instrument,
+    InstrumentTuning? tuning,
     required List<int> frets,
     required List<int> fingers,
     required List<ChordBarre> barres,
@@ -1145,6 +2084,13 @@ class BuiltInChordLibrary {
     double? commonVoicingOverride,
     int referenceFret = 1,
   }) {
+    final activeTuning =
+        tuning ?? BuiltInInstrumentCatalog.defaultTuningFor(instrument);
+    final stringCount = activeTuning.stringCount > 0
+        ? activeTuning.stringCount
+        : (frets.isNotEmpty ? frets.length : 1);
+    final maxFretLimit = activeTuning.maxFret > 0 ? activeTuning.maxFret : 12;
+
     // 1. Musical preference: required tones + bass accuracy + optional tones
     final requiredPcs = chord.requiredPitchClasses;
     final coveredRequired = requiredPcs
@@ -1166,9 +2112,7 @@ class BuiltInChordLibrary {
     final bassMatches = lowestPitchClass == chord.bassPitchClass;
     final bassScore = bassMatches
         ? 0.25
-        : (instrument == ChordInstrument.ukulele && !chord.isSlashChord
-              ? 0.18
-              : 0.05);
+        : (activeTuning.isReentrant && !chord.isSlashChord ? 0.18 : 0.05);
 
     final musicalPreference = (requiredCoverage * 0.65 + bassScore + optionalBonus)
         .clamp(0.0, 1.0);
@@ -1188,7 +2132,7 @@ class BuiltInChordLibrary {
         if (frets[s] < 0) interiorMutes++;
       }
     }
-    final stringRatio = soundedIndices.length / instrument.stringCount;
+    final stringRatio = soundedIndices.length / stringCount;
     final computedCommon =
         (0.55 +
                 stringRatio * 0.28 +
@@ -1220,13 +2164,15 @@ class BuiltInChordLibrary {
     final distance = (anchorFret - referenceFret).abs();
     final fretMovement = anchorFret == 0
         ? 1.0
-        : (1.0 - (distance / (instrument.maxFret * 1.15))).clamp(0.1, 1.0);
+        : (1.0 - (distance / (maxFretLimit * 1.15))).clamp(0.1, 1.0);
 
+    final builtInBonus = source == ChordChartSource.builtIn ? 0.03 : 0.0;
     final overallScore =
         ((musicalPreference * 0.38) +
                 (commonVoicing * 0.24) +
                 ((1.0 - difficultyScore) * 0.22) +
-                (fretMovement * 0.16))
+                (fretMovement * 0.16) +
+                builtInBonus)
             .clamp(0.0, 1.0);
 
     final confidence = source == ChordChartSource.builtIn

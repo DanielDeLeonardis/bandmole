@@ -18,6 +18,11 @@ class ArchiveMigrator {
           'schemaVersion': 2,
           'editorChords': payload['editorChords'] ?? const <Object?>[],
         },
+        2: (payload) => <String, Object?>{
+          ...payload,
+          'schemaVersion': 3,
+          'customTunings': payload['customTunings'] ?? const <Object?>[],
+        },
       };
 
   final Map<int, ArchiveSchemaMigration> _migrations;

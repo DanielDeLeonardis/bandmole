@@ -1,4 +1,5 @@
 import 'package:bandmole/src/core/widgets/fretboard_diagram_painter.dart';
+import 'package:bandmole/src/core/widgets/keyboard_diagram_painter.dart';
 import 'package:bandmole/src/features/song_charts/domain/chord_chart.dart';
 import 'package:flutter/material.dart';
 
@@ -20,6 +21,20 @@ class ChordDiagramWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (chart.isKeyboard) {
+      final preferFlats =
+          chart.notes.any((note) => note.contains('b')) ||
+          chart.chordName.contains('b') ||
+          chart.chordName.contains('♭');
+      return KeyboardDiagramWidget(
+        keys: chart.keys,
+        rootPitchClass: chart.rootPitchClass,
+        preferFlats: preferFlats,
+        width: width < 180 ? 180 : width,
+        height: height > 112 ? 104 : height,
+      );
+    }
+
     final theme = Theme.of(context);
     final relativeFrets = chart.frets
         .map((fret) => fret <= 0 ? fret : fret - chart.baseFret + 1)
@@ -47,8 +62,9 @@ class ChordDiagramWidget extends StatelessWidget {
             baseFret: chart.baseFret,
             fingers: fingers,
             barres: barres,
-            stringNames: chart.instrument.openStringNames,
+            stringNames: chart.resolvedStringNames,
             leftHanded: leftHanded,
+            shortStringCapo: chart.shortStringCapo,
           ),
           showFingers: showFingers,
           lineColor: theme.colorScheme.outline,

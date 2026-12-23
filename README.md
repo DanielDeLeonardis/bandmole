@@ -49,12 +49,12 @@ BandMole adapts automatically to your screen size: a dedicated top toolbar keeps
 ![BandMole — ChordPro Editor with Palettes, Live Preview, and Outline](docs/screenshots/chordpro_editor.png)
 
 ### 5. Chord Charts
-- **Search across three instruments**: Open the **Charts** tab (or the editor picker) and choose **Guitar**, **Bass Guitar**, or **Ukulele**. Search simple or complex chord names—including sharps, flats, slash chords, extensions, and altered chords (such as `F#m7`, `D/F#`, or `G7#9`).
-- **Choose what you want to see**: View **Diagrams**, **Voicings** (notes and intervals), and **Fingerings** (frets, fingers, barres, and fret span) together or filter to a single view. Results combine curated built-in shapes and dynamically generated voicings ranked by playability, with difficulty and match badges.
-- **Left-handed mode & Favorites**: Toggle **Left-handed** to mirror fretboard diagrams across Charts, Editor preview, and Song view. Star your preferred shapes to save them to **Favorites**, browse favorites for the active instrument or across **All instruments**, jump from any favorite to **All voicings**, or copy a ChordPro `{define}` line.
-- **Keyboard shortcuts**: On desktop, use `Ctrl+F` to focus search, `Esc` to clear search, and `Alt+1` / `Alt+2` / `Alt+3` to switch instruments.
+- **Search across 12 instruments & 33+ tunings**: Open the **Charts** tab (or the editor picker) and use the grouped, searchable **Instrument Selector** to pick **Guitar (6- & 7-string)**, **Bass Guitar (4- & 5-string)**, **Ukulele (Soprano/Concert/Tenor & Baritone)**, **Mandolin**, **Banjo (5-string & 4-string Tenor)**, **Cavaquinho / Cavaco**, **Irish Bouzouki**, or **Piano / Keyboard**. Pick any built-in alternate tuning (such as Drop D, DADGAD, Open G, Low-G, Cross-A, or Sawmill) from the **Tuning** dropdown, or create, edit, and save your own 4–7 string **Custom Tunings**—and switch directly from `{meta: tuning ...}` songs with one tap in the performance reader.
+- **Choose what you want to see**: View **Diagrams** (interactive fretboard diagrams with active tuning string labels & 5-string banjo drone peg markers, or 1–2 octave Piano keyboard diagrams with highlighted roots), **Voicings** (notes and intervals), and **Fingerings** (frets, fingers, barres, and fret span) together or filter to a single view. Search simple or complex chords (such as `F#m7`, `D/F#`, or `G7#9`); results combine curated built-in shapes and dynamically generated voicings ranked by playability, with difficulty and match badges.
+- **Left-handed mode & Favorites**: Toggle **Left-handed** on fretted instruments to mirror fretboard diagrams across Charts, Editor preview, and Song view. Star your preferred shapes to save them to **Favorites**, browse favorites for the active instrument or across **All instruments**, jump from any favorite to **All voicings**, or copy a ChordPro `{define}` line (including `keys` definitions for Piano).
+- **Keyboard shortcuts**: On desktop, use `Ctrl+F` to focus search, `Esc` to clear search, and `Alt+1` / `Alt+2` / `Alt+3` to jump quickly to Guitar, Bass Guitar, or Ukulele.
 
-![BandMole — Chord Charts for Guitar, Bass Guitar, and Ukulele](docs/screenshots/chord_charts.png)
+![BandMole — Chord Charts](docs/screenshots/chord_charts.png)
 
 ### 6. Metadata Import (MusicBrainz)
 - **Look up song details**: Open **Import metadata** from the Songs toolbar or the ChordPro Editor to search MusicBrainz for `title`, `artist`, `album`, `year`, `duration`, `composer`, and `lyricist`. BandMole can pre-fill search terms from your filename or let you search manually.
@@ -63,7 +63,7 @@ BandMole adapts automatically to your screen size: a dedicated top toolbar keeps
 
 ### 7. Preferences & Backup / Restore
 - **Light & Dark mode**: Flip the **Dark mode** switch in Preferences (or use the sun/moon toggle directly on the top toolbar) to switch between a crisp Light appearance for bright rehearsal rooms and a low-glare Dark appearance for stage use.
-- **Backup & Restore (Import / Export)**: Open **Backup & Restore** from Preferences (or the narrow toolbar overflow menu) to save a standard `.zip` backup of your whole library or pick individual gigs, favorite chord charts, global custom directives, portable app preferences, and song files. When importing on another device, BandMole validates the archive first, skips identical local songs automatically, warns you before overwriting any conflicting item (**Overwrite**, **Skip**, **Overwrite All**, **Skip All**, or **Cancel**), surfaces missing song link warnings, and rolls back both database and file changes if anything is cancelled or fails.
+- **Backup & Restore (Import / Export)**: Open **Backup & Restore** from Preferences (or the narrow toolbar overflow menu) to save a standard `.zip` backup (schema v3) of your whole library or pick individual gigs, favorite chord charts, custom tunings, global custom directives, portable app preferences, and song files. When importing on another device, BandMole validates the archive first (automatically migrating older v1/v2 backups), skips identical local songs automatically, warns you before overwriting any conflicting item (**Overwrite**, **Skip**, **Overwrite All**, **Skip All**, or **Cancel**), surfaces missing song link warnings, and rolls back both database and file changes if anything is cancelled or fails.
 - **Metadata lookup settings**: Configure filename matching, automatic lookup on open, multiple-release selection (**Ask me**, earliest release, or best official match), no-match behavior (allow manual editing or show message only), and clear the local metadata cache.
 
 ![BandMole — Preferences](docs/screenshots/preferences.png)
@@ -84,6 +84,7 @@ BandMole implements:
 - **Extended Functionality — Phase 1 (Cross-Platform Character Hygiene & Guided Repair)**: Pure-Dart `TextCompatibilityScanner` (UTF-16LE/BE BOM restoration, RFC 3629 multi-byte UTF-8 / Windows-1252 hints, invisible/control/full-width/typography/accidental/line-ending checks with exact BOM/surrogate-aware line & column offsets), virtualized `CharacterCompatibilityDialog` (per-category toggles, highlighted visible markers, jump-to-line, custom `U+FFFD` replacement), `MainView` **Inspect & Fix Characters** banner, direct `.txt` repair saving (`preservePlainText`) or subsequent ChordPro conversion, and desktop integration tests.
 - **Extended Functionality — Phase 2 (Full ChordPro 6.101 Specification & Organized Editor Palettes)**: Complete `ChordProDirectiveCatalog` covering all ChordPro 6.101 categories and aliases with enharmonic diatonic key chords, isolated multi-song `{new_song}` headers/metadata/chorus recall and outline slice navigation, conditional `%{key|true|false}` interpolation, offline delegated ABC/LilyPond/SVG blocks (with `viewBox` offset and strict unsupported-tag monospace fallback), safe inline ChordPro/Pango markup (`<b>`, `<i>`, `<u>`, `<s>`, `<span>` with XML entity decoding and mismatched-tag unwinding), platform-neutral local `{image}` loading (`song_asset_loader.dart` with `width`/`scale`/`align` and relative-path containment), distinct `Tab`/`Grid` styling, `{titles}` alignment, explicit `{column_break}` wide-column splits, `{diagrams: right}`, `{highlight}`, generic conditional selectors (`-guitar`, `-vocal`, `!`), and the collapsible tabbed `ChordProPaletteDock` (**In This Song**, cursor-aware **Key Chords**, starred **Favorites**, persisted **Recent** directives & collapsed state included in portable ZIP backups, preserved filter/category across tab switches, and inline `[Chord]` / `{define}` insertion).
 - **Extended Functionality — Phase 3 (Smart Text-to-ChordPro Conversion)**: Deterministic `TextToChordProConverter` detecting Unicode first-line `Title - Artist` headers, colon and colon-less preamble metadata (`Capo 2`, `Key of G`, `Title:`, `Artist:`/`By:`, `Tempo:`/`BPM:`, `Time:`, `Tuning:`, etc.), `Chords:` headings above plain-text chord definitions with automatic high-fret `base-fret` normalization, full section headers (`Intro`, `Verse`, `Pre-Chorus`, `Chorus` & recall, `Bridge`, `Solo`/`Break`/`Instrumental`, `Outro` with inline colon/dash progressions, qualifiers, and decorative banners), 4–7 line ASCII tablature blocks (`{start_of_tab}`, preserving tuning rows above tabs), structured inline/multi-line chord grids (`{start_of_grid}`), and BOM/NBSP-safe bar-line and dash/slash progressions, paired with the responsive `ConversionPreviewDialog` (toggleable heuristics, visual diff highlighting, and clickable ambiguous-line jump chips before applying).
+- **Extended Functionality — Phase 4 (Expanded Instrument Catalog & Alternate Tunings)**: Data-driven `InstrumentProfile`, `InstrumentTuning`, and `BuiltInInstrumentCatalog` covering 12 popular instruments (Guitar 6/7-string, Bass 4/5-string, Ukulele High-G/Low-G/D-Tuning, Baritone Ukulele, Mandolin, Banjo 5-string with 5th-string short-drone capo & 4-string Tenor, Cavaquinho, Irish Bouzouki, and Piano/Keyboard) and 33 built-in tunings; dynamic voicing generation for any built-in or custom tuning plus curated open shapes for Drop D, DADGAD, Open G, Mandolin, Baritone Ukulele, 5-string Banjo, and Piano; shared `KeyboardDiagramPainter` and upgraded 4–7 string `FretboardDiagramPainter`; grouped searchable `InstrumentPickerDialog`, Tuning selector, and `CustomTuningDialog` (CRUD persisted in `bandmole.db` v3 / Web `localStorage` and Backup Archive v3 with automatic v2 → v3 migration and lossless favorite migration); expanded ChordPro conditional directive aliases for all 12 instruments and one-tap `{meta: tuning ...}` quick-switch suggestions in performance view.
 
 See the [Documentation Index](docs/index.md) for the live feature/platform matrix and [Technical Debt & Decisions](docs/tech_debt.md) for verification limits and deferred items.
 
@@ -124,7 +125,8 @@ lib/
     |   |   |-- bandmole_database_provider_io.dart
     |   |   `-- bandmole_database_provider_stub.dart
     |   `-- widgets/
-    |       `-- fretboard_diagram_painter.dart
+    |       |-- fretboard_diagram_painter.dart
+    |       `-- keyboard_diagram_painter.dart
     |-- features/
     |   |-- chordpro_editor/
     |   |   |-- data/             # IO/SAF & Web song stores, SQLite directives & chord palette
@@ -147,9 +149,9 @@ lib/
     |   |   |-- domain/           # AppTheme enum and theme definitions
     |   |   `-- presentation/     # PreferenceView and AppThemeNotifier
     |   |-- song_charts/
-    |   |   |-- data/             # SQLite & SharedPreferences favorite chart repositories
-    |   |   |-- domain/           # Chord parser, built-in library, generator, ranking, search service
-    |   |   `-- presentation/     # ChartsPanelView, ChordDiagramWidget, controller, providers
+    |   |   |-- data/             # SQLite & SharedPreferences favorite chart and custom tuning repositories
+    |   |   |-- domain/           # 12-instrument catalog & tunings, chord parser, built-in library, generator, ranking, search service
+    |   |   `-- presentation/     # ChartsPanelView, InstrumentPickerDialog, CustomTuningDialog, ChordDiagramWidget, controller, providers
     |   |-- song_groups/
     |   |   |-- data/             # SQLite & SharedPreferences (Web) repositories, platform file checks, load validation
     |   |   |-- domain/           # Gig, set, song assignment, repository contract

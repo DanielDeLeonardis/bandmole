@@ -7,6 +7,7 @@ import 'package:bandmole/src/features/preferences/data/preference_service.dart';
 import 'package:bandmole/src/features/preferences/domain/app_themes.dart';
 import 'package:bandmole/src/features/song_charts/domain/chord_instrument.dart';
 import 'package:bandmole/src/features/song_charts/presentation/providers/song_charts_controller.dart';
+import 'package:bandmole/src/features/song_charts/presentation/widgets/instrument_l10n.dart';
 
 /// Shared localization helpers for Data Transfer UI items, conflicts, and errors.
 class DataTransferL10n {
@@ -18,6 +19,8 @@ class DataTransferL10n {
         return l10n.dataTransferSettingTheme;
       case SongChartsController.instrumentPrefKey:
         return l10n.dataTransferSettingChartInstrument;
+      case SongChartsController.selectedTuningsPrefKey:
+        return l10n.dataTransferSettingSelectedTunings;
       case SongChartsController.leftHandedPrefKey:
         return l10n.dataTransferSettingLeftHanded;
       case AutoScrollableTextNotifier.defaultFontSizeSettingKey:
@@ -60,19 +63,13 @@ class DataTransferL10n {
             return rawValue;
         }
       case SongChartsController.instrumentPrefKey:
-        switch (rawValue) {
-          case 'guitar':
-            return l10n.chartsInstrumentGuitar;
-          case 'bass':
-            return l10n.chartsInstrumentBass;
-          case 'ukulele':
-            return l10n.chartsInstrumentUkulele;
-          default:
-            for (final instrument in ChordInstrument.values) {
-              if (instrument.id == rawValue) return rawValue;
-            }
-            return rawValue;
+        final parsedInstrument = ChordInstrument.tryFromId(rawValue);
+        if (parsedInstrument != null) {
+          return localizedInstrumentName(l10n, parsedInstrument);
         }
+        return rawValue;
+      case SongChartsController.selectedTuningsPrefKey:
+        return l10n.dataTransferValueCustomConfig;
       case SongChartsController.leftHandedPrefKey:
       case SqliteChordProPreferencesRepository.hintDismissedKey:
       case SqliteChordProPreferencesRepository.paletteCollapsedPrefsKey:
@@ -91,6 +88,18 @@ class DataTransferL10n {
   static String conflictLabel(ImportConflict conflict, AppLocalizations l10n) {
     if (conflict.category == DataTransferCategory.settings) {
       return settingLabel(conflict.conflictKey, l10n);
+    }
+    if (conflict.category == DataTransferCategory.favorites ||
+        conflict.category == DataTransferCategory.customTunings) {
+      final match = RegExp(r'^(.*)\(([^()]+)\)$').firstMatch(
+        conflict.displayLabel,
+      );
+      if (match != null) {
+        final instrument = ChordInstrument.tryFromId(match.group(2)!.trim());
+        if (instrument != null) {
+          return '${match.group(1)!.trim()} (${localizedInstrumentName(l10n, instrument)})';
+        }
+      }
     }
     return conflict.displayLabel;
   }

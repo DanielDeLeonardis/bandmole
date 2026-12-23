@@ -52,13 +52,15 @@
 
 ---
 
-## 5. Chord Charts (Guitar, Bass Guitar & Ukulele)
+## 5. Chord Charts (12 Instruments, Alternate & Custom Tunings, Piano Keyboard)
 
-- [ ] **All three instruments:** Search `G`, `Cm7`, `D/F#`, `F#m7`, `Bm7b5`, `Cdim7` across **Guitar**, **Bass Guitar**, and **Ukulele**; confirm tuning labels (`E A D G B E`, `E A D G`, `G C E A`) and string counts (`6`, `4`, `4`) update accurately.
-- [ ] **Aspect filters:** Toggle **Diagrams**, **Voicings**, **Fingerings**, and **All**; confirm card content updates cleanly.
-- [ ] **Left-handed mirroring:** Enable **Left-handed** on Ukulele (`Cm7`) and Guitar (`G`); confirm string labels reverse (`A E C G` / `E B G D A E`), barre/dots mirror horizontally, the setting persists across restart, and diagrams in **Song** view and **Editor Preview** also mirror.
-- [ ] **Favorites & All instruments:** Star charts on Guitar and Ukulele, open **Favorites**, toggle **All instruments**, filter favorites via search, tap **All voicings** on a favorite card, restart BandMole, and verify all favorites remain saved.
-- [ ] **Copy `{define}` & shortcuts:** Tap **Copy** on a chord card and paste into a text field to verify valid `{define: ...}` syntax; test `Ctrl+F` (focuses search), `Esc` (clears search), and `Alt+1`/`Alt+2`/`Alt+3` (switches instruments).
+- [ ] **Grouped 12-instrument picker & alternate tunings:** Open the **Instrument Selector** dialog, filter by name, and search `G`, `Cm7`, `D/F#`, `F#m7`, `Bm7b5`, `Cdim7` across Guitar (6- & 7-string), Bass (4- & 5-string), Ukulele (High-G / Low-G / D-Tuning), Baritone Ukulele, Mandolin, Banjo (5-string with 5th-string drone peg offset & 4-string Tenor), Cavaquinho, Irish Bouzouki, and **Piano / Keyboard**; switch Guitar tunings (Standard → Drop D → DADGAD → Open G) and verify tuning labels, string counts (`4`–`7`), Piano keyboard diagrams (`Keys:`), and chord voicings update accurately.
+- [ ] **Custom tunings CRUD & persistence:** Click the **Manage custom tunings** button, verify empty-name validation, create a custom 6-string tuning (picking per-string note & octave with live preview), verify it becomes active immediately and persists across restart, edit its name/notes, delete it (falls back to Standard), and confirm custom tunings round-trip through **Backup & Restore** (schema v3).
+- [ ] **Performance tuning quick-switch & conditional directives:** Open a ChordPro song containing `{meta: tuning Drop D}` and instrument-scoped directives (`{comment-mandolin: ...}`, `{comment-piano: ...}`, `{comment-piano!: ...}`); verify the **Switch Charts** banner switches Charts to Drop D on tap and conditional directives filter accurately for the active instrument.
+- [ ] **Aspect filters:** Toggle **Diagrams**, **Voicings**, **Fingerings**, and **All**; confirm card content updates cleanly (and **Left-handed** hides on Piano).
+- [ ] **Left-handed mirroring:** Enable **Left-handed** on Ukulele (`Cm7`), 5-string Banjo (`G`), and Guitar (`G`); confirm string labels reverse (`A E C G`, `D B G D g`, `E B G D A E`), barre/dots/banjo peg mirror horizontally, the setting persists across restart, and diagrams in **Song** view and **Editor Preview** also mirror.
+- [ ] **Favorites & All instruments:** Star charts across multiple instruments/tunings, open **Favorites**, toggle **All instruments**, filter favorites via search, tap **All voicings** on a favorite card, restart BandMole, and verify all favorites remain saved.
+- [ ] **Copy `{define}` & shortcuts:** Tap **Copy** on a fretted and Piano chord card to verify valid `{define: ... frets ...}` and `{define: ... keys ...}` syntax; test `Ctrl+F` (focuses search), `Esc` (clears search), and `Alt+1`/`Alt+2`/`Alt+3` (switches to Guitar, Bass Guitar, Ukulele).
 
 ---
 
@@ -115,7 +117,7 @@
 | 10 | **Editor** | Create `.chopro`, insert palettes/custom directive/`{define}` from Charts, reorder outline, save | Preview & Outline stay synced; `Ctrl+S` saves; custom directives & `{scroll_speed}` persist | [ ] |
 | 11 | **Plain-Text Convert** | Open `.txt`, confirm read-only, click **Convert to ChordPro**, save & test overwrite dialog | Separate `.chopro` saved; original `.txt` untouched; overwrite dialog guards existing targets | [ ] |
 | 12 | **Character Hygiene** | Open song with invalid UTF-8 / full-width / invisible / smart-quote chars; test **Inspect & Fix Characters** banner, **Check characters**, Cancel/Discard, direct `.txt` save, and repair-then-convert | File never auto-mutated; Cancel/Discard leave text untouched with zero errors; Apply selected repairs only confirmed items; `.txt` can be saved directly or converted to `.chopro` afterwards | [ ] |
-| 13 | **Charts** | Search Guitar/Bass/Ukulele, filter aspects, enable Left-handed, star favorites | Accurate diagrams/voicings/fingerings; Left-handed mirrors all views; favorites persist | [ ] |
+| 13 | **Charts** | Search across 12 instruments (including Piano keyboard & 5-string Banjo), switch alternate tunings (Drop D/DADGAD), CRUD custom tuning, filter aspects, enable Left-handed, star favorites | Accurate diagrams/voicings/fingerings for all tunings; Left-handed mirrors 4–7 string fretboards; custom tunings & favorites persist & round-trip in ZIP v3 | [ ] |
 | 14 | **Metadata** | Lookup MusicBrainz, verify fill-missing-first, switch release, apply, test offline cache & Cancel | Attribution shown; existing fields protected by default; repeated composers/lyricists written; offline cache works; Cancel leaves file untouched | [ ] |
 | 15 | **Backup & Restore** | Export full ZIP, modify local data, import with Skip/Overwrite/Cancel, test corrupt ZIP | Identical songs skipped silently; conflict dialog works; Cancel rolls back atomically; corrupt ZIP rejected; live UI refreshes after import | [ ] |
 | 16 | **Responsive & Keyboard** | Resize from `390×844` to `1280×720`+ and navigate with keyboard (`Tab`, `Ctrl+S`, `Alt+1/3`, `Esc`) | Zero layout overflows; narrow toolbar collapses to `More actions`; bottom control bar & 4 tabs work cleanly | [ ] |

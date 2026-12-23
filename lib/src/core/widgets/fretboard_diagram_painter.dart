@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 class FretboardBarreSpec {
@@ -31,6 +32,7 @@ class FretboardDiagramSpec {
     this.barres = const <FretboardBarreSpec>[],
     this.stringNames = const <String>[],
     this.leftHanded = false,
+    this.shortStringCapo,
   });
 
   /// Diagram-relative frets per string (`-1` muted, `0` open, `>=1` fret slot).
@@ -41,7 +43,34 @@ class FretboardDiagramSpec {
   final List<String> stringNames;
   final bool leftHanded;
 
+  /// Optional fret position where string 0 starts (e.g. `5` for 5-string banjo
+  /// short 5th drone string).
+  final int? shortStringCapo;
+
   int get stringCount => relativeFrets.isNotEmpty ? relativeFrets.length : 6;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is FretboardDiagramSpec &&
+          listEquals(other.relativeFrets, relativeFrets) &&
+          other.baseFret == baseFret &&
+          listEquals(other.fingers, fingers) &&
+          listEquals(other.barres, barres) &&
+          listEquals(other.stringNames, stringNames) &&
+          other.leftHanded == leftHanded &&
+          other.shortStringCapo == shortStringCapo;
+
+  @override
+  int get hashCode => Object.hash(
+    Object.hashAll(relativeFrets),
+    baseFret,
+    Object.hashAll(fingers),
+    Object.hashAll(barres),
+    Object.hashAll(stringNames),
+    leftHanded,
+    shortStringCapo,
+  );
 }
 
 class FretboardDiagramPainter extends CustomPainter {
@@ -95,11 +124,33 @@ class FretboardDiagramPainter extends CustomPainter {
     final noteFillPaint = Paint()
       ..color = noteColor
       ..style = PaintingStyle.fill;
+    final pegPaint = Paint()
+      ..color = mutedTextColor
+      ..style = PaintingStyle.fill;
+
+    // Relative fret slot where the 5-string banjo short drone string begins
+    final shortCapo = spec.shortStringCapo;
+    final shortCapoRelativeFret =
+        shortCapo != null && spec.baseFret <= shortCapo
+        ? (shortCapo - spec.baseFret + 1).clamp(1, fretCount)
+        : null;
+    final shortStringStartY = shortCapoRelativeFret != null
+        ? top + (shortCapoRelativeFret - 1) * fretSpacing
+        : top;
+
+    final labelFontSize = stringCount >= 7 ? 8.5 : 10.0;
 
     // Strings and optional tuning labels
     for (var s = 0; s < stringCount; s++) {
       final x = _stringX(s, stringCount, left, stringSpacing);
-      canvas.drawLine(Offset(x, top), Offset(x, bottom), linePaint);
+      final startY = (s == 0 && shortCapoRelativeFret != null)
+          ? shortStringStartY
+          : top;
+      canvas.drawLine(Offset(x, startY), Offset(x, bottom), linePaint);
+      if (s == 0 && shortCapoRelativeFret != null) {
+        // Draw 5th-string drone peg marker on the short string
+        canvas.drawCircle(Offset(x, shortStringStartY), 3.2, pegPaint);
+      }
       if (s < spec.stringNames.length) {
         _drawText(
           canvas,
@@ -107,24 +158,49 @@ class FretboardDiagramPainter extends CustomPainter {
           Offset(x, bottom + 12),
           TextStyle(
             color: mutedTextColor,
-            fontSize: 10,
+            fontSize: labelFontSize,
             fontWeight: FontWeight.w600,
           ),
         );
       }
     }
 
-    // Nut or base-fret indicator + horizontal frets
+    // Horizontal fret lines and nut/base-fret indicator
+    double rowLeftFor(int fretRow) =>
+        (shortCapoRelativeFret != null &&
+            fretRow < shortCapoRelativeFret &&
+            !spec.leftHanded)
+        ? left + stringSpacing
+        : left;
+    double rowRightFor(int fretRow) =>
+        (shortCapoRelativeFret != null &&
+            fretRow < shortCapoRelativeFret &&
+            spec.leftHanded)
+        ? right - stringSpacing
+        : right;
+
     if (spec.baseFret <= 1) {
-      canvas.drawLine(Offset(left, top), Offset(right, top), nutPaint);
+      canvas.drawLine(
+        Offset(rowLeftFor(0), top),
+        Offset(rowRightFor(0), top),
+        nutPaint,
+      );
       for (var f = 1; f <= fretCount; f++) {
         final y = top + f * fretSpacing;
-        canvas.drawLine(Offset(left, y), Offset(right, y), linePaint);
+        canvas.drawLine(
+          Offset(rowLeftFor(f), y),
+          Offset(rowRightFor(f), y),
+          linePaint,
+        );
       }
     } else {
       for (var f = 0; f <= fretCount; f++) {
         final y = top + f * fretSpacing;
-        canvas.drawLine(Offset(left, y), Offset(right, y), linePaint);
+        canvas.drawLine(
+          Offset(rowLeftFor(f), y),
+          Offset(rowRightFor(f), y),
+          linePaint,
+        );
       }
       _drawText(
         canvas,
@@ -156,15 +232,20 @@ class FretboardDiagramPainter extends CustomPainter {
       canvas.drawRRect(rect, noteFillPaint);
     }
 
+    final dotRadius = stringCount >= 7 ? 7.2 : 8.5;
+
     // Muted, open, and fretted note markers
     for (var s = 0; s < stringCount; s++) {
       final x = _stringX(s, stringCount, left, stringSpacing);
       final fret = s < spec.relativeFrets.length ? spec.relativeFrets[s] : -1;
+      final markerTopY = (s == 0 && shortCapoRelativeFret != null)
+          ? shortStringStartY - 11
+          : top - 11;
       if (fret < 0) {
         _drawText(
           canvas,
           'x',
-          Offset(x, top - 11),
+          Offset(x, markerTopY),
           TextStyle(
             color: mutedTextColor,
             fontSize: 11,
@@ -177,7 +258,7 @@ class FretboardDiagramPainter extends CustomPainter {
         _drawText(
           canvas,
           'o',
-          Offset(x, top - 11),
+          Offset(x, markerTopY),
           TextStyle(
             color: mutedTextColor,
             fontSize: 11,
@@ -189,7 +270,7 @@ class FretboardDiagramPainter extends CustomPainter {
 
       if (fret > fretCount) continue;
       final y = top + (fret - 0.5) * fretSpacing;
-      canvas.drawCircle(Offset(x, y), 8.5, noteFillPaint);
+      canvas.drawCircle(Offset(x, y), dotRadius, noteFillPaint);
       if (showFingers && s < spec.fingers.length) {
         final finger = spec.fingers[s].trim();
         if (finger.isNotEmpty &&
@@ -203,7 +284,7 @@ class FretboardDiagramPainter extends CustomPainter {
             Offset(x, y),
             TextStyle(
               color: onNoteColor,
-              fontSize: 9.5,
+              fontSize: stringCount >= 7 ? 8.5 : 9.5,
               fontWeight: FontWeight.w700,
             ),
           );

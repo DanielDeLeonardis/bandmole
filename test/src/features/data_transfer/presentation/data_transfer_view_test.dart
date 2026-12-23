@@ -702,11 +702,8 @@ void main() {
 
     // Start import with stage error -> import failed error card shown.
     gateway.throwOnStage = true;
-    await tester.scrollUntilVisible(
-      importBtn,
-      200,
-      scrollable: importListScrollable,
-    );
+    await tester.drag(importListScrollable, const Offset(0, -300));
+    await tester.pumpAndSettle();
     await tester.ensureVisible(importBtn);
     await tester.tap(importBtn);
     await tester.pump();
@@ -829,6 +826,8 @@ void main() {
       expect(find.textContaining('disk offline'), findsOneWidget);
 
       // 2. In-flight export shows progress indicator; throwing save displays export error status.
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.binding.setSurfaceSize(const Size(1000, 1200));
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pumpAndSettle();
       final saveCompleter = Completer<String?>();
@@ -843,9 +842,11 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      await tester.tap(
-        find.byKey(const ValueKey<String>('data_transfer_export_button')),
+      final exportBtn = find.byKey(
+        const ValueKey<String>('data_transfer_export_button'),
       );
+      await tester.ensureVisible(exportBtn);
+      await tester.tap(exportBtn);
       await tester.pump();
       expect(
         find.byKey(const ValueKey<String>('data_transfer_export_progress')),
@@ -861,8 +862,6 @@ void main() {
 
       // 3. Import tab: pick cancelled (null), invalid archive error, generic pick error,
       // identical-songs-skipped summary, checkbox toggle, and executeImport failure.
-      addTearDown(() => tester.binding.setSurfaceSize(null));
-      await tester.binding.setSurfaceSize(const Size(1000, 1200));
       SharedPreferences.setMockInitialValues({'song_root_directory': '/songs'});
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pumpAndSettle();

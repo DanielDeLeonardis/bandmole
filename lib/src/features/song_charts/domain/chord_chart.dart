@@ -1,4 +1,5 @@
 import 'package:bandmole/src/features/song_charts/domain/chord_instrument.dart';
+import 'package:bandmole/src/features/song_charts/domain/instrument_tuning.dart';
 
 enum ChordChartSource {
   builtIn('built_in'),
@@ -194,12 +195,17 @@ class ChordChart {
   const ChordChart({
     required this.id,
     required this.instrument,
+    this.tuningId = InstrumentTuning.standardId,
     required this.chordName,
     required this.normalizedChordName,
     required this.frets,
     required this.baseFret,
     required this.fingers,
     this.barres = const <ChordBarre>[],
+    this.keys = const <int>[],
+    this.rootPitchClass,
+    this.stringNames = const <String>[],
+    this.shortStringCapo,
     required this.notes,
     required this.intervals,
     required this.voicingName,
@@ -211,10 +217,12 @@ class ChordChart {
 
   final String id;
   final ChordInstrument instrument;
+  final String tuningId;
   final String chordName;
   final String normalizedChordName;
 
   /// Absolute fret numbers from lowest string to highest string (`-1` muted, `0` open).
+  /// Empty for keyboard instruments.
   final List<int> frets;
 
   /// First displayed fret on the diagram (`1` for open position).
@@ -224,6 +232,21 @@ class ChordChart {
   final List<int> fingers;
 
   final List<ChordBarre> barres;
+
+  /// Semitone key indices (`0` = C, `12` = C one octave up, up to `23`) for
+  /// keyboard diagrams.
+  final List<int> keys;
+
+  /// Optional root pitch class (`0`–`11`) highlighted on keyboard diagrams.
+  final int? rootPitchClass;
+
+  /// Active tuning's string labels (falls back to [instrument.openStringNames]
+  /// when empty for legacy serialized records).
+  final List<String> stringNames;
+
+  /// Optional short drone-string fret offset (e.g. `5` for 5-string banjo).
+  final int? shortStringCapo;
+
   final List<String> notes;
   final List<String> intervals;
   final String voicingName;
@@ -232,9 +255,26 @@ class ChordChart {
   final ChordChartSource source;
   final ChordChartRanking ranking;
 
-  static String buildId(ChordInstrument instrument, List<int> frets) {
+  bool get isKeyboard =>
+      instrument.isKeyboard || (frets.isEmpty && keys.isNotEmpty);
+
+  List<String> get resolvedStringNames =>
+      stringNames.isNotEmpty ? stringNames : instrument.openStringNames;
+
+  static String buildId(
+    ChordInstrument instrument,
+    List<int> frets, {
+    String tuningId = InstrumentTuning.standardId,
+    List<int> keys = const <int>[],
+  }) {
+    if (instrument.isKeyboard || (frets.isEmpty && keys.isNotEmpty)) {
+      return '${instrument.id}:keys-${keys.join('-')}';
+    }
     final fretKey = frets.map((f) => f < 0 ? 'x' : '$f').join('-');
-    return '${instrument.id}:$fretKey';
+    if (tuningId == InstrumentTuning.standardId) {
+      return '${instrument.id}:$fretKey';
+    }
+    return '${instrument.id}@$tuningId:$fretKey';
   }
 
   /// Diagram-relative frets (`x`, `0`, or `1..N` relative to [baseFret]).
@@ -248,8 +288,9 @@ class ChordChart {
         .toList(growable: false);
   }
 
-  String get fretDisplayString =>
-      frets.map((fret) => fret < 0 ? 'x' : '$fret').join(' ');
+  String get fretDisplayString => isKeyboard
+      ? keys.join(' ')
+      : frets.map((fret) => fret < 0 ? 'x' : '$fret').join(' ');
 
   String get fingerDisplayString =>
       fingers.map((finger) => finger <= 0 ? '-' : '$finger').join(' ');
@@ -262,6 +303,9 @@ class ChordChart {
   }
 
   String toChordProDefine() {
+    if (isKeyboard) {
+      return '{define: $chordName keys ${keys.join(' ')}}';
+    }
     final fretPart = relativeFretTokens.join(' ');
     final hasFingers = fingers.any((f) => f > 0);
     final fingerPart = hasFingers
@@ -273,12 +317,17 @@ class ChordChart {
   Map<String, Object?> toJson() => <String, Object?>{
     'id': id,
     'instrument': instrument.id,
+    'tuningId': tuningId,
     'chordName': chordName,
     'normalizedChordName': normalizedChordName,
     'frets': frets,
     'baseFret': baseFret,
     'fingers': fingers,
     'barres': barres.map((barre) => barre.toJson()).toList(growable: false),
+    if (keys.isNotEmpty) 'keys': keys,
+    if (rootPitchClass != null) 'rootPitchClass': rootPitchClass,
+    if (stringNames.isNotEmpty) 'stringNames': stringNames,
+    if (shortStringCapo != null) 'shortStringCapo': shortStringCapo,
     'notes': notes,
     'intervals': intervals,
     'voicingName': voicingName,
@@ -291,6 +340,7 @@ class ChordChart {
   factory ChordChart.fromJson(Map<String, Object?> json) => ChordChart(
     id: json['id']! as String,
     instrument: ChordInstrument.fromId(json['instrument']! as String),
+    tuningId: (json['tuningId'] as String?) ?? InstrumentTuning.standardId,
     chordName: json['chordName']! as String,
     normalizedChordName: json['normalizedChordName']! as String,
     frets: (json['frets']! as List<Object?>)
@@ -303,6 +353,14 @@ class ChordChart {
     barres: ((json['barres'] as List<Object?>?) ?? const <Object?>[])
         .map((value) => ChordBarre.fromJson(value! as Map<String, Object?>))
         .toList(growable: false),
+    keys: ((json['keys'] as List<Object?>?) ?? const <Object?>[])
+        .map((value) => (value! as num).toInt())
+        .toList(growable: false),
+    rootPitchClass: (json['rootPitchClass'] as num?)?.toInt(),
+    stringNames: ((json['stringNames'] as List<Object?>?) ?? const <Object?>[])
+        .map((value) => value! as String)
+        .toList(growable: false),
+    shortStringCapo: (json['shortStringCapo'] as num?)?.toInt(),
     notes: (json['notes']! as List<Object?>)
         .map((value) => value! as String)
         .toList(growable: false),

@@ -175,10 +175,12 @@ BandMole currently supports 32 core directives in `ChordProDocument.supportedDir
    - Extend ChordPro conditional directive filtering (`SongFormatter`) to honor all new instrument IDs (`-mandolin`, `-banjo`, `-piano`, `-baritone-uke`, etc.) and read `{meta: tuning ...}` as a quick-switch suggestion in performance view.
 
 ### Success Criteria (Phase 4)
-- [ ] All 12 instruments and their built-in alternate tunings return accurate, playable chord diagrams, voicings, and fingerings (including Piano keyboard diagrams and 5-string Banjo / re-entrant Ukulele handling).
-- [ ] Users can create, edit, delete, and select custom tunings; custom tunings persist across restarts in `bandmole.db` v3 (and Web `localStorage`) and round-trip cleanly through Backup & Restore (with automatic v2 → v3 migration).
-- [ ] Existing Guitar/Bass/Ukulele favorites migrate losslessly with `tuning_id = 'standard'`; `FretboardDiagramPainter` renders accurate string labels and mirrors cleanly in Left-handed mode for 4-, 5-, 6-, and 7-string layouts.
-- [ ] Unit, widget, responsive matrix (`320 px`–`2560 px`), and `integration_test/song_charts_test.dart` tests pass with **≥ 90%** branch coverage.
+> **Status:** Implemented & verified (`flutter analyze --no-pub`: 0 issues; `flutter test --no-pub --coverage --branch-coverage`: 339/339 tests passing; `tool/check_coverage.dart`: 94.1% overall tracked branch coverage with `song_charts` 92.0%, `core` 97.4%, `lyrics_scroller` 93.9%, `data_transfer` 94.8%; `integration_test/song_charts_test.dart -d windows`: 1/1 passing; `integration_test/data_transfer_test.dart -d windows`: 1/1 passing; `flutter build web --no-pub`: passing JS + Wasm dry run).
+
+- [x] All 12 instruments and their built-in alternate tunings return accurate, playable chord diagrams, voicings, and fingerings (including Piano keyboard diagrams and 5-string Banjo / re-entrant Ukulele handling).
+- [x] Users can create, edit, delete, and select custom tunings; custom tunings persist across restarts in `bandmole.db` v3 (and Web `localStorage`) and round-trip cleanly through Backup & Restore (with automatic v2 → v3 migration).
+- [x] Existing Guitar/Bass/Ukulele favorites migrate losslessly with `tuning_id = 'standard'`; `FretboardDiagramPainter` renders accurate string labels and mirrors cleanly in Left-handed mode for 4-, 5-, 6-, and 7-string layouts.
+- [x] Unit, widget, responsive matrix (`320 px`–`2560 px`), and `integration_test/song_charts_test.dart` tests pass with **≥ 90%** branch coverage.
 
 ---
 

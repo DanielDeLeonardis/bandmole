@@ -12,8 +12,11 @@ import 'package:bandmole/src/features/data_transfer/domain/data_transfer_models.
 import 'package:bandmole/src/features/lyrics_scroller/presentation/providers/auto_scrollable_text_provider.dart';
 import 'package:bandmole/src/features/metadata/data/shared_preferences_metadata_preferences_repository.dart';
 import 'package:bandmole/src/features/preferences/data/preference_service.dart';
+import 'package:bandmole/src/features/song_charts/data/sqlite_instrument_tuning_repository.dart';
 import 'package:bandmole/src/features/song_charts/domain/chord_chart.dart';
 import 'package:bandmole/src/features/song_charts/domain/chord_chart_favorites_repository.dart';
+import 'package:bandmole/src/features/song_charts/domain/instrument_tuning.dart';
+import 'package:bandmole/src/features/song_charts/domain/instrument_tuning_repository.dart';
 import 'package:bandmole/src/features/song_charts/presentation/providers/song_charts_controller.dart';
 import 'package:bandmole/src/features/song_groups/domain/gig.dart';
 import 'package:bandmole/src/features/song_groups/domain/gig_repository.dart';
@@ -33,6 +36,7 @@ class DataTransferService {
   static const List<String> portableSettingKeys = <String>[
     themePreferenceKey,
     SongChartsController.instrumentPrefKey,
+    SongChartsController.selectedTuningsPrefKey,
     SongChartsController.leftHandedPrefKey,
     AutoScrollableTextNotifier.defaultFontSizeSettingKey,
     SqliteChordProPreferencesRepository.hintDismissedKey,
@@ -44,6 +48,7 @@ class DataTransferService {
   DataTransferService({
     required GigRepository gigRepository,
     required ChordChartFavoritesRepository favoritesRepository,
+    InstrumentTuningRepository? tuningRepository,
     required ChordProPreferencesRepository chordProPreferencesRepository,
     required AppSettingsRepository appSettingsRepository,
     required DataTransferFileGateway fileGateway,
@@ -53,6 +58,12 @@ class DataTransferService {
   }) : this._(
          gigRepository,
          favoritesRepository,
+         tuningRepository ??
+             (unifiedDatabase != null
+                 ? SqliteInstrumentTuningRepository.shared(
+                     openDatabase: () => unifiedDatabase.database,
+                   )
+                 : SharedPreferencesInstrumentTuningRepository()),
          chordProPreferencesRepository,
          appSettingsRepository,
          fileGateway,
@@ -64,6 +75,7 @@ class DataTransferService {
   DataTransferService._(
     this._gigRepository,
     this._favoritesRepository,
+    this._tuningRepository,
     this._chordProPreferencesRepository,
     this._appSettingsRepository,
     this._fileGateway,
@@ -74,6 +86,7 @@ class DataTransferService {
 
   final GigRepository _gigRepository;
   final ChordChartFavoritesRepository _favoritesRepository;
+  final InstrumentTuningRepository _tuningRepository;
   final ChordProPreferencesRepository _chordProPreferencesRepository;
   final AppSettingsRepository _appSettingsRepository;
   final DataTransferFileGateway _fileGateway;
@@ -86,6 +99,7 @@ class DataTransferService {
   }) async {
     final gigs = await _gigRepository.loadGigs();
     final favorites = await _favoritesRepository.loadFavorites();
+    final customTunings = await _tuningRepository.loadCustomTunings();
     final customDirectives =
         await _chordProPreferencesRepository.loadGlobalCustomDirectives();
     final customEditorChords = await _loadCustomEditorChords();
@@ -97,6 +111,7 @@ class DataTransferService {
     final entityTypes = <DataTransferCategory>[
       if (gigs.isNotEmpty) DataTransferCategory.gigs,
       if (favorites.isNotEmpty) DataTransferCategory.favorites,
+      if (customTunings.isNotEmpty) DataTransferCategory.customTunings,
       if (customDirectives.isNotEmpty) DataTransferCategory.customDirectives,
       if (settings.isNotEmpty || customEditorChords.isNotEmpty)
         DataTransferCategory.settings,
@@ -110,6 +125,7 @@ class DataTransferService {
       ),
       gigs: List<Gig>.unmodifiable(gigs),
       favorites: List<ChordChart>.unmodifiable(favorites),
+      customTunings: List<InstrumentTuning>.unmodifiable(customTunings),
       customDirectives: List<String>.unmodifiable(customDirectives),
       customEditorChords: List<String>.unmodifiable(customEditorChords),
       settings: Map<String, String>.unmodifiable(settings),
@@ -139,6 +155,9 @@ class DataTransferService {
           ),
         )
         .toList(growable: false);
+    final filteredTunings = snapshot.customTunings
+        .where((tuning) => selection.customTuningIds.contains(tuning.id))
+        .toList(growable: false);
     final filteredDirectives = snapshot.customDirectives
         .where((name) => selection.customDirectives.contains(name))
         .toList(growable: false);
@@ -159,6 +178,7 @@ class DataTransferService {
     final entityTypes = <DataTransferCategory>[
       if (filteredGigs.isNotEmpty) DataTransferCategory.gigs,
       if (filteredFavorites.isNotEmpty) DataTransferCategory.favorites,
+      if (filteredTunings.isNotEmpty) DataTransferCategory.customTunings,
       if (filteredDirectives.isNotEmpty) DataTransferCategory.customDirectives,
       if (filteredSettings.isNotEmpty || filteredEditorChords.isNotEmpty)
         DataTransferCategory.settings,
@@ -172,6 +192,7 @@ class DataTransferService {
       ),
       gigs: filteredGigs,
       favorites: filteredFavorites,
+      customTunings: filteredTunings,
       customDirectives: filteredDirectives,
       customEditorChords: filteredEditorChords,
       settings: filteredSettings,
@@ -264,6 +285,11 @@ class DataTransferService {
         DataTransferBundle.favoriteKey(chart): chart,
     };
 
+    final existingTunings = await _tuningRepository.loadCustomTunings();
+    final existingTuningsById = <String, InstrumentTuning>{
+      for (final tuning in existingTunings) tuning.id: tuning,
+    };
+
     final existingDirectives =
         await _chordProPreferencesRepository.loadGlobalCustomDirectives();
     final existingDirectiveSet = existingDirectives
@@ -299,6 +325,7 @@ class DataTransferService {
 
     final gigsToWrite = <({Gig gig, String? replaceGigId})>[];
     final favoritesToWrite = <ChordChart>[];
+    final tuningsToWrite = <InstrumentTuning>[];
     final directivesToWrite = <String>[];
     final editorChordsToWrite = <String>[];
     final settingsToWrite = <String, String>{};
@@ -372,6 +399,39 @@ class DataTransferService {
         overwrittenCount++;
       } else {
         favoritesToWrite.add(chart);
+        importedCount++;
+      }
+    }
+
+    // 2b. Resolve custom tuning conflicts (identical tunings skipped silently).
+    for (final tuning in bundle.customTunings) {
+      if (!selection.customTuningIds.contains(tuning.id)) continue;
+      final existing = existingTuningsById[tuning.id];
+      if (existing != null) {
+        if (existing == tuning) {
+          skippedCount++;
+          continue;
+        }
+        final decision = await askConflict(
+          ImportConflict(
+            category: DataTransferCategory.customTunings,
+            conflictKey: tuning.id,
+            displayLabel: '${tuning.name} (${tuning.instrumentId})',
+            existingSummary: existing.displayNotesWithOctaves,
+            incomingSummary: tuning.displayNotesWithOctaves,
+          ),
+        );
+        if (decision == ConflictDecision.cancel) {
+          return ImportSummary(cancelled: true, warnings: warnings);
+        }
+        if (decision == ConflictDecision.skip) {
+          skippedCount++;
+          continue;
+        }
+        tuningsToWrite.add(tuning);
+        overwrittenCount++;
+      } else {
+        tuningsToWrite.add(tuning);
         importedCount++;
       }
     }
@@ -511,6 +571,7 @@ class DataTransferService {
             txn: txn,
             gigsToWrite: preparedGigsToWrite,
             favoritesToWrite: favoritesToWrite,
+            tuningsToWrite: tuningsToWrite,
             directivesToWrite: directivesToWrite,
             editorChordsToWrite: editorChordsToWrite,
             settingsToWrite: settingsToWrite,
@@ -528,10 +589,12 @@ class DataTransferService {
       await _applyToFallbackRepositoriesWithRollback(
         existingGigs: existingGigs,
         existingFavorites: existingFavorites,
+        existingTunings: existingTunings,
         existingDirectives: existingDirectives,
         existingSettings: existingSettings,
         gigsToWrite: preparedGigsToWrite,
         favoritesToWrite: favoritesToWrite,
+        tuningsToWrite: tuningsToWrite,
         directivesToWrite: directivesToWrite,
         editorChordsToWrite: editorChordsToWrite,
         settingsToWrite: settingsToWrite,
@@ -651,6 +714,7 @@ class DataTransferService {
     required Transaction txn,
     required List<({Gig gig, String? replaceGigId})> gigsToWrite,
     required List<ChordChart> favoritesToWrite,
+    required List<InstrumentTuning> tuningsToWrite,
     required List<String> directivesToWrite,
     required List<String> editorChordsToWrite,
     required Map<String, String> settingsToWrite,
@@ -704,6 +768,24 @@ class DataTransferService {
         'chord_name': chart.chordName,
         'chart_json': jsonEncode(chart.toJson()),
         'created_at': nowMs,
+        'tuning_id': chart.tuningId,
+      }, conflictAlgorithm: ConflictAlgorithm.replace);
+    }
+
+    for (final tuning in tuningsToWrite) {
+      final custom = tuning.copyWith(isCustom: true, isDefault: false);
+      await txn.insert('instrument_tunings', <String, Object?>{
+        'id': custom.id,
+        'instrument_id': custom.instrumentId,
+        'name': custom.name,
+        'open_string_midi_json': jsonEncode(custom.openStringMidi),
+        'open_string_names_json': jsonEncode(custom.openStringNames),
+        'max_fret': custom.maxFret,
+        'max_span': custom.maxSpan,
+        'is_default': 0,
+        'is_reentrant': custom.isReentrant ? 1 : 0,
+        'is_custom': 1,
+        'short_string_capo': custom.shortStringCapo,
       }, conflictAlgorithm: ConflictAlgorithm.replace);
     }
 
@@ -748,10 +830,12 @@ class DataTransferService {
   Future<void> _applyToFallbackRepositoriesWithRollback({
     required List<Gig> existingGigs,
     required List<ChordChart> existingFavorites,
+    required List<InstrumentTuning> existingTunings,
     required List<String> existingDirectives,
     required Map<String, String> existingSettings,
     required List<({Gig gig, String? replaceGigId})> gigsToWrite,
     required List<ChordChart> favoritesToWrite,
+    required List<InstrumentTuning> tuningsToWrite,
     required List<String> directivesToWrite,
     required List<String> editorChordsToWrite,
     required Map<String, String> settingsToWrite,
@@ -767,6 +851,9 @@ class DataTransferService {
       }
       for (final chart in favoritesToWrite) {
         await _favoritesRepository.saveFavorite(chart);
+      }
+      for (final tuning in tuningsToWrite) {
+        await _tuningRepository.saveCustomTuning(tuning);
       }
       for (final directive in directivesToWrite) {
         await _chordProPreferencesRepository.addGlobalCustomDirective(
@@ -803,6 +890,13 @@ class DataTransferService {
       }
       for (final chart in existingFavorites) {
         await _favoritesRepository.saveFavorite(chart);
+      }
+      final currentTunings = await _tuningRepository.loadCustomTunings();
+      for (final tuning in currentTunings) {
+        await _tuningRepository.deleteCustomTuning(tuning.id);
+      }
+      for (final tuning in existingTunings) {
+        await _tuningRepository.saveCustomTuning(tuning);
       }
       final currentDirectives =
           await _chordProPreferencesRepository.loadGlobalCustomDirectives();

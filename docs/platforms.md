@@ -1,6 +1,6 @@
 # Multi-Platform Support & Responsive Design
 
-> Last updated: 2026-12-20  
+> Last updated: 2026-12-21  
 > Application / Bundle ID: `com.bandmole.app` · Flutter `3.47.1` · Dart `^3.13.1`
 
 BandMole targets **Windows 10+** and **Android 10+** for first release, **Linux** and **Web** next, and maintains **macOS** and **iOS** runner configurations, security-scoped bookmarks, and CI build jobs.
@@ -29,6 +29,7 @@ All `dart:io` imports in `lib/` live behind conditional `if (dart.library.io)` h
 - `lib/src/features/lyrics_scroller/data/song_asset_loader*.dart`
 - `lib/src/features/song_loader/presentation/providers/song_library_directory_picker_provider*.dart`, `song_library_scanner_provider*.dart`, `song_repository_provider*.dart`
 - `lib/src/features/chordpro_editor/presentation/providers/chordpro_song_store_provider*.dart`
+- `lib/src/features/song_charts/presentation/providers/chord_chart_favorites_provider*.dart`, `instrument_tuning_repository_provider*.dart`
 - `lib/src/features/data_transfer/presentation/providers/data_transfer_file_gateway*.dart`
 
 ### Windows

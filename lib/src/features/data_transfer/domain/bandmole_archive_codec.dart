@@ -7,6 +7,8 @@ import 'package:bandmole/src/features/data_transfer/domain/archive_migrator.dart
 import 'package:bandmole/src/features/data_transfer/domain/archive_path_validator.dart';
 import 'package:bandmole/src/features/data_transfer/domain/data_transfer_models.dart';
 import 'package:bandmole/src/features/song_charts/domain/chord_chart.dart';
+import 'package:bandmole/src/features/song_charts/domain/chord_instrument.dart';
+import 'package:bandmole/src/features/song_charts/domain/instrument_tuning.dart';
 import 'package:bandmole/src/features/song_groups/domain/gig.dart';
 
 class BandMoleArchiveCodec {
@@ -22,6 +24,7 @@ class BandMoleArchiveCodec {
   static const String manifestPath = 'manifest.json';
   static const String gigsPath = 'data/gigs.json';
   static const String favoritesPath = 'data/favorites.json';
+  static const String customTuningsPath = 'data/custom_tunings.json';
   static const String customDirectivesPath = 'data/custom_directives.json';
   static const String editorChordsPath = 'data/editor_chords.json';
   static const String settingsPath = 'data/settings.json';
@@ -50,6 +53,17 @@ class BandMoleArchiveCodec {
         archive,
         favoritesPath,
         bundle.favorites.map((chart) => chart.toJson()).toList(growable: false),
+      );
+    }
+
+    if (bundle.customTunings.isNotEmpty) {
+      includedTypes.add(DataTransferCategory.customTunings);
+      _addJsonFile(
+        archive,
+        customTuningsPath,
+        bundle.customTunings
+            .map((tuning) => tuning.toJson())
+            .toList(growable: false),
       );
     }
 
@@ -165,6 +179,11 @@ class BandMoleArchiveCodec {
             filesByName[favoritesPath]!,
             favoritesPath,
           ),
+        if (filesByName.containsKey(customTuningsPath))
+          'customTunings': _decodeJsonObject(
+            filesByName[customTuningsPath]!,
+            customTuningsPath,
+          ),
         if (filesByName.containsKey(customDirectivesPath))
           'customDirectives': _decodeJsonObject(
             filesByName[customDirectivesPath]!,
@@ -195,6 +214,7 @@ class BandMoleArchiveCodec {
     final warnings = <String>[];
     final gigs = _parseGigs(migratedRoot['gigs'], warnings);
     final favorites = _parseFavorites(migratedRoot['favorites']);
+    final customTunings = _parseCustomTunings(migratedRoot['customTunings']);
     final customDirectives = _parseCustomDirectives(
       migratedRoot['customDirectives'],
     );
@@ -270,6 +290,7 @@ class BandMoleArchiveCodec {
       manifest: manifest,
       gigs: List<Gig>.unmodifiable(gigs),
       favorites: List<ChordChart>.unmodifiable(favorites),
+      customTunings: List<InstrumentTuning>.unmodifiable(customTunings),
       customDirectives: List<String>.unmodifiable(customDirectives),
       customEditorChords: List<String>.unmodifiable(customEditorChords),
       settings: Map<String, String>.unmodifiable(settings),
@@ -297,6 +318,13 @@ class BandMoleArchiveCodec {
             throw const ArchiveValidationException(
               ArchiveValidationErrorCode.invalidJsonSchema,
               'Archive manifest declares favorites, but data/favorites.json is missing.',
+            );
+          }
+        case DataTransferCategory.customTunings:
+          if (!filesByName.containsKey(customTuningsPath)) {
+            throw const ArchiveValidationException(
+              ArchiveValidationErrorCode.invalidJsonSchema,
+              'Archive manifest declares customTunings, but data/custom_tunings.json is missing.',
             );
           }
         case DataTransferCategory.customDirectives:
@@ -409,6 +437,54 @@ class BandMoleArchiveCodec {
       }
     }
     return charts;
+  }
+
+  List<InstrumentTuning> _parseCustomTunings(Object? raw) {
+    if (raw == null) return const <InstrumentTuning>[];
+    if (raw is! List<Object?>) {
+      throw const ArchiveValidationException(
+        ArchiveValidationErrorCode.invalidJsonSchema,
+        'data/custom_tunings.json must be a JSON array.',
+      );
+    }
+    final tunings = <InstrumentTuning>[];
+    final seenIds = <String>{};
+    for (final entry in raw) {
+      if (entry is! Map<Object?, Object?>) {
+        throw const ArchiveValidationException(
+          ArchiveValidationErrorCode.invalidJsonSchema,
+          'Every custom tuning entry must be a JSON object.',
+        );
+      }
+      try {
+        final parsed = InstrumentTuning.fromJson(
+          entry.cast<String, Object?>(),
+        ).copyWith(isCustom: true, isDefault: false);
+        final parsedInstrument = ChordInstrument.tryFromId(parsed.instrumentId);
+        final validMidi = parsed.openStringMidi.every(
+          (midi) => midi >= 12 && midi <= 108,
+        );
+        if (parsed.id.trim().isEmpty ||
+            parsed.name.trim().isEmpty ||
+            parsedInstrument == null ||
+            parsedInstrument.isKeyboard ||
+            parsed.openStringMidi.length < 4 ||
+            parsed.openStringMidi.length > 7 ||
+            parsed.openStringMidi.length != parsed.openStringNames.length ||
+            !validMidi) {
+          throw const FormatException('Invalid custom tuning fields.');
+        }
+        if (seenIds.add(parsed.id)) {
+          tunings.add(parsed);
+        }
+      } catch (error) {
+        throw ArchiveValidationException(
+          ArchiveValidationErrorCode.invalidJsonSchema,
+          'Invalid custom tuning record: $error',
+        );
+      }
+    }
+    return tunings;
   }
 
   List<String> _parseCustomDirectives(Object? raw) {

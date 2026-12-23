@@ -9,8 +9,11 @@ import 'package:bandmole/src/features/lyrics_scroller/presentation/providers/aut
 import 'package:bandmole/src/features/lyrics_scroller/presentation/providers/song_transpose_provider.dart';
 import 'package:bandmole/src/features/lyrics_scroller/presentation/widgets/song_text_renderer.dart';
 import 'package:bandmole/src/features/lyrics_scroller/presentation/widgets/transposed_chord_definition_resolver.dart';
+import 'package:bandmole/src/features/song_charts/domain/chord_instrument.dart';
+import 'package:bandmole/src/features/song_charts/domain/instrument_tuning.dart';
 import 'package:bandmole/src/features/song_charts/presentation/providers/song_charts_controller.dart';
 import 'package:bandmole/src/features/song_charts/presentation/widgets/chord_diagram_widget.dart';
+import 'package:bandmole/src/features/song_charts/presentation/widgets/instrument_l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -36,6 +39,7 @@ class _AutoScrollableTextWidgetState
   final ScrollController _scrollController = ScrollController();
   late final AutoScrollableTextNotifier _textNotifier;
   ProviderSubscription<AutoScrollableText>? _autoScrollableTextSubscription;
+  bool _tuningBannerDismissed = false;
 
   @override
   void initState() {
@@ -84,6 +88,7 @@ class _AutoScrollableTextWidgetState
   void didUpdateWidget(covariant AutoScrollableTextWidget oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.text != widget.text) {
+      _tuningBannerDismissed = false;
       _schedulePostFrame(() {
         if (!mounted) return;
         if (_scrollController.hasClients) {
@@ -209,12 +214,14 @@ class _AutoScrollableTextWidgetState
     final favorite = chartsState.favoriteForChord(
       chordName,
       chartsState.instrument,
+      tuningId: chartsState.activeTuning.id,
     );
     final result = ref
         .read(chordChartSearchServiceProvider)
         .search(
           query: chordName,
           instrument: chartsState.instrument,
+          tuning: chartsState.activeTuning,
           maxResults: 1,
         );
     final chart =
@@ -263,10 +270,11 @@ class _AutoScrollableTextWidgetState
                   '${l10n.chartsVoicingNotes}: ${chart.notes.join(' ')}',
                   style: const TextStyle(fontFamily: 'Consolas'),
                 ),
-                Text(
-                  '${l10n.chartsFretsLabel}: ${chart.fretDisplayString}',
-                  style: const TextStyle(fontFamily: 'Consolas'),
-                ),
+                if (!chart.isKeyboard)
+                  Text(
+                    '${l10n.chartsFretsLabel}: ${chart.fretDisplayString}',
+                    style: const TextStyle(fontFamily: 'Consolas'),
+                  ),
               ],
             ),
             actions: [
@@ -286,15 +294,38 @@ class _AutoScrollableTextWidgetState
     final model = ref.watch(autoScrollableTextProvider);
     final transposeSemitones = ref.watch(songTransposeProvider);
     final chartsState = ref.watch(songChartsControllerProvider);
+    final l10n =
+        Localizations.of<AppLocalizations>(context, AppLocalizations) ??
+        EnglishAppLocalizations();
     final song = SongFormatter.parse(
       widget.text,
       transposeSemitones: transposeSemitones,
       activeInstrument: chartsState.instrument.id,
+      activeSelectors: chartsState.instrument.selectorAliases.toSet(),
       resolveTransposedChordDefinition: buildTransposedChordDefinitionResolver(
         chartsState: chartsState,
         searchService: ref.read(chordChartSearchServiceProvider),
       ),
     );
+
+    ({ChordInstrument instrument, InstrumentTuning tuning})? tuningHint;
+    for (final slice in song.allSongs) {
+      if (slice.tuning == null) continue;
+      final resolved = BuiltInInstrumentCatalog.resolveTuningHint(
+        slice.tuning!,
+        preferredInstrument: chartsState.instrument,
+        customTunings: chartsState.customTunings,
+      );
+      if (resolved != null) {
+        tuningHint = resolved;
+        break;
+      }
+    }
+    final showTuningSuggestion =
+        !_tuningBannerDismissed &&
+        tuningHint != null &&
+        (tuningHint.instrument != chartsState.instrument ||
+            tuningHint.tuning.id != chartsState.activeTuning.id);
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !_scrollController.hasClients) {
@@ -342,18 +373,83 @@ class _AutoScrollableTextWidgetState
         padding: const EdgeInsets.all(12.0),
         child: SingleChildScrollView(
           controller: _scrollController,
-          child: SongTextRenderer(
-            song: song,
-            fontSize: model.textFontSize,
-            allowMultiColumnLayout: false,
-            leftHanded: chartsState.leftHanded,
-            onChordTap: model.isScrolling ? null : _showChordPopover,
-            imageLoader: widget.rootDirectory == null
-                ? null
-                : (relativePath) => loadSongAssetBytes(
-                    rootDirectory: widget.rootDirectory!,
-                    relativePath: relativePath,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (showTuningSuggestion) ...[
+                Card(
+                  key: const ValueKey<String>('song_tuning_suggestion_banner'),
+                  margin: const EdgeInsets.only(bottom: 10),
+                  color: Theme.of(context).colorScheme.secondaryContainer,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 6,
+                    ),
+                    child: Wrap(
+                      spacing: 10,
+                      runSpacing: 6,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      alignment: WrapAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          l10n.songTuningSuggestion(
+                            '${localizedInstrumentName(l10n, tuningHint.instrument)} • ${tuningHint.tuning.name}',
+                          ),
+                          style: Theme.of(context).textTheme.labelMedium,
+                        ),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            TextButton.icon(
+                              key: const ValueKey<String>(
+                                'song_tuning_switch_button',
+                              ),
+                              onPressed: () {
+                                ref
+                                    .read(songChartsControllerProvider.notifier)
+                                    .setInstrument(
+                                      tuningHint!.instrument,
+                                      tuning: tuningHint.tuning,
+                                    );
+                              },
+                              icon: const Icon(Icons.tune, size: 16),
+                              label: Text(l10n.songTuningSwitchAction),
+                            ),
+                            IconButton(
+                              key: const ValueKey<String>(
+                                'song_tuning_dismiss_button',
+                              ),
+                              tooltip: l10n.songTuningDismissTooltip,
+                              icon: const Icon(Icons.close, size: 18),
+                              visualDensity: VisualDensity.compact,
+                              onPressed: () {
+                                setState(() {
+                                  _tuningBannerDismissed = true;
+                                });
+                              },
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
                   ),
+                ),
+              ],
+              SongTextRenderer(
+                song: song,
+                fontSize: model.textFontSize,
+                allowMultiColumnLayout: false,
+                leftHanded: chartsState.leftHanded,
+                onChordTap: model.isScrolling ? null : _showChordPopover,
+                imageLoader: widget.rootDirectory == null
+                    ? null
+                    : (relativePath) => loadSongAssetBytes(
+                        rootDirectory: widget.rootDirectory!,
+                        relativePath: relativePath,
+                      ),
+              ),
+            ],
           ),
         ),
       ),

@@ -2415,6 +2415,246 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Songs in file'**
   String get outlineSongsInFile;
+
+  /// No description provided for @chartsInstrumentGuitar7.
+  ///
+  /// In en, this message translates to:
+  /// **'Guitar (7-string)'**
+  String get chartsInstrumentGuitar7;
+
+  /// No description provided for @chartsInstrumentBass5.
+  ///
+  /// In en, this message translates to:
+  /// **'Bass Guitar (5-string)'**
+  String get chartsInstrumentBass5;
+
+  /// No description provided for @chartsInstrumentBaritoneUkulele.
+  ///
+  /// In en, this message translates to:
+  /// **'Baritone Ukulele'**
+  String get chartsInstrumentBaritoneUkulele;
+
+  /// No description provided for @chartsInstrumentMandolin.
+  ///
+  /// In en, this message translates to:
+  /// **'Mandolin'**
+  String get chartsInstrumentMandolin;
+
+  /// No description provided for @chartsInstrumentBanjo5.
+  ///
+  /// In en, this message translates to:
+  /// **'Banjo (5-string)'**
+  String get chartsInstrumentBanjo5;
+
+  /// No description provided for @chartsInstrumentBanjoTenor.
+  ///
+  /// In en, this message translates to:
+  /// **'Banjo (4-string Tenor)'**
+  String get chartsInstrumentBanjoTenor;
+
+  /// No description provided for @chartsInstrumentCavaquinho.
+  ///
+  /// In en, this message translates to:
+  /// **'Cavaquinho / Cavaco'**
+  String get chartsInstrumentCavaquinho;
+
+  /// No description provided for @chartsInstrumentBouzouki.
+  ///
+  /// In en, this message translates to:
+  /// **'Irish Bouzouki'**
+  String get chartsInstrumentBouzouki;
+
+  /// No description provided for @chartsInstrumentPiano.
+  ///
+  /// In en, this message translates to:
+  /// **'Piano / Keyboard'**
+  String get chartsInstrumentPiano;
+
+  /// No description provided for @chartsGroupGuitar.
+  ///
+  /// In en, this message translates to:
+  /// **'Guitars'**
+  String get chartsGroupGuitar;
+
+  /// No description provided for @chartsGroupBass.
+  ///
+  /// In en, this message translates to:
+  /// **'Bass'**
+  String get chartsGroupBass;
+
+  /// No description provided for @chartsGroupUkulele.
+  ///
+  /// In en, this message translates to:
+  /// **'Ukuleles'**
+  String get chartsGroupUkulele;
+
+  /// No description provided for @chartsGroupFolkAndWorld.
+  ///
+  /// In en, this message translates to:
+  /// **'Folk & World'**
+  String get chartsGroupFolkAndWorld;
+
+  /// No description provided for @chartsGroupKeyboard.
+  ///
+  /// In en, this message translates to:
+  /// **'Keyboard'**
+  String get chartsGroupKeyboard;
+
+  /// No description provided for @chartsSelectInstrumentTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Select Instrument'**
+  String get chartsSelectInstrumentTitle;
+
+  /// No description provided for @chartsFilterInstrumentsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Filter instruments...'**
+  String get chartsFilterInstrumentsHint;
+
+  /// No description provided for @chartsTuningLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Tuning'**
+  String get chartsTuningLabel;
+
+  /// No description provided for @chartsKeyboardTuning.
+  ///
+  /// In en, this message translates to:
+  /// **'Standard Keyboard'**
+  String get chartsKeyboardTuning;
+
+  /// No description provided for @chartsManageCustomTunings.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage custom tunings'**
+  String get chartsManageCustomTunings;
+
+  /// No description provided for @chartsCustomTuningsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom Tunings'**
+  String get chartsCustomTuningsTitle;
+
+  /// No description provided for @chartsAddCustomTuning.
+  ///
+  /// In en, this message translates to:
+  /// **'Add Custom Tuning'**
+  String get chartsAddCustomTuning;
+
+  /// No description provided for @chartsEditCustomTuning.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit Custom Tuning'**
+  String get chartsEditCustomTuning;
+
+  /// No description provided for @chartsCustomTuningNameLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Tuning name'**
+  String get chartsCustomTuningNameLabel;
+
+  /// No description provided for @chartsCustomTuningNameHint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. Open B, Drop C#'**
+  String get chartsCustomTuningNameHint;
+
+  /// No description provided for @chartsCustomTuningStringsLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Strings'**
+  String get chartsCustomTuningStringsLabel;
+
+  /// No description provided for @chartsCustomTuningStringIndex.
+  ///
+  /// In en, this message translates to:
+  /// **'String {index}'**
+  String chartsCustomTuningStringIndex(int index);
+
+  /// No description provided for @chartsCustomTuningPreview.
+  ///
+  /// In en, this message translates to:
+  /// **'Notes: {notes}'**
+  String chartsCustomTuningPreview(String notes);
+
+  /// No description provided for @chartsCustomTuningSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save Tuning'**
+  String get chartsCustomTuningSave;
+
+  /// No description provided for @chartsCustomTuningDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get chartsCustomTuningDelete;
+
+  /// No description provided for @chartsCustomTuningEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No custom tunings saved for this instrument yet.'**
+  String get chartsCustomTuningEmpty;
+
+  /// No description provided for @chartsCustomTuningNameRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a tuning name.'**
+  String get chartsCustomTuningNameRequired;
+
+  /// No description provided for @chartsCustomTuningDuplicateName.
+  ///
+  /// In en, this message translates to:
+  /// **'A tuning with this name already exists.'**
+  String get chartsCustomTuningDuplicateName;
+
+  /// No description provided for @chartsCustomTuningSaveError.
+  ///
+  /// In en, this message translates to:
+  /// **'Unable to save custom tuning changes.'**
+  String get chartsCustomTuningSaveError;
+
+  /// No description provided for @chartsCustomTuningCancelEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel edit'**
+  String get chartsCustomTuningCancelEdit;
+
+  /// No description provided for @chartsKeysLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Keys'**
+  String get chartsKeysLabel;
+
+  /// No description provided for @songTuningSuggestion.
+  ///
+  /// In en, this message translates to:
+  /// **'Song tuning: {tuning}'**
+  String songTuningSuggestion(String tuning);
+
+  /// No description provided for @songTuningSwitchAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch Charts'**
+  String get songTuningSwitchAction;
+
+  /// No description provided for @songTuningDismissTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Dismiss tuning suggestion'**
+  String get songTuningDismissTooltip;
+
+  /// No description provided for @dataTransferCategoryCustomTunings.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom Tunings'**
+  String get dataTransferCategoryCustomTunings;
+
+  /// No description provided for @dataTransferSettingSelectedTunings.
+  ///
+  /// In en, this message translates to:
+  /// **'Selected instrument tunings'**
+  String get dataTransferSettingSelectedTunings;
 }
 
 class _AppLocalizationsDelegate

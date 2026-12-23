@@ -37,7 +37,17 @@ class SqliteChordChartFavoritesRepository
     if (sharedOpener != null) return sharedOpener();
     return _databaseFactory!.openDatabase(
       await _databasePath!(),
-      options: OpenDatabaseOptions(version: 1, onCreate: _createSchema),
+      options: OpenDatabaseOptions(
+        version: 2,
+        onCreate: _createSchema,
+        onUpgrade: (database, oldVersion, newVersion) async {
+          if (oldVersion < 2) {
+            await database.execute(
+              "ALTER TABLE favorite_chord_charts ADD COLUMN tuning_id TEXT NOT NULL DEFAULT 'standard'",
+            );
+          }
+        },
+      ),
     );
   }
 
@@ -50,6 +60,7 @@ class SqliteChordChartFavoritesRepository
         chord_name TEXT NOT NULL,
         chart_json TEXT NOT NULL,
         created_at INTEGER NOT NULL,
+        tuning_id TEXT NOT NULL DEFAULT 'standard',
         PRIMARY KEY (instrument, normalized_chord_name, chart_id)
       )
     ''');
@@ -84,6 +95,7 @@ class SqliteChordChartFavoritesRepository
       'chord_name': chart.chordName,
       'chart_json': jsonEncode(chart.toJson()),
       'created_at': DateTime.now().millisecondsSinceEpoch,
+      'tuning_id': chart.tuningId,
     }, conflictAlgorithm: ConflictAlgorithm.replace);
   }
 
