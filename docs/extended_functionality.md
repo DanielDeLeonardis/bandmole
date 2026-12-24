@@ -28,7 +28,7 @@ flowchart LR
 | **Phase 4** | Expanded Instrument Catalog & Alternate Tunings | `song_charts`, `lyrics_scroller`, `core`, `data_transfer` | `bandmole.db` v3 (`instrument_tunings`, custom tunings); Backup archive v3 |
 | **Phase 5** | Extended Chords, Inversions, Polychords, Full Names, Searchable Picker & Shorthand Help | `song_charts`, `lyrics_scroller` | None (favorites key includes tuning/inversion cleanly) |
 | **Phase 6** | Music Theory Studio (Scales, Modes, Circle of Fifths) & Guitar Licks *(Implemented)* | `song_charts`, `core`, `data_transfer`, `song_loader` | `bandmole.db` v4 (`guitar_licks`, `favorite_licks`); Backup archive v4 (`data/custom_licks.json`) |
-| **Phase 7** | Online ChordPro Discovery, Preview & Safe Library Import | New `song_discovery`, `chordpro_editor`, `song_loader`, `preferences` | `bandmole.db` v3 (`discovery_catalog_cache`, user catalog sources) |
+| **Phase 7** | Online ChordPro Discovery, Preview & Safe Library Import *(Implemented)* | `song_discovery`, `chordpro_editor`, `song_loader`, `preferences`, `data_transfer`, `core` | `bandmole.db` v5 (`discovery_catalog_cache`, `discovery_custom_sources`); Backup archive v5 (`data/discovery_sources.json`) |
 | **Phase 8** | Additional Musician & Stage Enhancements (Capo Helper, Visual Metronome, PDF Export, Foot Pedals, Audio Preview, Song Delete/Auto-Relink) | Cross-feature | Optional preferences in `app_settings` |
 
 ---
@@ -318,12 +318,14 @@ Because most free ChordPro repositories differ in structure (for example, **OzBC
    - Writes through `ChordProSongStore` (works identically across Windows, Linux, Android SAF with `createSubfolders: true`, macOS/iOS bookmarks, and Web `WebSongLibraryStore`!).
    - Immediately refreshes `MainView`'s song list and gig broken links (`dataTransferImportRevisionProvider` / `_refreshSongs`) and offers **Open Song** or **Open in Editor**.
 
-### Success Criteria (Phase 7)
-- [ ] Pluggable `ChordProDiscoverySource` contract supports `OzBCozDiscoverySource`, `GitHubChordProDiscoverySource`, and `CustomCatalogAndUrlSource` with mocked HTTP unit tests covering parsing, rate limiting, caching, 404/503/timeout, and malformed HTML/JSON resilience.
-- [ ] Users can search by title, artist, and instrument, inspect a list of candidate files, preview both rendered ChordPro and raw source, optionally apply Phase 1 character cleanup, choose or create a subfolder inside their song library, and save with overwrite & path-traversal protection.
-- [ ] Imported songs save via `ChordProSongStore` across desktop, Android SAF, and Web, refresh the Songs panel immediately, and never mutate files if the user cancels.
-- [ ] Offline mode degrades gracefully with cached catalogs and a clear message without blocking any core app feature.
-- [ ] Unit, widget, and mocked-HTTP integration tests pass with **≥ 90%** branch coverage.
+### Success Criteria (Phase 7 — Verified & Complete)
+> **Status:** Implemented & verified, including Phase 7 hardening (`TD-39`–`TD-46`) (`flutter analyze --no-pub`: 0 issues; `flutter test --no-pub --coverage --branch-coverage`: 384/384 tests passing; `dart run tool/check_coverage.dart`: 93.0% overall tracked branch coverage (`5834/6273`) across all 11 tracked areas with `song_discovery` at 90.0% (`470/522`) and `data_transfer` at 93.5% (`673/720`); `integration_test/song_discovery_test.dart -d windows`: 1/1 passing; `integration_test/data_transfer_test.dart -d windows`: 1/1 passing; `flutter build web --no-pub`: passing JS + Wasm dry run).
+
+- [x] Pluggable `ChordProDiscoverySource` contract supports `OzBCozDiscoverySource`, `GitHubChordProDiscoverySource`, and `CustomCatalogAndUrlSource` with mocked HTTP unit tests (`song_discovery_domain_and_adapters_test.dart`) covering HTML/JSON/Trees parsing, `>= 1000 ms` rate limiting, ETag/24h caching, 404/429/503 `Retry-After`/timeout/CORS classification, size caps, and malformed HTML/JSON resilience.
+- [x] Users can search by title, artist, instrument, and source on `/discover` (`SongDiscoveryView`), import direct `.pro`/`.cho`/`.chopro`/`.chordpro` URLs, inspect candidate lists, preview both rendered ChordPro (`SongTextRenderer`) and raw source across wide split-pane (`>= 960 px`) and narrow (`< 960 px`) viewports, optionally apply Phase 1 `TextCompatibilityScanner` portability cleanup, choose or create a subfolder inside their song library, and save with overwrite/rename & `ArchivePathValidator` path-traversal protection.
+- [x] Imported songs save via `ChordProSongStore` (`relativeDirectory` + `createSubfolders` across desktop IO, Android SAF, and Web `WebSongLibraryStore`), refresh the Songs panel and gig broken links immediately, offer **Open Song** and **Open in Editor**, and never mutate files if the user cancels.
+- [x] Offline mode degrades gracefully with `bandmole.db` v5 (`discovery_catalog_cache`, `discovery_custom_sources`; Web `SharedPreferences` fallback) stale-cache browsing and clear status banners without blocking any core app feature, plus custom source & cache management in `PreferenceView` (`DiscoveryPreferencesCard`).
+- [x] Unit, widget (`song_discovery_ui_test.dart`), and mocked-HTTP Windows desktop integration (`integration_test/song_discovery_test.dart`) tests pass with **≥ 90%** branch coverage across all 11 tracked areas.
 
 ---
 

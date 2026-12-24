@@ -11,7 +11,7 @@ BandMole targets **Windows 10+** and **Android 10+** for first release, **Linux*
 
 | Platform | Tier | Persistence | Song Library & File Access | Build / CI Verification |
 | --- | --- | --- | --- | --- |
-| **Windows 10+** | First Release | Unified SQLite (`bandmole.db` via `sqflite_common_ffi`) | `file_picker` v13 + `SongLibraryDirectoryPickerHelper` (`initialDirectory` validation & null retry) | `windows-integration` CI job (all 6 functional integration suites) |
+| **Windows 10+** | First Release | Unified SQLite (`bandmole.db` via `sqflite_common_ffi`) | `file_picker` v13 + `SongLibraryDirectoryPickerHelper` (`initialDirectory` validation & null retry) | `windows-integration` CI job (all 7 functional integration suites) |
 | **Android 10+** | First Release | Unified SQLite (`bandmole.db` via `sqflite`) | Storage Access Framework (`AndroidSafLibrary` / `MainActivity.kt` background `ExecutorService`) | `android-build` CI job; locally verified on Android 11 phone & Android 15 tablet emulators |
 | **Linux** | Next | Unified SQLite (`bandmole.db` via `sqflite_common_ffi` + bundled `sqlite3`) | `file_picker` (XDG Desktop Portal) with automatic `zenity` → `kdialog` fallback | `linux-build` CI job; locally built & tested on Ubuntu 24.04 + WSLg |
 | **Web** | Next | `SharedPreferences` (`localStorage`, including `SharedPreferencesGigRepository` with quota cache-pruning retry) | `WebSongLibraryStore` (`dart:js_interop` File System Access API `showDirectoryPicker` + IndexedDB handle reconnect, with `<input webkitdirectory>` session-only fallback) | `web-build` CI job (`flutter build web --no-pub`, JS + Wasm dry run clean) |
@@ -31,6 +31,7 @@ All `dart:io` imports in `lib/` live behind conditional `if (dart.library.io)` h
 - `lib/src/features/chordpro_editor/presentation/providers/chordpro_song_store_provider*.dart`
 - `lib/src/features/song_charts/presentation/providers/chord_chart_favorites_provider*.dart`, `instrument_tuning_repository_provider*.dart`, `guitar_lick_repository_provider*.dart`
 - `lib/src/features/data_transfer/presentation/providers/data_transfer_file_gateway*.dart`
+- `lib/src/features/song_discovery/presentation/providers/discovery_cache_provider*.dart`
 
 ### Windows
 - Runner branding: `BandMole` window title ([main.cpp](../windows/runner/main.cpp)), version/copyright metadata ([Runner.rc](../windows/runner/Runner.rc)), and `360×480` DIP minimum window size via `WM_GETMINMAXINFO` ([win32_window.cpp](../windows/runner/win32_window.cpp)).
@@ -57,7 +58,7 @@ All `dart:io` imports in `lib/` live behind conditional `if (dart.library.io)` h
 - Uses pure `dart:js_interop` ([web_directory_bridge_web.dart](../lib/src/features/song_loader/data/web_directory_bridge_web.dart)) so both JS and Wasm dry runs pass cleanly.
 - Chrome/Edge: opens folders via `showDirectoryPicker()` with direct read/write support and persists `FileSystemDirectoryHandle` in IndexedDB (`bandmole_web_handles` / `directory_handles`) for one-click permission reconnect after reload.
 - Firefox/Safari fallback: uses `<input webkitdirectory>` (with DOM attachment and `window.focus` cancel fallback) and surfaces a localized session-only indicator (`web_session_only_library_indicator`) when `!store.canWriteThrough`.
-- Backup exports download `.zip` Blobs via a DOM-attached `<a>` element; `MusicBrainzClient` omits the Fetch-forbidden `User-Agent` header when `kIsWeb` is true; `SharedPreferencesGigRepository` prunes the metadata cache and retries once on `localStorage` quota errors.
+- Backup exports download `.zip` Blobs via a DOM-attached `<a>` element; `MusicBrainzClient` and `DiscoveryHttpClient` omit the Fetch-forbidden `User-Agent` header when `kIsWeb` is true (with CORS-blocked discovery requests surfaced via actionable fallback guidance); `SharedPreferencesGigRepository` prunes the metadata cache and retries once on `localStorage` quota errors.
 
 ### macOS & iOS
 - Sandbox entitlements include `network.client`, `files.user-selected.read-write`, and `files.bookmarks.app-scope` ([DebugProfile.entitlements](../macos/Runner/DebugProfile.entitlements), [Release.entitlements](../macos/Runner/Release.entitlements)); `MainMenu.xib` and `Info.plist` use `BandMole` / `com.bandmole.app`; `Cmd+F` works in Charts and Metadata views.

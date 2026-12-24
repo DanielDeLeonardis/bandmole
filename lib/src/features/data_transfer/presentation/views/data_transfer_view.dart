@@ -236,6 +236,8 @@ class _DataTransferViewState extends ConsumerState<DataTransferView>
         return l10n.dataTransferCategoryCustomLicks;
       case DataTransferCategory.customDirectives:
         return l10n.dataTransferCategoryDirectives;
+      case DataTransferCategory.customDiscoverySources:
+        return l10n.dataTransferCategoryDiscoverySources;
       case DataTransferCategory.settings:
         return l10n.dataTransferCategorySettings;
       case DataTransferCategory.songs:
@@ -298,6 +300,16 @@ class _DataTransferViewState extends ConsumerState<DataTransferView>
         return bundle.customDirectives
             .map((name) => (key: name, label: '{$name}', subtitle: null))
             .toList(growable: false);
+      case DataTransferCategory.customDiscoverySources:
+        return bundle.customDiscoverySources
+            .map(
+              (source) => (
+                key: source.id,
+                label: source.name,
+                subtitle: source.url,
+              ),
+            )
+            .toList(growable: false);
       case DataTransferCategory.settings:
         return <({String key, String label, String? subtitle})>[
           ...bundle.settings.entries.map(
@@ -350,6 +362,8 @@ class _DataTransferViewState extends ConsumerState<DataTransferView>
         return selection.customLickIds.contains(key);
       case DataTransferCategory.customDirectives:
         return selection.customDirectives.contains(key);
+      case DataTransferCategory.customDiscoverySources:
+        return selection.customDiscoverySourceIds.contains(key);
       case DataTransferCategory.settings:
         return selection.settingKeys.contains(key);
       case DataTransferCategory.songs:

@@ -1704,6 +1704,8 @@ class _SyncDiskChordProSongStore implements ChordProSongStore {
     required String fileName,
     required String text,
     SongFile? sourceFile,
+    String? relativeDirectory,
+    bool createSubfolders = false,
     bool overwrite = false,
     bool preservePlainText = false,
   }) async {

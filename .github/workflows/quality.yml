@@ -37,6 +37,7 @@ jobs:
       - run: flutter test integration_test/song_charts_test.dart -d windows
       - run: flutter test integration_test/metadata_import_test.dart -d windows
       - run: flutter test integration_test/data_transfer_test.dart -d windows
+      - run: flutter test integration_test/song_discovery_test.dart -d windows
 
   android-build:
     runs-on: ubuntu-latest

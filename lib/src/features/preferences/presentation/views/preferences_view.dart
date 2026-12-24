@@ -6,6 +6,7 @@ import 'package:bandmole/src/features/metadata/presentation/providers/metadata_c
 import 'package:bandmole/src/features/metadata/presentation/providers/metadata_preferences_provider.dart';
 import 'package:bandmole/src/features/preferences/domain/app_themes.dart';
 import 'package:bandmole/src/features/preferences/presentation/providers/app_themes_provider.dart';
+import 'package:bandmole/src/features/song_discovery/presentation/widgets/discovery_preferences_card.dart';
 import 'package:bandmole/src/navigation/app_routes.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -282,6 +283,16 @@ class PreferenceView extends ConsumerWidget {
                       ),
                     ),
                   ),
+                  const SizedBox(height: 20),
+                  Text(
+                    l10n.discoverPrefsHeading,
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      color: theme.colorScheme.primary,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  DiscoveryPreferencesCard(l10n: l10n),
                 ],
               ),
             ),

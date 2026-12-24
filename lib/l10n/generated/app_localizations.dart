@@ -3531,6 +3531,432 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Standard 6-string guitar TAB (EADGBE)'**
   String get licksStandardGuitarNotice;
+
+  /// No description provided for @discoverMenuLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Find songs online'**
+  String get discoverMenuLabel;
+
+  /// No description provided for @discoverTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Find ChordPro Songs Online'**
+  String get discoverTitle;
+
+  /// No description provided for @discoverKeywordHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Song title or keyword...'**
+  String get discoverKeywordHint;
+
+  /// No description provided for @discoverArtistHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Artist (optional)'**
+  String get discoverArtistHint;
+
+  /// No description provided for @discoverInstrumentLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Instrument'**
+  String get discoverInstrumentLabel;
+
+  /// No description provided for @discoverInstrumentAny.
+  ///
+  /// In en, this message translates to:
+  /// **'Any Instrument'**
+  String get discoverInstrumentAny;
+
+  /// No description provided for @discoverSourceLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Source'**
+  String get discoverSourceLabel;
+
+  /// No description provided for @discoverSourceAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All Sources'**
+  String get discoverSourceAll;
+
+  /// No description provided for @discoverSourceOzbcoz.
+  ///
+  /// In en, this message translates to:
+  /// **'OzBCoz'**
+  String get discoverSourceOzbcoz;
+
+  /// No description provided for @discoverSourceGithub.
+  ///
+  /// In en, this message translates to:
+  /// **'Public Domain / GitHub'**
+  String get discoverSourceGithub;
+
+  /// No description provided for @discoverSourceCustom.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom Catalogs'**
+  String get discoverSourceCustom;
+
+  /// No description provided for @discoverSearchAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Search'**
+  String get discoverSearchAction;
+
+  /// No description provided for @discoverRefreshTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh catalogs from online sources'**
+  String get discoverRefreshTooltip;
+
+  /// No description provided for @discoverImportUrlAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Import URL'**
+  String get discoverImportUrlAction;
+
+  /// No description provided for @discoverImportUrlDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Import ChordPro from URL'**
+  String get discoverImportUrlDialogTitle;
+
+  /// No description provided for @discoverImportUrlHint.
+  ///
+  /// In en, this message translates to:
+  /// **'https://example.com/song.pro'**
+  String get discoverImportUrlHint;
+
+  /// No description provided for @discoverFetchAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Load Preview'**
+  String get discoverFetchAction;
+
+  /// No description provided for @discoverOfflineCacheNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline or source unavailable — showing cached catalog entries.'**
+  String get discoverOfflineCacheNotice;
+
+  /// No description provided for @discoverWebCorsNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Some external sites block direct browser requests (CORS). Open the site in a browser tab or paste a direct CORS-enabled URL.'**
+  String get discoverWebCorsNotice;
+
+  /// No description provided for @discoverEmptyPrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Search by song title, artist, or instrument, or click Import URL to preview a direct ChordPro link.'**
+  String get discoverEmptyPrompt;
+
+  /// No description provided for @discoverNoResults.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching ChordPro files found.'**
+  String get discoverNoResults;
+
+  /// No description provided for @discoverCandidatesCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} candidate(s)'**
+  String discoverCandidatesCount(int count);
+
+  /// No description provided for @discoverSelectCandidatePrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Select a song from the list to preview and import.'**
+  String get discoverSelectCandidatePrompt;
+
+  /// No description provided for @discoverBackToResults.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to results'**
+  String get discoverBackToResults;
+
+  /// No description provided for @discoverPreviewFormatted.
+  ///
+  /// In en, this message translates to:
+  /// **'Formatted'**
+  String get discoverPreviewFormatted;
+
+  /// No description provided for @discoverPreviewRaw.
+  ///
+  /// In en, this message translates to:
+  /// **'Raw Source'**
+  String get discoverPreviewRaw;
+
+  /// No description provided for @discoverSourceAttribution.
+  ///
+  /// In en, this message translates to:
+  /// **'Source: {sourceName}'**
+  String discoverSourceAttribution(String sourceName);
+
+  /// No description provided for @discoverCopySourceUrl.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy source URL'**
+  String get discoverCopySourceUrl;
+
+  /// No description provided for @discoverCopiedSourceUrl.
+  ///
+  /// In en, this message translates to:
+  /// **'Copied source URL.'**
+  String get discoverCopiedSourceUrl;
+
+  /// No description provided for @discoverPortabilityIssuesFound.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} character portability issue(s) detected'**
+  String discoverPortabilityIssuesFound(int count);
+
+  /// No description provided for @discoverCleanOnImport.
+  ///
+  /// In en, this message translates to:
+  /// **'Clean portability issues on import'**
+  String get discoverCleanOnImport;
+
+  /// No description provided for @discoverNoLibraryNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Select a song library folder in the main screen before importing songs.'**
+  String get discoverNoLibraryNotice;
+
+  /// No description provided for @discoverDestinationFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Destination folder'**
+  String get discoverDestinationFolder;
+
+  /// No description provided for @discoverLibraryRootOption.
+  ///
+  /// In en, this message translates to:
+  /// **'(Library root)'**
+  String get discoverLibraryRootOption;
+
+  /// No description provided for @discoverNewSubfolderOption.
+  ///
+  /// In en, this message translates to:
+  /// **'+ Create new subfolder...'**
+  String get discoverNewSubfolderOption;
+
+  /// No description provided for @discoverNewSubfolderLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'New subfolder path (e.g. rock/classic)'**
+  String get discoverNewSubfolderLabel;
+
+  /// No description provided for @discoverFilenameLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Filename (saved as .chopro)'**
+  String get discoverFilenameLabel;
+
+  /// No description provided for @discoverImportButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Import to Library'**
+  String get discoverImportButton;
+
+  /// No description provided for @discoverOverwriteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'File already exists'**
+  String get discoverOverwriteTitle;
+
+  /// No description provided for @discoverOverwriteMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'A song named \"{target}\" already exists in your library. Overwrite it, rename your file, or cancel?'**
+  String discoverOverwriteMessage(String target);
+
+  /// No description provided for @discoverOverwriteAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Overwrite'**
+  String get discoverOverwriteAction;
+
+  /// No description provided for @discoverRenameAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename'**
+  String get discoverRenameAction;
+
+  /// No description provided for @discoverImportSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Imported \"{name}\" to your song library.'**
+  String discoverImportSuccess(String name);
+
+  /// No description provided for @discoverOpenSongAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Song'**
+  String get discoverOpenSongAction;
+
+  /// No description provided for @discoverOpenEditorAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Open in Editor'**
+  String get discoverOpenEditorAction;
+
+  /// No description provided for @discoverErrorGeneric.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load online songs: {detail}'**
+  String discoverErrorGeneric(String detail);
+
+  /// No description provided for @discoverImportFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Import failed: {detail}'**
+  String discoverImportFailed(String detail);
+
+  /// No description provided for @discoverPrefsHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'Online Song Discovery'**
+  String get discoverPrefsHeading;
+
+  /// No description provided for @discoverPrefsCustomSourcesSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Add custom JSON catalog URLs or public GitHub repositories (owner/repo).'**
+  String get discoverPrefsCustomSourcesSubtitle;
+
+  /// No description provided for @discoverPrefsAddSource.
+  ///
+  /// In en, this message translates to:
+  /// **'Add Source'**
+  String get discoverPrefsAddSource;
+
+  /// No description provided for @discoverPrefsSourceName.
+  ///
+  /// In en, this message translates to:
+  /// **'Source name'**
+  String get discoverPrefsSourceName;
+
+  /// No description provided for @discoverPrefsSourceUrl.
+  ///
+  /// In en, this message translates to:
+  /// **'Catalog JSON URL or GitHub owner/repo'**
+  String get discoverPrefsSourceUrl;
+
+  /// No description provided for @discoverPrefsSourceKindJson.
+  ///
+  /// In en, this message translates to:
+  /// **'JSON Catalog URL'**
+  String get discoverPrefsSourceKindJson;
+
+  /// No description provided for @discoverPrefsSourceKindGithub.
+  ///
+  /// In en, this message translates to:
+  /// **'GitHub Repository'**
+  String get discoverPrefsSourceKindGithub;
+
+  /// No description provided for @discoverPrefsNoCustomSources.
+  ///
+  /// In en, this message translates to:
+  /// **'No custom discovery sources configured.'**
+  String get discoverPrefsNoCustomSources;
+
+  /// No description provided for @discoverPrefsClearCache.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear discovery catalog cache'**
+  String get discoverPrefsClearCache;
+
+  /// No description provided for @discoverPrefsCacheCleared.
+  ///
+  /// In en, this message translates to:
+  /// **'Discovery catalog cache cleared.'**
+  String get discoverPrefsCacheCleared;
+
+  /// No description provided for @discoverPrefsDeleteSourceTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete source'**
+  String get discoverPrefsDeleteSourceTooltip;
+
+  /// No description provided for @discoverPrefsValidationNameRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a source name.'**
+  String get discoverPrefsValidationNameRequired;
+
+  /// No description provided for @discoverPrefsValidationUrlRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a catalog URL or GitHub owner/repo.'**
+  String get discoverPrefsValidationUrlRequired;
+
+  /// No description provided for @discoverPrefsValidationInvalidJsonUrl.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid http:// or https:// catalog URL.'**
+  String get discoverPrefsValidationInvalidJsonUrl;
+
+  /// No description provided for @discoverPrefsValidationInvalidGithubRepo.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid GitHub repository (owner/repo or https://github.com/owner/repo).'**
+  String get discoverPrefsValidationInvalidGithubRepo;
+
+  /// No description provided for @discoverPrefsActionError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not update discovery sources.'**
+  String get discoverPrefsActionError;
+
+  /// No description provided for @discoverErrorNetwork.
+  ///
+  /// In en, this message translates to:
+  /// **'Network error while contacting online source.'**
+  String get discoverErrorNetwork;
+
+  /// No description provided for @discoverErrorRateLimited.
+  ///
+  /// In en, this message translates to:
+  /// **'Online source is rate-limiting requests. Try again shortly.'**
+  String get discoverErrorRateLimited;
+
+  /// No description provided for @discoverErrorNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'Requested song or catalog was not found (404).'**
+  String get discoverErrorNotFound;
+
+  /// No description provided for @discoverErrorCors.
+  ///
+  /// In en, this message translates to:
+  /// **'Blocked by browser CORS policy. Open the URL directly or paste a CORS-enabled link.'**
+  String get discoverErrorCors;
+
+  /// No description provided for @discoverErrorInvalidPayload.
+  ///
+  /// In en, this message translates to:
+  /// **'Online source returned an unrecognized catalog format.'**
+  String get discoverErrorInvalidPayload;
+
+  /// No description provided for @discoverErrorInvalidUrl.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid http:// or https:// URL.'**
+  String get discoverErrorInvalidUrl;
+
+  /// No description provided for @discoverErrorFileTooLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'Online file exceeded the maximum safe download size.'**
+  String get discoverErrorFileTooLarge;
+
+  /// No description provided for @dataTransferCategoryDiscoverySources.
+  ///
+  /// In en, this message translates to:
+  /// **'Online Discovery Sources'**
+  String get dataTransferCategoryDiscoverySources;
 }
 
 class _AppLocalizationsDelegate

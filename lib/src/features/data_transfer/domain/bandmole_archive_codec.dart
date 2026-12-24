@@ -10,6 +10,8 @@ import 'package:bandmole/src/features/song_charts/domain/chord_chart.dart';
 import 'package:bandmole/src/features/song_charts/domain/chord_instrument.dart';
 import 'package:bandmole/src/features/song_charts/domain/guitar_lick.dart';
 import 'package:bandmole/src/features/song_charts/domain/instrument_tuning.dart';
+import 'package:bandmole/src/features/song_discovery/data/github_discovery_source.dart';
+import 'package:bandmole/src/features/song_discovery/domain/discovery_models.dart';
 import 'package:bandmole/src/features/song_groups/domain/gig.dart';
 
 class BandMoleArchiveCodec {
@@ -28,6 +30,7 @@ class BandMoleArchiveCodec {
   static const String customTuningsPath = 'data/custom_tunings.json';
   static const String customLicksPath = 'data/custom_licks.json';
   static const String customDirectivesPath = 'data/custom_directives.json';
+  static const String discoverySourcesPath = 'data/discovery_sources.json';
   static const String editorChordsPath = 'data/editor_chords.json';
   static const String settingsPath = 'data/settings.json';
   static const String songsPrefix = 'songs/';
@@ -83,6 +86,17 @@ class BandMoleArchiveCodec {
     if (bundle.customDirectives.isNotEmpty) {
       includedTypes.add(DataTransferCategory.customDirectives);
       _addJsonFile(archive, customDirectivesPath, bundle.customDirectives);
+    }
+
+    if (bundle.customDiscoverySources.isNotEmpty) {
+      includedTypes.add(DataTransferCategory.customDiscoverySources);
+      _addJsonFile(
+        archive,
+        discoverySourcesPath,
+        bundle.customDiscoverySources
+            .map((source) => source.toJson())
+            .toList(growable: false),
+      );
     }
 
     if (bundle.settings.isNotEmpty || bundle.customEditorChords.isNotEmpty) {
@@ -207,6 +221,11 @@ class BandMoleArchiveCodec {
             filesByName[customDirectivesPath]!,
             customDirectivesPath,
           ),
+        if (filesByName.containsKey(discoverySourcesPath))
+          'customDiscoverySources': _decodeJsonObject(
+            filesByName[discoverySourcesPath]!,
+            discoverySourcesPath,
+          ),
         if (filesByName.containsKey(editorChordsPath))
           'editorChords': _decodeJsonObject(
             filesByName[editorChordsPath]!,
@@ -236,6 +255,9 @@ class BandMoleArchiveCodec {
     final customLicks = _parseCustomLicks(migratedRoot['customLicks']);
     final customDirectives = _parseCustomDirectives(
       migratedRoot['customDirectives'],
+    );
+    final customDiscoverySources = _parseCustomDiscoverySources(
+      migratedRoot['customDiscoverySources'],
     );
     final customEditorChords = _parseEditorChords(migratedRoot['editorChords']);
     final settings = _parseSettings(migratedRoot['settings']);
@@ -312,6 +334,9 @@ class BandMoleArchiveCodec {
       customTunings: List<InstrumentTuning>.unmodifiable(customTunings),
       customLicks: List<GuitarLick>.unmodifiable(customLicks),
       customDirectives: List<String>.unmodifiable(customDirectives),
+      customDiscoverySources: List<CustomDiscoverySourceConfig>.unmodifiable(
+        customDiscoverySources,
+      ),
       customEditorChords: List<String>.unmodifiable(customEditorChords),
       settings: Map<String, String>.unmodifiable(settings),
       songs: List<ExportableSongEntry>.unmodifiable(songs),
@@ -359,6 +384,13 @@ class BandMoleArchiveCodec {
             throw const ArchiveValidationException(
               ArchiveValidationErrorCode.invalidJsonSchema,
               'Archive manifest declares customDirectives, but data/custom_directives.json is missing.',
+            );
+          }
+        case DataTransferCategory.customDiscoverySources:
+          if (!filesByName.containsKey(discoverySourcesPath)) {
+            throw const ArchiveValidationException(
+              ArchiveValidationErrorCode.invalidJsonSchema,
+              'Archive manifest declares customDiscoverySources, but data/discovery_sources.json is missing.',
             );
           }
         case DataTransferCategory.settings:
@@ -580,6 +612,59 @@ class BandMoleArchiveCodec {
       }
     }
     return licks;
+  }
+
+  List<CustomDiscoverySourceConfig> _parseCustomDiscoverySources(Object? raw) {
+    if (raw == null) return const <CustomDiscoverySourceConfig>[];
+    if (raw is! List<Object?>) {
+      throw const ArchiveValidationException(
+        ArchiveValidationErrorCode.invalidJsonSchema,
+        'data/discovery_sources.json must be a JSON array.',
+      );
+    }
+    final sources = <CustomDiscoverySourceConfig>[];
+    final seenIds = <String>{};
+    for (final entry in raw) {
+      if (entry is! Map<Object?, Object?>) {
+        throw const ArchiveValidationException(
+          ArchiveValidationErrorCode.invalidJsonSchema,
+          'Every custom discovery source entry must be a JSON object.',
+        );
+      }
+      final rawMap = entry.cast<String, Object?>();
+      final rawKind = rawMap['kind'];
+      if (rawKind is! String ||
+          (rawKind != CustomSourceKind.jsonCatalog.id &&
+              rawKind != CustomSourceKind.githubRepo.id)) {
+        throw ArchiveValidationException(
+          ArchiveValidationErrorCode.invalidJsonSchema,
+          'Invalid custom discovery source kind "$rawKind".',
+        );
+      }
+      final parsed = CustomDiscoverySourceConfig.fromJson(rawMap);
+      final validUrl = switch (parsed.kind) {
+        CustomSourceKind.jsonCatalog => () {
+          final uri = Uri.tryParse(parsed.url.trim());
+          return uri != null &&
+              (uri.scheme == 'http' || uri.scheme == 'https') &&
+              uri.host.trim().isNotEmpty;
+        }(),
+        CustomSourceKind.githubRepo =>
+          GitHubRepoSpec.tryParse(parsed.url) != null,
+      };
+      if (parsed.id.trim().isEmpty ||
+          parsed.name.trim().isEmpty ||
+          !validUrl) {
+        throw const ArchiveValidationException(
+          ArchiveValidationErrorCode.invalidJsonSchema,
+          'Invalid custom discovery source fields or URL.',
+        );
+      }
+      if (seenIds.add(parsed.id)) {
+        sources.add(parsed);
+      }
+    }
+    return sources;
   }
 
   List<String> _parseCustomDirectives(Object? raw) {

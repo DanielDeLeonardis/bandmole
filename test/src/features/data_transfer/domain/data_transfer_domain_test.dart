@@ -11,6 +11,7 @@ import 'package:bandmole/src/features/song_charts/domain/chord_instrument.dart';
 import 'package:bandmole/src/features/song_charts/domain/guitar_lick.dart';
 import 'package:bandmole/src/features/song_charts/domain/instrument_tuning.dart';
 import 'package:bandmole/src/features/song_charts/domain/parsed_chord.dart';
+import 'package:bandmole/src/features/song_discovery/domain/discovery_models.dart';
 import 'package:bandmole/src/features/song_groups/domain/gig.dart';
 import 'package:bandmole/src/features/song_groups/domain/gig_song.dart';
 import 'package:bandmole/src/features/song_groups/domain/song_set.dart';
@@ -442,6 +443,14 @@ void main() {
           ),
         ],
         customDirectives: const ['x_capo'],
+        customDiscoverySources: const [
+          CustomDiscoverySourceConfig(
+            id: 'src_1',
+            name: 'Community Book',
+            url: 'https://example.org/catalog.json',
+            kind: CustomSourceKind.jsonCatalog,
+          ),
+        ],
         settings: const {'themeData': 'blueDark'},
         songs: [
           ExportableSongEntry(
@@ -458,9 +467,9 @@ void main() {
         selection = selection.toggleCategory(category, bundle, true);
         expect(selection.triStateForCategory(category, bundle), isTrue);
       }
-      expect(selection.totalSelectedCount, 7);
+      expect(selection.totalSelectedCount, 8);
 
-      // Toggle off individual items across all 7 categories.
+      // Toggle off individual items across all 8 categories.
       selection = selection
           .toggleItem(DataTransferCategory.gigs, 'g1', false)
           .toggleItem(
@@ -471,6 +480,11 @@ void main() {
           .toggleItem(DataTransferCategory.customTunings, 'custom_open_b', false)
           .toggleItem(DataTransferCategory.customLicks, 'custom_lick_1', false)
           .toggleItem(DataTransferCategory.customDirectives, 'x_capo', false)
+          .toggleItem(
+            DataTransferCategory.customDiscoverySources,
+            'src_1',
+            false,
+          )
           .toggleItem(DataTransferCategory.settings, 'themeData', false)
           .toggleItem(DataTransferCategory.songs, 'song.chopro', false);
       expect(selection.isEmpty, isTrue);
@@ -486,9 +500,14 @@ void main() {
           .toggleItem(DataTransferCategory.customTunings, 'custom_open_b', true)
           .toggleItem(DataTransferCategory.customLicks, 'custom_lick_1', true)
           .toggleItem(DataTransferCategory.customDirectives, 'x_capo', true)
+          .toggleItem(
+            DataTransferCategory.customDiscoverySources,
+            'src_1',
+            true,
+          )
           .toggleItem(DataTransferCategory.settings, 'themeData', true)
           .toggleItem(DataTransferCategory.songs, 'song.chopro', true);
-      expect(selection.totalSelectedCount, 7);
+      expect(selection.totalSelectedCount, 8);
 
       // Toggle each category off.
       for (final category in DataTransferCategory.values) {

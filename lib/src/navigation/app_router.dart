@@ -8,6 +8,7 @@ import 'package:bandmole/src/features/lyrics_scroller/presentation/views/song_vi
 import 'package:bandmole/src/features/metadata/presentation/views/metadata_review_view.dart';
 import 'package:bandmole/src/features/preferences/presentation/views/preferences_view.dart';
 import 'package:bandmole/src/features/song_charts/presentation/views/charts_panel_view.dart';
+import 'package:bandmole/src/features/song_discovery/presentation/views/song_discovery_view.dart';
 import 'package:bandmole/src/features/song_loader/domain/song.dart';
 import 'package:bandmole/src/features/song_loader/presentation/views/main_view.dart';
 import 'package:bandmole/src/navigation/app_routes.dart';
@@ -95,6 +96,15 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             name: AppRoutes.dataTransfer,
             path: 'data-transfer',
             builder: (context, state) => const DataTransferView(),
+          ),
+          GoRoute(
+            name: AppRoutes.discover,
+            path: 'discover',
+            builder: (context, state) => SongDiscoveryView(
+              request: state.extra is SongDiscoveryRequest
+                  ? state.extra! as SongDiscoveryRequest
+                  : const SongDiscoveryRequest(),
+            ),
           ),
         ],
       ),

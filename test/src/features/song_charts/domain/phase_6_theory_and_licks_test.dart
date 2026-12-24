@@ -491,7 +491,10 @@ void main() {
         customLicks: [custom],
       );
       final decoded = codec.decode(codec.encode(bundle));
-      expect(decoded.manifest.schemaVersion, 4);
+      expect(
+        decoded.manifest.schemaVersion,
+        DataTransferManifest.currentSchemaVersion,
+      );
       expect(decoded.customLicks, [custom]);
 
       Uint8List zipFiles(Map<String, String> files) {
@@ -509,7 +512,10 @@ void main() {
         'data/settings.json': '{"song_charts_selected_instrument":"guitar"}',
       });
       final migrated = codec.decode(v3Bytes);
-      expect(migrated.manifest.schemaVersion, 4);
+      expect(
+        migrated.manifest.schemaVersion,
+        DataTransferManifest.currentSchemaVersion,
+      );
       expect(migrated.customLicks, isEmpty);
 
       for (final badPayload in const [

@@ -1260,4 +1260,169 @@ class EnglishAppLocalizations extends AppLocalizations {
   @override
   String get licksStandardGuitarNotice =>
       'Standard 6-string guitar TAB (EADGBE)';
+  @override
+  String get discoverMenuLabel => 'Find songs online';
+  @override
+  String get discoverTitle => 'Find ChordPro Songs Online';
+  @override
+  String get discoverKeywordHint => 'Song title or keyword...';
+  @override
+  String get discoverArtistHint => 'Artist (optional)';
+  @override
+  String get discoverInstrumentLabel => 'Instrument';
+  @override
+  String get discoverInstrumentAny => 'Any Instrument';
+  @override
+  String get discoverSourceLabel => 'Source';
+  @override
+  String get discoverSourceAll => 'All Sources';
+  @override
+  String get discoverSourceOzbcoz => 'OzBCoz';
+  @override
+  String get discoverSourceGithub => 'Public Domain / GitHub';
+  @override
+  String get discoverSourceCustom => 'Custom Catalogs';
+  @override
+  String get discoverSearchAction => 'Search';
+  @override
+  String get discoverRefreshTooltip => 'Refresh catalogs from online sources';
+  @override
+  String get discoverImportUrlAction => 'Import URL';
+  @override
+  String get discoverImportUrlDialogTitle => 'Import ChordPro from URL';
+  @override
+  String get discoverImportUrlHint => 'https://example.com/song.pro';
+  @override
+  String get discoverFetchAction => 'Load Preview';
+  @override
+  String get discoverOfflineCacheNotice =>
+      'Offline or source unavailable — showing cached catalog entries.';
+  @override
+  String get discoverWebCorsNotice =>
+      'Some external sites block direct browser requests (CORS). Open the site in a browser tab or paste a direct CORS-enabled URL.';
+  @override
+  String get discoverEmptyPrompt =>
+      'Search by song title, artist, or instrument, or click Import URL to preview a direct ChordPro link.';
+  @override
+  String get discoverNoResults => 'No matching ChordPro files found.';
+  @override
+  String discoverCandidatesCount(int count) => '$count candidate(s)';
+  @override
+  String get discoverSelectCandidatePrompt =>
+      'Select a song from the list to preview and import.';
+  @override
+  String get discoverBackToResults => 'Back to results';
+  @override
+  String get discoverPreviewFormatted => 'Formatted';
+  @override
+  String get discoverPreviewRaw => 'Raw Source';
+  @override
+  String discoverSourceAttribution(String sourceName) => 'Source: $sourceName';
+  @override
+  String get discoverCopySourceUrl => 'Copy source URL';
+  @override
+  String get discoverCopiedSourceUrl => 'Copied source URL.';
+  @override
+  String discoverPortabilityIssuesFound(int count) =>
+      '$count character portability issue(s) detected';
+  @override
+  String get discoverCleanOnImport => 'Clean portability issues on import';
+  @override
+  String get discoverNoLibraryNotice =>
+      'Select a song library folder in the main screen before importing songs.';
+  @override
+  String get discoverDestinationFolder => 'Destination folder';
+  @override
+  String get discoverLibraryRootOption => '(Library root)';
+  @override
+  String get discoverNewSubfolderOption => '+ Create new subfolder...';
+  @override
+  String get discoverNewSubfolderLabel =>
+      'New subfolder path (e.g. rock/classic)';
+  @override
+  String get discoverFilenameLabel => 'Filename (saved as .chopro)';
+  @override
+  String get discoverImportButton => 'Import to Library';
+  @override
+  String get discoverOverwriteTitle => 'File already exists';
+  @override
+  String discoverOverwriteMessage(String target) =>
+      'A song named "$target" already exists in your library. Overwrite it, rename your file, or cancel?';
+  @override
+  String get discoverOverwriteAction => 'Overwrite';
+  @override
+  String get discoverRenameAction => 'Rename';
+  @override
+  String discoverImportSuccess(String name) =>
+      'Imported "$name" to your song library.';
+  @override
+  String get discoverOpenSongAction => 'Open Song';
+  @override
+  String get discoverOpenEditorAction => 'Open in Editor';
+  @override
+  String discoverErrorGeneric(String detail) =>
+      'Could not load online songs: $detail';
+  @override
+  String discoverImportFailed(String detail) => 'Import failed: $detail';
+  @override
+  String get discoverPrefsHeading => 'Online Song Discovery';
+  @override
+  String get discoverPrefsCustomSourcesSubtitle =>
+      'Add custom JSON catalog URLs or public GitHub repositories (owner/repo).';
+  @override
+  String get discoverPrefsAddSource => 'Add Source';
+  @override
+  String get discoverPrefsSourceName => 'Source name';
+  @override
+  String get discoverPrefsSourceUrl =>
+      'Catalog JSON URL or GitHub owner/repo';
+  @override
+  String get discoverPrefsSourceKindJson => 'JSON Catalog URL';
+  @override
+  String get discoverPrefsSourceKindGithub => 'GitHub Repository';
+  @override
+  String get discoverPrefsNoCustomSources =>
+      'No custom discovery sources configured.';
+  @override
+  String get discoverPrefsClearCache => 'Clear discovery catalog cache';
+  @override
+  String get discoverPrefsCacheCleared => 'Discovery catalog cache cleared.';
+  @override
+  String get discoverPrefsDeleteSourceTooltip => 'Delete source';
+  @override
+  String get discoverPrefsValidationNameRequired => 'Enter a source name.';
+  @override
+  String get discoverPrefsValidationUrlRequired =>
+      'Enter a catalog URL or GitHub owner/repo.';
+  @override
+  String get discoverPrefsValidationInvalidJsonUrl =>
+      'Enter a valid http:// or https:// catalog URL.';
+  @override
+  String get discoverPrefsValidationInvalidGithubRepo =>
+      'Enter a valid GitHub repository (owner/repo or https://github.com/owner/repo).';
+  @override
+  String get discoverPrefsActionError =>
+      'Could not update discovery sources.';
+  @override
+  String get discoverErrorNetwork =>
+      'Network error while contacting online source.';
+  @override
+  String get discoverErrorRateLimited =>
+      'Online source is rate-limiting requests. Try again shortly.';
+  @override
+  String get discoverErrorNotFound =>
+      'Requested song or catalog was not found (404).';
+  @override
+  String get discoverErrorCors =>
+      'Blocked by browser CORS policy. Open the URL directly or paste a CORS-enabled link.';
+  @override
+  String get discoverErrorInvalidPayload =>
+      'Online source returned an unrecognized catalog format.';
+  @override
+  String get discoverErrorInvalidUrl => 'Enter a valid http:// or https:// URL.';
+  @override
+  String get discoverErrorFileTooLarge =>
+      'Online file exceeded the maximum safe download size.';
+  @override
+  String get dataTransferCategoryDiscoverySources => 'Online Discovery Sources';
 }

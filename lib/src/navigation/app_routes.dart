@@ -6,4 +6,5 @@ abstract final class AppRoutes {
   static const charts = 'charts';
   static const metadata = 'metadata';
   static const dataTransfer = 'dataTransfer';
+  static const discover = 'discover';
 }

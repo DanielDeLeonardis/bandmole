@@ -9,7 +9,7 @@ import 'package:sqflite/sqlite_api.dart';
 typedef BandMoleDatabasePathProvider = Future<String> Function();
 
 class BandMoleDatabase {
-  static const int schemaVersion = 4;
+  static const int schemaVersion = 5;
   static const String _legacySplitDbMigrationKey =
       'legacy_split_dbs_migrated_v1';
 
@@ -231,6 +231,24 @@ class BandMoleDatabase {
       CREATE TABLE IF NOT EXISTS filename_ignored_tokens (
         token TEXT PRIMARY KEY NOT NULL,
         is_built_in INTEGER NOT NULL DEFAULT 0
+      )
+    ''');
+
+    await database.execute('''
+      CREATE TABLE IF NOT EXISTS discovery_catalog_cache (
+        cache_key TEXT PRIMARY KEY NOT NULL,
+        candidates_json TEXT NOT NULL,
+        etag TEXT,
+        cached_at INTEGER NOT NULL
+      )
+    ''');
+    await database.execute('''
+      CREATE TABLE IF NOT EXISTS discovery_custom_sources (
+        id TEXT PRIMARY KEY NOT NULL,
+        name TEXT NOT NULL,
+        url TEXT NOT NULL,
+        kind TEXT NOT NULL,
+        enabled INTEGER NOT NULL DEFAULT 1
       )
     ''');
 

@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:bandmole/src/features/chordpro_editor/domain/chordpro_song_store.dart';
+import 'package:bandmole/src/features/data_transfer/domain/archive_path_validator.dart';
+import 'package:bandmole/src/features/data_transfer/domain/data_transfer_models.dart';
 import 'package:bandmole/src/features/song_loader/data/web_song_library_store.dart';
 import 'package:bandmole/src/features/song_loader/domain/song_file.dart';
 
@@ -43,6 +45,8 @@ class WebChordProSongStore implements ChordProSongStore {
     required String fileName,
     required String text,
     SongFile? sourceFile,
+    String? relativeDirectory,
+    bool createSubfolders = false,
     bool overwrite = false,
     bool preservePlainText = false,
   }) async {
@@ -71,9 +75,26 @@ class WebChordProSongStore implements ChordProSongStore {
     }
 
     final sanitized = _validateFileName(fileName);
-    final subfolder = sourceFile == null
-        ? ''
-        : _parentDirectory(_extractRelativePath(rootDirectory, sourceFile));
+    final String subfolder;
+    if (relativeDirectory != null && relativeDirectory.trim().isNotEmpty) {
+      final String probe;
+      try {
+        probe = ArchivePathValidator.validateSongRelativePath(
+          '${relativeDirectory.trim().replaceAll('\\', '/')}/probe.chopro',
+        );
+      } on ArchiveValidationException {
+        throw ChordProSaveException(
+          ChordProSaveErrorCode.outsideLibrary,
+          targetPath: relativeDirectory,
+        );
+      }
+      final idx = probe.lastIndexOf('/');
+      subfolder = idx <= 0 ? '' : probe.substring(0, idx);
+    } else {
+      subfolder = sourceFile == null
+          ? ''
+          : _parentDirectory(_extractRelativePath(rootDirectory, sourceFile));
+    }
     final targetRelative = subfolder.isEmpty
         ? '$sanitized.chopro'
         : '$subfolder/$sanitized.chopro';
