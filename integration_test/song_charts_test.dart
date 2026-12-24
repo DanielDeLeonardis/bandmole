@@ -4,6 +4,7 @@ import 'package:bandmole/main.dart';
 import 'package:bandmole/src/core/data/sqlite_app_settings_repository.dart';
 import 'package:bandmole/src/core/providers/bandmole_database_provider.dart';
 import 'package:bandmole/src/features/song_charts/data/sqlite_chord_chart_favorites_repository.dart';
+import 'package:bandmole/src/features/song_charts/data/sqlite_guitar_lick_repository.dart';
 import 'package:bandmole/src/features/song_charts/data/sqlite_instrument_tuning_repository.dart';
 import 'package:bandmole/src/features/song_charts/domain/chord_instrument.dart';
 import 'package:bandmole/src/features/song_charts/presentation/views/charts_panel_view.dart';
@@ -33,7 +34,7 @@ void main() {
       final songsDir = Directory('${tempDir.path}${sep}songs')
         ..createSync(recursive: true);
       final songFile = File('${songsDir.path}${sep}chord_popover.chopro')
-        ..writeAsStringSync('{title: Popover Song}\n[G]Tap this chord');
+        ..writeAsStringSync('{title: Popover Song}\n{key: D}\n[G]Tap this chord');
 
       SharedPreferences.setMockInitialValues({});
 
@@ -278,9 +279,45 @@ void main() {
       await tester.tap(
         find.byKey(const ValueKey<String>('custom_tuning_save_button')),
       );
+      await waitForFinder(tester, find.byIcon(Icons.delete_outline));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Close'));
       await tester.pumpAndSettle();
+
+      // Phase 6: Switch to Scales & Modes, Circle of Fifths (Sync with Open Song D),
+      // and Licks (create a custom lick persisted in SQLite v4).
+      await tester.tap(find.byKey(const ValueKey<String>('charts_mode_scales')));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey<String>('scales_modes_view')),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.byKey(const ValueKey<String>('charts_mode_circle')));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const ValueKey<String>('circle_sync_song_button')),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('D Major'), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey<String>('charts_mode_licks')));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const ValueKey<String>('licks_add_custom_button')),
+      );
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey<String>('custom_lick_title_input')),
+        'Integration Stage Lick',
+      );
+      await tester.tap(
+        find.byKey(const ValueKey<String>('custom_lick_save_button')),
+      );
+      await tester.pumpAndSettle();
+      await waitForFinder(tester, find.byIcon(Icons.edit_outlined));
+      await tester.pumpAndSettle();
+      expect(find.text('Integration Stage Lick'), findsOneWidget);
 
       // Reopen unified SQLite database from disk to verify persistence across restart
       await tester.pumpWidget(const SizedBox.shrink());
@@ -293,6 +330,9 @@ void main() {
         openDatabase: () => unifiedDb.database,
       );
       final reopenedTunings = SqliteInstrumentTuningRepository.shared(
+        openDatabase: () => unifiedDb.database,
+      );
+      final reopenedLicks = SqliteGuitarLickRepository.shared(
         openDatabase: () => unifiedDb.database,
       );
 
@@ -311,6 +351,11 @@ void main() {
         instrumentId: 'guitar',
       );
       expect(customTunings.map((t) => t.name), contains('Stage Custom'));
+      final customLicks = await reopenedLicks.loadLicks(customOnly: true);
+      expect(
+        customLicks.map((l) => l.title),
+        contains('Integration Stage Lick'),
+      );
     },
   );
 }

@@ -1,5 +1,6 @@
 import 'package:bandmole/src/core/app_version.dart';
 import 'package:bandmole/src/features/song_charts/domain/chord_chart.dart';
+import 'package:bandmole/src/features/song_charts/domain/guitar_lick.dart';
 import 'package:bandmole/src/features/song_charts/domain/instrument_tuning.dart';
 import 'package:bandmole/src/features/song_groups/domain/gig.dart';
 import 'package:flutter/foundation.dart';
@@ -8,6 +9,7 @@ enum DataTransferCategory {
   gigs('gigs'),
   favorites('favorites'),
   customTunings('customTunings'),
+  customLicks('customLicks'),
   customDirectives('customDirectives'),
   settings('settings'),
   songs('songs');
@@ -45,7 +47,7 @@ class ArchiveValidationException implements Exception {
 @immutable
 class DataTransferManifest {
   static const String expectedFormat = 'bandmole-backup';
-  static const int currentSchemaVersion = 3;
+  static const int currentSchemaVersion = 4;
 
   const DataTransferManifest({
     this.format = expectedFormat,
@@ -150,6 +152,7 @@ class DataTransferBundle {
     this.gigs = const <Gig>[],
     this.favorites = const <ChordChart>[],
     this.customTunings = const <InstrumentTuning>[],
+    this.customLicks = const <GuitarLick>[],
     this.customDirectives = const <String>[],
     this.customEditorChords = const <String>[],
     this.settings = const <String, String>{},
@@ -161,6 +164,7 @@ class DataTransferBundle {
   final List<Gig> gigs;
   final List<ChordChart> favorites;
   final List<InstrumentTuning> customTunings;
+  final List<GuitarLick> customLicks;
   final List<String> customDirectives;
   final List<String> customEditorChords;
   final Map<String, String> settings;
@@ -180,6 +184,7 @@ class DataTransferBundle {
       gigIds: gigs.map((gig) => gig.id).toSet(),
       favoriteKeys: favorites.map(favoriteKey).toSet(),
       customTuningIds: customTunings.map((tuning) => tuning.id).toSet(),
+      customLickIds: customLicks.map((lick) => lick.id).toSet(),
       customDirectives: customDirectives.toSet(),
       settingKeys: allSettingSelectionKeys,
       songRelativePaths: songs.map((song) => song.relativePath).toSet(),
@@ -194,6 +199,8 @@ class DataTransferBundle {
         return favorites.length;
       case DataTransferCategory.customTunings:
         return customTunings.length;
+      case DataTransferCategory.customLicks:
+        return customLicks.length;
       case DataTransferCategory.customDirectives:
         return customDirectives.length;
       case DataTransferCategory.settings:
@@ -209,6 +216,7 @@ class DataTransferBundle {
       gigs: gigs,
       favorites: favorites,
       customTunings: customTunings,
+      customLicks: customLicks,
       customDirectives: customDirectives,
       customEditorChords: customEditorChords,
       settings: settings,
@@ -224,6 +232,7 @@ class DataTransferSelection {
     this.gigIds = const <String>{},
     this.favoriteKeys = const <String>{},
     this.customTuningIds = const <String>{},
+    this.customLickIds = const <String>{},
     this.customDirectives = const <String>{},
     this.settingKeys = const <String>{},
     this.songRelativePaths = const <String>{},
@@ -232,6 +241,7 @@ class DataTransferSelection {
   final Set<String> gigIds;
   final Set<String> favoriteKeys;
   final Set<String> customTuningIds;
+  final Set<String> customLickIds;
   final Set<String> customDirectives;
   final Set<String> settingKeys;
   final Set<String> songRelativePaths;
@@ -242,6 +252,7 @@ class DataTransferSelection {
       gigIds.length +
       favoriteKeys.length +
       customTuningIds.length +
+      customLickIds.length +
       customDirectives.length +
       settingKeys.length +
       songRelativePaths.length;
@@ -254,6 +265,8 @@ class DataTransferSelection {
         return favoriteKeys.length;
       case DataTransferCategory.customTunings:
         return customTuningIds.length;
+      case DataTransferCategory.customLicks:
+        return customLickIds.length;
       case DataTransferCategory.customDirectives:
         return customDirectives.length;
       case DataTransferCategory.settings:
@@ -299,6 +312,12 @@ class DataTransferSelection {
               ? bundle.customTunings.map((t) => t.id).toSet()
               : <String>{},
         );
+      case DataTransferCategory.customLicks:
+        return copyWith(
+          customLickIds: selected
+              ? bundle.customLicks.map((l) => l.id).toSet()
+              : <String>{},
+        );
       case DataTransferCategory.customDirectives:
         return copyWith(
           customDirectives: selected
@@ -340,6 +359,8 @@ class DataTransferSelection {
         return copyWith(favoriteKeys: update(favoriteKeys));
       case DataTransferCategory.customTunings:
         return copyWith(customTuningIds: update(customTuningIds));
+      case DataTransferCategory.customLicks:
+        return copyWith(customLickIds: update(customLickIds));
       case DataTransferCategory.customDirectives:
         return copyWith(customDirectives: update(customDirectives));
       case DataTransferCategory.settings:
@@ -353,6 +374,7 @@ class DataTransferSelection {
     Set<String>? gigIds,
     Set<String>? favoriteKeys,
     Set<String>? customTuningIds,
+    Set<String>? customLickIds,
     Set<String>? customDirectives,
     Set<String>? settingKeys,
     Set<String>? songRelativePaths,
@@ -361,6 +383,7 @@ class DataTransferSelection {
       gigIds: gigIds ?? this.gigIds,
       favoriteKeys: favoriteKeys ?? this.favoriteKeys,
       customTuningIds: customTuningIds ?? this.customTuningIds,
+      customLickIds: customLickIds ?? this.customLickIds,
       customDirectives: customDirectives ?? this.customDirectives,
       settingKeys: settingKeys ?? this.settingKeys,
       songRelativePaths: songRelativePaths ?? this.songRelativePaths,

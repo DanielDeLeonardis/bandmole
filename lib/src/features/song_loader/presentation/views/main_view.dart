@@ -4,7 +4,9 @@ import 'package:bandmole/src/features/chordpro_editor/domain/text_compatibility_
 import 'package:bandmole/src/features/chordpro_editor/presentation/providers/chordpro_song_store_provider.dart';
 import 'package:bandmole/src/features/chordpro_editor/presentation/views/chordpro_editor_view.dart';
 import 'package:bandmole/src/features/data_transfer/presentation/providers/data_transfer_providers.dart';
+import 'package:bandmole/src/features/lyrics_scroller/domain/song_formatting.dart';
 import 'package:bandmole/src/features/lyrics_scroller/presentation/providers/auto_scrollable_text_provider.dart';
+import 'package:bandmole/src/features/lyrics_scroller/presentation/providers/song_transpose_provider.dart';
 
 import 'package:bandmole/src/features/lyrics_scroller/presentation/views/song_view.dart';
 import 'package:bandmole/src/features/metadata/presentation/views/metadata_review_view.dart';
@@ -835,7 +837,16 @@ class _MainViewState extends ConsumerState<MainView>
   }
 
   Widget _buildChartsPanel() {
-    return const ChartsPanelView();
+    final song = _selectedSong;
+    String? activeSongKey;
+    if (song != null && song.file.isChordPro && song.text != null) {
+      final transpose = ref.watch(songTransposeProvider);
+      activeSongKey = SongFormatter.parse(
+        song.text!,
+        transposeSemitones: transpose,
+      ).key;
+    }
+    return ChartsPanelView(activeSongKey: activeSongKey);
   }
 
   Future<void> _refreshAfterDataImport() async {

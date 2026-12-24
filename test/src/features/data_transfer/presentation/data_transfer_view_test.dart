@@ -791,7 +791,14 @@ void main() {
     final importBtn = find.byKey(
       const ValueKey<String>('data_transfer_import_button'),
     );
-    await tester.ensureVisible(importBtn);
+    await tester.scrollUntilVisible(
+      importBtn,
+      200,
+      scrollable: find
+          .ancestor(of: settingsTile, matching: find.byType(Scrollable))
+          .first,
+    );
+    await tester.pumpAndSettle();
     await tester.tap(importBtn);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 250));

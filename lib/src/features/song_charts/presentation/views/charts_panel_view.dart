@@ -7,6 +7,7 @@ import 'package:bandmole/src/features/song_charts/domain/chord_chart.dart';
 import 'package:bandmole/src/features/song_charts/domain/chord_chart_favorites_repository.dart';
 import 'package:bandmole/src/features/song_charts/domain/chord_instrument.dart';
 import 'package:bandmole/src/features/song_charts/domain/chord_name_formatter.dart';
+import 'package:bandmole/src/features/song_charts/domain/guitar_lick.dart';
 import 'package:bandmole/src/features/song_charts/domain/instrument_tuning.dart';
 import 'package:bandmole/src/features/song_charts/domain/instrument_tuning_repository.dart';
 import 'package:bandmole/src/features/song_charts/domain/parsed_chord.dart';
@@ -14,17 +15,24 @@ import 'package:bandmole/src/features/song_charts/presentation/providers/song_ch
 import 'package:bandmole/src/features/song_charts/presentation/widgets/chord_diagram_widget.dart';
 import 'package:bandmole/src/features/song_charts/presentation/widgets/chord_search_dropdown.dart';
 import 'package:bandmole/src/features/song_charts/presentation/widgets/chord_shorthand_help_dialog.dart';
+import 'package:bandmole/src/features/song_charts/presentation/widgets/circle_of_fifths_view.dart';
 import 'package:bandmole/src/features/song_charts/presentation/widgets/custom_tuning_dialog.dart';
 import 'package:bandmole/src/features/song_charts/presentation/widgets/instrument_l10n.dart';
+import 'package:bandmole/src/features/song_charts/presentation/widgets/licks_panel_view.dart';
+import 'package:bandmole/src/features/song_charts/presentation/widgets/scales_modes_view.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+enum _ChartsStudioMode { chords, scales, circle, licks }
 
 class ChartsPanelView extends ConsumerStatefulWidget {
   const ChartsPanelView({
     super.key,
     this.favoritesRepository,
     this.tuningRepository,
+    this.lickRepository,
+    this.activeSongKey,
     this.onInsertChordProDefine,
     this.onInsertChordInline,
     this.searchDebounce = const Duration(milliseconds: 120),
@@ -32,6 +40,8 @@ class ChartsPanelView extends ConsumerStatefulWidget {
 
   final ChordChartFavoritesRepository? favoritesRepository;
   final InstrumentTuningRepository? tuningRepository;
+  final GuitarLickRepository? lickRepository;
+  final String? activeSongKey;
   final ValueChanged<String>? onInsertChordProDefine;
   final ValueChanged<String>? onInsertChordInline;
   final Duration searchDebounce;
@@ -43,7 +53,13 @@ class ChartsPanelView extends ConsumerStatefulWidget {
 class _ChartsPanelViewState extends ConsumerState<ChartsPanelView> {
   late final TextEditingController _searchController;
   final FocusNode _searchFocusNode = FocusNode();
+  final FocusNode _scaleSearchFocusNode = FocusNode();
+  final FocusNode _licksSearchFocusNode = FocusNode();
   Timer? _debounceTimer;
+  _ChartsStudioMode _mode = _ChartsStudioMode.chords;
+  int _scaleRootPitchClass = 0;
+  String _scaleId = 'major';
+  bool _scalePreferFlats = false;
 
   AppLocalizations get _l10n =>
       Localizations.of<AppLocalizations>(context, AppLocalizations) ??
@@ -71,6 +87,8 @@ class _ChartsPanelViewState extends ConsumerState<ChartsPanelView> {
     _debounceTimer?.cancel();
     _searchController.dispose();
     _searchFocusNode.dispose();
+    _scaleSearchFocusNode.dispose();
+    _licksSearchFocusNode.dispose();
     super.dispose();
   }
 
@@ -262,6 +280,63 @@ class _ChartsPanelViewState extends ConsumerState<ChartsPanelView> {
     );
   }
 
+  Future<void> _jumpToChordFromTheory(String chordSymbol) async {
+    _debounceTimer?.cancel();
+    _searchController.value = TextEditingValue(
+      text: chordSymbol,
+      selection: TextSelection.collapsed(offset: chordSymbol.length),
+    );
+    final notifier = ref.read(songChartsControllerProvider.notifier);
+    if (ref.read(songChartsControllerProvider).showFavoritesOnly) {
+      await notifier.setShowFavoritesOnly(
+        false,
+        repository: widget.favoritesRepository,
+      );
+      if (!mounted) return;
+    }
+    notifier.setQuery(chordSymbol);
+    setState(() => _mode = _ChartsStudioMode.chords);
+  }
+
+  void _jumpToScaleFromLick(
+    int rootPitchClass,
+    String scaleId,
+    bool preferFlats,
+  ) {
+    setState(() {
+      _scaleRootPitchClass = rootPitchClass;
+      _scaleId = scaleId;
+      _scalePreferFlats = preferFlats;
+      _mode = _ChartsStudioMode.scales;
+    });
+  }
+
+  void _focusActiveModeSearch(_ChartsStudioMode activeMode) {
+    switch (activeMode) {
+      case _ChartsStudioMode.chords:
+        _searchFocusNode.requestFocus();
+      case _ChartsStudioMode.scales:
+        _scaleSearchFocusNode.requestFocus();
+      case _ChartsStudioMode.licks:
+        _licksSearchFocusNode.requestFocus();
+      case _ChartsStudioMode.circle:
+        break;
+    }
+  }
+
+  String _modeLabel(AppLocalizations l10n, _ChartsStudioMode mode) {
+    switch (mode) {
+      case _ChartsStudioMode.chords:
+        return l10n.chartsModeChords;
+      case _ChartsStudioMode.scales:
+        return l10n.chartsModeScales;
+      case _ChartsStudioMode.circle:
+        return l10n.chartsModeCircle;
+      case _ChartsStudioMode.licks:
+        return l10n.chartsModeLicks;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = _l10n;
@@ -277,17 +352,22 @@ class _ChartsPanelViewState extends ConsumerState<ChartsPanelView> {
         ? l10n.chartsKeyboardTuning
         : activeTuning.displayNotes;
     final visibleCharts = state.visibleCharts;
+    final isPickerMode =
+        widget.onInsertChordInline != null ||
+        widget.onInsertChordProDefine != null;
+    final activeMode = isPickerMode ? _ChartsStudioMode.chords : _mode;
 
     return CallbackShortcuts(
       bindings: <ShortcutActivator, VoidCallback>{
         const SingleActivator(LogicalKeyboardKey.keyF, control: true): () {
-          _searchFocusNode.requestFocus();
+          _focusActiveModeSearch(activeMode);
         },
         const SingleActivator(LogicalKeyboardKey.keyF, meta: true): () {
-          _searchFocusNode.requestFocus();
+          _focusActiveModeSearch(activeMode);
         },
         const SingleActivator(LogicalKeyboardKey.escape): () {
-          if (_searchController.text.isNotEmpty) {
+          if (activeMode == _ChartsStudioMode.chords &&
+              _searchController.text.isNotEmpty) {
             _clearSearch();
           }
         },
@@ -316,92 +396,142 @@ class _ChartsPanelViewState extends ConsumerState<ChartsPanelView> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                OutlinedButton.icon(
-                  key: const ValueKey<String>('charts_instrument_selector'),
-                  onPressed: () => _openInstrumentPicker(state),
-                  icon: Icon(
-                    state.instrument.isKeyboard
-                        ? Icons.piano
-                        : Icons.music_note,
-                    size: 18,
-                  ),
-                  label: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Flexible(
-                        child: Text(
-                          instrumentName,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                      const SizedBox(width: 4),
-                      const Icon(Icons.arrow_drop_down, size: 18),
-                    ],
-                  ),
-                ),
-                if (!state.instrument.isKeyboard) ...[
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 184),
-                    child: DropdownButtonHideUnderline(
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10),
-                        decoration: BoxDecoration(
-                          border: Border.all(
-                            color: theme.colorScheme.outlineVariant,
+            if (!isPickerMode) ...[
+              Wrap(
+                key: const ValueKey<String>('charts_studio_mode_bar'),
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final mode in _ChartsStudioMode.values)
+                    ChoiceChip(
+                      key: ValueKey<String>('charts_mode_${mode.name}'),
+                      label: Text(_modeLabel(l10n, mode)),
+                      selected: activeMode == mode,
+                      visualDensity: VisualDensity.compact,
+                      onSelected: (_) => setState(() => _mode = mode),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 10),
+            ],
+            if (activeMode == _ChartsStudioMode.chords ||
+                activeMode == _ChartsStudioMode.scales) ...[
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  OutlinedButton.icon(
+                    key: const ValueKey<String>('charts_instrument_selector'),
+                    onPressed: () => _openInstrumentPicker(state),
+                    icon: Icon(
+                      state.instrument.isKeyboard
+                          ? Icons.piano
+                          : Icons.music_note,
+                      size: 18,
+                    ),
+                    label: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Flexible(
+                          child: Text(
+                            instrumentName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
-                          borderRadius: BorderRadius.circular(8),
                         ),
-                        child: DropdownButton<InstrumentTuning>(
-                          key: const ValueKey<String>('charts_tuning_selector'),
-                          value: activeTuning,
-                          isDense: true,
-                          isExpanded: true,
-                          items: availableTunings
-                              .map(
-                                (tuning) => DropdownMenuItem<InstrumentTuning>(
-                                  value: tuning,
-                                  child: Text(
-                                    tuning.name,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
+                        const SizedBox(width: 4),
+                        const Icon(Icons.arrow_drop_down, size: 18),
+                      ],
+                    ),
+                  ),
+                  if (!state.instrument.isKeyboard) ...[
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 184),
+                      child: DropdownButtonHideUnderline(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10),
+                          decoration: BoxDecoration(
+                            border: Border.all(
+                              color: theme.colorScheme.outlineVariant,
+                            ),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: DropdownButton<InstrumentTuning>(
+                            key: const ValueKey<String>('charts_tuning_selector'),
+                            value: activeTuning,
+                            isDense: true,
+                            isExpanded: true,
+                            items: availableTunings
+                                .map(
+                                  (tuning) => DropdownMenuItem<InstrumentTuning>(
+                                    value: tuning,
+                                    child: Text(
+                                      tuning.name,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
                                   ),
-                                ),
-                              )
-                              .toList(growable: false),
-                          onChanged: (selected) {
-                            if (selected != null) {
-                              notifier.setTuning(selected);
-                            }
-                          },
+                                )
+                                .toList(growable: false),
+                            onChanged: (selected) {
+                              if (selected != null) {
+                                notifier.setTuning(selected);
+                              }
+                            },
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                  IconButton(
-                    key: const ValueKey<String>('charts_manage_tunings_button'),
-                    tooltip: l10n.chartsManageCustomTunings,
-                    icon: const Icon(Icons.tune, size: 20),
-                    onPressed: () => _openCustomTuningDialog(state),
+                    IconButton(
+                      key: const ValueKey<String>('charts_manage_tunings_button'),
+                      tooltip: l10n.chartsManageCustomTunings,
+                      icon: const Icon(Icons.tune, size: 20),
+                      onPressed: () => _openCustomTuningDialog(state),
+                    ),
+                  ],
+                  Text(
+                    state.instrument.isKeyboard
+                        ? tuningNotes
+                        : l10n.chartsStringTuning(tuningNotes),
+                    key: const ValueKey<String>('charts_tuning_label'),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
                   ),
                 ],
-                Text(
-                  state.instrument.isKeyboard
-                      ? tuningNotes
-                      : l10n.chartsStringTuning(tuningNotes),
-                  key: const ValueKey<String>('charts_tuning_label'),
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
+              ),
+              const SizedBox(height: 10),
+            ],
+            if (activeMode == _ChartsStudioMode.scales)
+              ScalesModesView(
+                instrument: state.instrument,
+                tuning: activeTuning,
+                leftHanded: state.leftHanded,
+                l10n: l10n,
+                initialRootPitchClass: _scaleRootPitchClass,
+                initialScaleId: _scaleId,
+                initialPreferFlats: _scalePreferFlats,
+                searchFocusNode: _scaleSearchFocusNode,
+                onOpenChord: _jumpToChordFromTheory,
+              )
+            else if (activeMode == _ChartsStudioMode.circle)
+              CircleOfFifthsView(
+                l10n: l10n,
+                activeSongKey: widget.activeSongKey,
+                onOpenChord: _jumpToChordFromTheory,
+              )
+            else if (activeMode == _ChartsStudioMode.licks)
+              LicksPanelView(
+                l10n: l10n,
+                leftHanded: state.leftHanded,
+                isNonGuitarInstrument:
+                    state.instrument != ChordInstrument.guitar,
+                searchFocusNode: _licksSearchFocusNode,
+                repository: widget.lickRepository,
+                onOpenScale: _jumpToScaleFromLick,
+              )
+            else ...[
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -530,6 +660,7 @@ class _ChartsPanelViewState extends ConsumerState<ChartsPanelView> {
               instrumentName: instrumentName,
               notifier: notifier,
             ),
+            ],
           ],
         ),
       ),

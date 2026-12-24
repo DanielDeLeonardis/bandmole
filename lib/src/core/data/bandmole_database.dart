@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:bandmole/src/core/data/legacy_db_path_helper.dart';
+import 'package:bandmole/src/features/song_charts/domain/built_in_guitar_licks.dart';
 import 'package:bandmole/src/features/song_charts/domain/chord_instrument.dart';
 import 'package:bandmole/src/features/song_charts/domain/instrument_tuning.dart';
 import 'package:sqflite/sqlite_api.dart';
@@ -8,7 +9,7 @@ import 'package:sqflite/sqlite_api.dart';
 typedef BandMoleDatabasePathProvider = Future<String> Function();
 
 class BandMoleDatabase {
-  static const int schemaVersion = 3;
+  static const int schemaVersion = 4;
   static const String _legacySplitDbMigrationKey =
       'legacy_split_dbs_migrated_v1';
 
@@ -188,6 +189,27 @@ class BandMoleDatabase {
         PRIMARY KEY (instrument, chord_name)
       )
     ''');
+    await database.execute('''
+      CREATE TABLE IF NOT EXISTS guitar_licks (
+        id TEXT PRIMARY KEY NOT NULL,
+        title TEXT NOT NULL,
+        style TEXT NOT NULL,
+        difficulty TEXT NOT NULL,
+        default_key TEXT NOT NULL,
+        tempo_bpm INTEGER NOT NULL,
+        scale_id TEXT NOT NULL,
+        chord_context TEXT NOT NULL,
+        description TEXT NOT NULL,
+        events_json TEXT NOT NULL,
+        is_custom INTEGER NOT NULL DEFAULT 0
+      )
+    ''');
+    await database.execute('''
+      CREATE TABLE IF NOT EXISTS favorite_licks (
+        lick_id TEXT PRIMARY KEY NOT NULL,
+        created_at INTEGER NOT NULL
+      )
+    ''');
 
     await database.execute('''
       CREATE TABLE IF NOT EXISTS metadata_lookup_cache (
@@ -316,6 +338,24 @@ class BandMoleDatabase {
       await database.insert('filename_ignored_tokens', <String, Object?>{
         'token': token,
         'is_built_in': 1,
+      }, conflictAlgorithm: ConflictAlgorithm.ignore);
+    }
+
+    for (final lick in BuiltInGuitarLicks.all) {
+      await database.insert('guitar_licks', <String, Object?>{
+        'id': lick.id,
+        'title': lick.title,
+        'style': lick.style.id,
+        'difficulty': lick.difficulty.id,
+        'default_key': lick.defaultKey,
+        'tempo_bpm': lick.tempoBpm,
+        'scale_id': lick.scaleId,
+        'chord_context': lick.chordContext,
+        'description': lick.description,
+        'events_json': jsonEncode(
+          lick.events.map((e) => e.toJson()).toList(growable: false),
+        ),
+        'is_custom': 0,
       }, conflictAlgorithm: ConflictAlgorithm.ignore);
     }
   }

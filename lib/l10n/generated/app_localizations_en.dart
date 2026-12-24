@@ -1602,4 +1602,403 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get chartsSelectCatalogSuggestion =>
       'Select a matching chord from the list or press Enter.';
+
+  @override
+  String get dataTransferCategoryCustomLicks => 'Custom Guitar Licks';
+
+  @override
+  String get chartsModeChords => 'Chords';
+
+  @override
+  String get chartsModeScales => 'Scales & Modes';
+
+  @override
+  String get chartsModeCircle => 'Circle of Fifths';
+
+  @override
+  String get chartsModeLicks => 'Licks';
+
+  @override
+  String get theoryRootLabel => 'Root';
+
+  @override
+  String get theoryPreferFlats => 'Flats (♭)';
+
+  @override
+  String get theoryScaleSearchHint => 'Search scales & modes...';
+
+  @override
+  String get theoryFamilyAll => 'All';
+
+  @override
+  String get theoryFamilyDiatonic => 'Diatonic & Core';
+
+  @override
+  String get theoryFamilyModes => 'Modes';
+
+  @override
+  String get theoryFamilySynthetic => 'Synthetic & World';
+
+  @override
+  String get theoryCompareParallel => 'Parallel';
+
+  @override
+  String get theoryCompareRelative => 'Relative';
+
+  @override
+  String theoryParentKey(String parent) {
+    return 'Parent key: $parent';
+  }
+
+  @override
+  String get theoryCharacteristicIntervals => 'Signature tones';
+
+  @override
+  String get theoryDisplayNotes => 'Notes';
+
+  @override
+  String get theoryDisplayDegrees => 'Degrees';
+
+  @override
+  String get theoryPositionLabel => 'Position';
+
+  @override
+  String get theoryPositionFullNeck => 'Full Neck';
+
+  @override
+  String theoryPositionBox(int number) {
+    return 'Box $number';
+  }
+
+  @override
+  String get theoryDiatonicChordsHeading =>
+      'Diatonic Chords (tap to view in Chords)';
+
+  @override
+  String get theoryShowSevenths => '7th chords';
+
+  @override
+  String circleSyncWithSong(String key) {
+    return 'Sync with Open Song ($key)';
+  }
+
+  @override
+  String get circleKeySignatureLabel => 'Key signature';
+
+  @override
+  String circleAccidentalsLabel(String accidentals) {
+    return 'Accidentals: $accidentals';
+  }
+
+  @override
+  String get circleRelatedKeysHeading => 'Closely Related Keys';
+
+  @override
+  String get circleProgressionsHeading => 'Common Progressions';
+
+  @override
+  String get circleDiatonicChordsHeading => 'Diatonic Chords';
+
+  @override
+  String get circleMajorRing => 'Major';
+
+  @override
+  String get circleMinorRing => 'Relative Minor';
+
+  @override
+  String get licksSearchHint => 'Search licks by title, scale, or chord...';
+
+  @override
+  String get licksTransposeLabel => 'Transpose';
+
+  @override
+  String get licksResetTranspose => 'Reset';
+
+  @override
+  String get licksAddCustom => 'Add Custom Lick';
+
+  @override
+  String get licksEditCustom => 'Edit Custom Lick';
+
+  @override
+  String get licksCopyTab => 'Copy as ChordPro TAB';
+
+  @override
+  String licksCopiedTab(String title) {
+    return 'Copied $title as ChordPro TAB.';
+  }
+
+  @override
+  String get licksOpenScale => 'View scale';
+
+  @override
+  String get licksTechniqueLegend =>
+      'Techniques: h hammer-on · p pull-off · b bend · r release · / \\ slide · ~ vibrato';
+
+  @override
+  String get licksLeftHandedNotice =>
+      'Left-handed mode active (mirror neck orientation when reading TAB)';
+
+  @override
+  String get licksNoMatches => 'No guitar licks match your current filters.';
+
+  @override
+  String get licksStyleAll => 'All Styles';
+
+  @override
+  String get licksStyleRock => 'Rock';
+
+  @override
+  String get licksStyleBlues => 'Blues';
+
+  @override
+  String get licksStyleJazz => 'Jazz';
+
+  @override
+  String get licksStyleCountry => 'Country';
+
+  @override
+  String get licksStyleFunk => 'Funk';
+
+  @override
+  String get licksStyleAcousticFolk => 'Acoustic / Folk';
+
+  @override
+  String get licksStyleMetalHardRock => 'Metal / Hard Rock';
+
+  @override
+  String get licksDifficultyAll => 'All Levels';
+
+  @override
+  String get licksDifficultyBeginner => 'Beginner';
+
+  @override
+  String get licksDifficultyIntermediate => 'Intermediate';
+
+  @override
+  String get licksDifficultyAdvanced => 'Advanced';
+
+  @override
+  String get licksFieldTitle => 'Title';
+
+  @override
+  String get licksFieldStyle => 'Style';
+
+  @override
+  String get licksFieldDifficulty => 'Difficulty';
+
+  @override
+  String get licksFieldKey => 'Key';
+
+  @override
+  String get licksFieldTempo => 'Tempo (BPM)';
+
+  @override
+  String get licksFieldScale => 'Scale / Mode';
+
+  @override
+  String get licksFieldChords => 'Chord context';
+
+  @override
+  String get licksFieldDescription => 'Notes / feel';
+
+  @override
+  String get licksFieldTabNotation =>
+      'TAB events (string:fret[tech], e.g. 4:5h 4:7 3:5 2:8b)';
+
+  @override
+  String get licksFieldTabInvalid =>
+      'Enter valid TAB events like 4:5h 4:7 3:5+2:5 (strings 1–6, frets 0–24).';
+
+  @override
+  String get licksFieldTitleRequired => 'Enter a lick title.';
+
+  @override
+  String get licksSaveAction => 'Save Lick';
+
+  @override
+  String get licksDeleteAction => 'Delete';
+
+  @override
+  String get licksCustomBadge => 'Custom';
+
+  @override
+  String get licksTabHelpTooltip => 'TAB symbols & technique help';
+
+  @override
+  String get licksTabHelpTitle => 'Guitar TAB Symbols & Techniques';
+
+  @override
+  String get licksTabHelpIntro =>
+      'Characters immediately after a fret number (such as 15p, 7/, or 8r) describe how to play that note. Strings are shown from high e (top, string 1) down to low E (bottom, string 6).';
+
+  @override
+  String get licksTabHelpExampleLabel => 'Example';
+
+  @override
+  String get licksTabHelpHammerOnTitle => 'Hammer-on';
+
+  @override
+  String get licksTabHelpHammerOnDesc =>
+      'Pick the first fret, then firmly tap a higher fret on the same string with another finger without picking again.';
+
+  @override
+  String get licksTabHelpPullOffTitle => 'Pull-off';
+
+  @override
+  String get licksTabHelpPullOffDesc =>
+      'Pick the higher fret (e.g. 15), then snap your finger off the string to sound the next lower fretted or open note without picking again.';
+
+  @override
+  String get licksTabHelpBendTitle => 'Bend';
+
+  @override
+  String get licksTabHelpBendDesc =>
+      'Pick the note and push or pull the string across the fretboard to raise its pitch (typically a half step or whole step).';
+
+  @override
+  String get licksTabHelpReleaseTitle => 'Release bend';
+
+  @override
+  String get licksTabHelpReleaseDesc =>
+      'After bending a string up, smoothly let it return back down toward its natural unbent pitch.';
+
+  @override
+  String get licksTabHelpSlideUpTitle => 'Slide up';
+
+  @override
+  String get licksTabHelpSlideUpDesc =>
+      'Pick the note and keep pressure on the string as you glide your finger up the neck (toward the guitar body) to a higher fret.';
+
+  @override
+  String get licksTabHelpSlideDownTitle => 'Slide down';
+
+  @override
+  String get licksTabHelpSlideDownDesc =>
+      'Pick the note and glide your finger down the neck (toward the headstock/nut) to a lower fret.';
+
+  @override
+  String get licksTabHelpVibratoTitle => 'Vibrato';
+
+  @override
+  String get licksTabHelpVibratoDesc =>
+      'Sustain the note while gently oscillating your fretting finger to create a vocal pitch shimmer.';
+
+  @override
+  String get licksTabHelpOpenStringTitle => 'Open string';
+
+  @override
+  String get licksTabHelpOpenStringDesc =>
+      'Play the string without pressing down any fret.';
+
+  @override
+  String get licksTabHelpDoubleStopTitle =>
+      'Simultaneous notes (double-stop / chord)';
+
+  @override
+  String get licksTabHelpDoubleStopDesc =>
+      'Frets stacked vertically in TAB are played together. When authoring custom licks, join simultaneous notes with + (e.g. 3:5+2:5).';
+
+  @override
+  String circleEnharmonicSwitch(String keyName) {
+    return 'Switch to $keyName';
+  }
+
+  @override
+  String circleKeyMajor(String keyName) {
+    return '$keyName Major';
+  }
+
+  @override
+  String circleKeyMinor(String keyName) {
+    return '$keyName (Minor)';
+  }
+
+  @override
+  String get circleSignatureNone => '0 sharps / 0 flats';
+
+  @override
+  String circleSignatureSharps(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sharps',
+      one: '1 sharp',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String circleSignatureFlats(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count flats',
+      one: '1 flat',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get circleRoleDominant => 'Dominant';
+
+  @override
+  String get circleRoleSubdominant => 'Subdominant';
+
+  @override
+  String get circleRoleRelativeMajor => 'Relative Major';
+
+  @override
+  String get circleRoleRelativeMinor => 'Relative Minor';
+
+  @override
+  String get circleRoleParallelMajor => 'Parallel Major';
+
+  @override
+  String get circleRoleParallelMinor => 'Parallel Minor';
+
+  @override
+  String get circleProgPopAxis => 'Pop / Axis';
+
+  @override
+  String get circleProgJazzTurnaround => 'Jazz Turnaround';
+
+  @override
+  String get circleProgClassicRockFolk => 'Classic Rock / Folk';
+
+  @override
+  String get circleProgDooWop => '50s Doo-Wop';
+
+  @override
+  String get circleProgAndalusianMinor => 'Andalusian / Pop Minor';
+
+  @override
+  String get circleProgMinorCadence => 'Minor Cadence';
+
+  @override
+  String get circleProgMinorJazzTurnaround => 'Minor Jazz Turnaround';
+
+  @override
+  String get circleProgRockMinor => 'Rock Minor';
+
+  @override
+  String licksKeyBadge(String keyName) {
+    return 'Key: $keyName';
+  }
+
+  @override
+  String licksTempoBadge(int bpm) {
+    return '$bpm BPM';
+  }
+
+  @override
+  String get licksLoadError =>
+      'Could not load saved guitar licks; showing built-in catalog.';
+
+  @override
+  String get licksSaveError => 'Could not save guitar lick changes.';
+
+  @override
+  String get licksStandardGuitarNotice =>
+      'Standard 6-string guitar TAB (EADGBE)';
 }

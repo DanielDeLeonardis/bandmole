@@ -219,6 +219,22 @@ Open the **Charts** tab (or press the grid icon inside the ChordPro Editor) to s
 
 ![Ukulele Chord Charts in Left-handed mode showing mirrored A-E-C-G string order and a Cm7 barre chord](screenshots/charts_ukulele_lefthanded.png)
 
+### Music Theory Studio: Scales & Modes, Circle of Fifths & Guitar Licks
+
+Outside the ChordPro Editor's inline chord picker, the top of **Charts** includes a 4-mode switcher (**Chords** | **Scales & Modes** | **Circle of Fifths** | **Licks**):
+
+1. **Scales & Modes:**
+   - Pick any root (`C`..`B`, with a **Flats (♭)** enharmonic toggle) and browse **32 scales** across **Diatonic & Core**, **Modes** (all 7 Major modes plus Harmonic/Melodic Minor modes), and **Synthetic & World** families via family filter chips or search.
+   - Toggle **Parallel vs. Relative** comparison to view the parent key signature, characteristic interval badges (such as `#4` for Lydian or `6` for Dorian), and mood/genre guidance.
+   - Switch between **Notes** and **Degrees** (`1 b3 4 b5 5 b7`), filter fretted instruments by **Full Neck (`0–15`)** or **Box 1–5** (honoring your active instrument, alternate/custom tuning, 5-string banjo short drone capo, and **Left-handed** mirroring) or view the Piano keyboard scale strip, and tap any triad or **7th chord** in the **Diatonic Chords Bar** to jump straight to its diagram in **Chords**.
+2. **Circle of Fifths & Key Signatures:**
+   - Tap any sector on the outer **Major** or inner **Relative Minor** wheel—or use the keyboard-accessible ring and sector chips—to inspect the pure vector treble key signature staff, exact sharps/flats, closely related modulation keys (Dominant, Subdominant, Relative, Parallel), common chord progressions, and all **7 clickable diatonic chords** (jumping directly to **Chords**).
+   - On enharmonic sectors (**B/Cb**, **F#/Gb**, **Db/C#**), click the **Switch to …** chip to flip between sharp and flat key signatures (for example, `F# Major` 6 sharps ↔ `Gb Major` 6 flats).
+   - When a song with `{key}` is open in performance view, click **Sync with Open Song** to jump straight to its active key and enharmonic spelling (including current transposition!).
+3. **Guitar Licks Library:**
+   - Browse **42 curated offline licks** across **Rock**, **Blues**, **Jazz**, **Country**, **Funk**, **Acoustic/Folk**, and **Metal/Hard Rock** with technique markers (`h`, `p`, `b`, `r`, `/`, `\`, `~`), filtering by style, difficulty, search keyword, or **Favorites**. Click **`?`** (**TAB symbols & technique help**, also inside **Add/Edit Custom Lick**) anytime for detailed explanations and examples of what characters after fret numbers mean (e.g., `15p`, `7/`, `8r`, `5h`, `7b`, `9\`, `5~`, open `0`, and `+` simultaneous double-stops).
+   - Step key transposition **`-6` to `+6` semitones** to shift frets into playable neck positions, tap **View scale** to open the lick's underlying scale in **Scales & Modes**, click **Copy** to export a ready-to-paste ChordPro `{start_of_tab}` block, or click **Add custom lick** to create, edit, favorite, delete, and back up your own licks (persisted in `bandmole.db` v4 and portable `.zip` archive v4).
+
 ---
 
 ## 7. Metadata Import (MusicBrainz)
@@ -262,12 +278,12 @@ Open **Preferences** from the gear icon in the top toolbar (or `More actions` �
 
 ## 9. Backup & Restore (ZIP Import / Export)
 
-BandMole packages full or selective backups into portable `.zip` archives (schema v3, automatically migrating older v1 and v2 archives) so you can back up your library or transfer gigs, favorites, custom tunings, custom directives, custom editor chords, portable settings, and songs between devices. Machine-local folder paths are excluded automatically for cross-device safety.
+BandMole packages full or selective backups into portable `.zip` archives (schema v4, automatically migrating older v1, v2, and v3 archives) so you can back up your library or transfer gigs, favorites, custom tunings, custom guitar licks, custom directives, custom editor chords, portable settings, and songs between devices. Machine-local folder paths are excluded automatically for cross-device safety.
 
 ### Exporting a Backup
 
 1. Open **Preferences → Import or Export Data** (or `More actions → Backup & Restore` on narrow screens).
-2. On the **Export** tab, use **Select all** / **Clear all**, or expand any category (**Gigs & Sets**, **Favorite Chord Charts**, **Custom Tunings**, **Custom Directives**, **Settings & Preferences**, **Song Files**) to choose individual items.
+2. On the **Export** tab, use **Select all** / **Clear all**, or expand any category (**Gigs & Sets**, **Favorite Chord Charts**, **Custom Tunings**, **Custom Guitar Licks**, **Custom Directives**, **Settings & Preferences**, **Song Files**) to choose individual items.
 3. Click **Export to ZIP** and pick a save destination (default filename is UTC-dated, e.g., `bandmole_backup_2026-12-16.zip`; on Web, the browser downloads the `.zip` directly).
 
 ![Backup & Restore Export tab showing category selection checkboxes and Export to ZIP button](screenshots/data_transfer.png)
@@ -275,13 +291,13 @@ BandMole packages full or selective backups into portable `.zip` archives (schem
 ### Importing a Backup & Conflict Resolution
 
 1. Switch to the **Import** tab and click **Choose ZIP Archive**.
-2. BandMole validates the ZIP integrity, `manifest.json` schema version (automatically migrating older v1 and v2 archives), JSON structure (including custom tuning instrument/MIDI bounds), and relative song paths (blocking unsafe traversal/absolute paths) before allowing import. Any missing song links referenced by imported gigs are surfaced in a non-fatal **Archive warnings** card.
+2. BandMole validates the ZIP integrity, `manifest.json` schema version (automatically migrating older v1, v2, and v3 archives), JSON structure (including custom tuning instrument/MIDI bounds and custom lick tempo/TAB event bounds), and relative song paths (blocking unsafe traversal/absolute paths) before allowing import. Any missing song links referenced by imported gigs are surfaced in a non-fatal **Archive warnings** card.
 3. Choose the categories or individual items to import and click **Import Selected**.
 4. **Smart Conflict Protection:**
-   - Byte-identical local songs, identical custom directives, identical custom tunings, and identical favorite charts are **reused silently** without unnecessary prompts.
-   - Whenever an imported gig, directive, custom tuning, favorite, setting, or song differs from local data, BandMole opens the **Overwrite existing item?** dialog with five choices: **Overwrite**, **Skip**, **Overwrite All**, **Skip All**, or **Cancel**.
+   - Byte-identical local songs, identical custom directives, identical custom tunings, identical custom guitar licks, and identical favorite charts are **reused silently** without unnecessary prompts.
+   - Whenever an imported gig, directive, custom tuning, custom lick, favorite, setting, or song differs from local data, BandMole opens the **Overwrite existing item?** dialog with five choices: **Overwrite**, **Skip**, **Overwrite All**, **Skip All**, or **Cancel**.
 5. **Atomic Commit & Rollback:** Database updates and staged song file writes commit together atomically. If you click **Cancel** (or any write fails), **all** database and file changes are rolled back cleanly so your library is never left half-imported.
-6. After a successful import, the Songs library, Gigs, broken links, active song, theme, and settings refresh automatically.
+6. After a successful import, the Songs library, Gigs, broken links, active song, custom licks, theme, and settings refresh automatically.
 
 ![Backup & Restore Import tab with Overwrite existing item conflict dialog showing Cancel, Skip All, Overwrite All, Skip, and Overwrite actions](screenshots/data_transfer_import_conflict.png)
 
@@ -306,7 +322,7 @@ BandMole packages full or selective backups into portable `.zip` archives (schem
 | **App-wide (Desktop / Web)** | `Tab` / `Shift+Tab`, `Enter` / `Space` | Full keyboard navigation across toolbar, tabs, lists, dialogs, and controls |
 | **ChordPro Editor** | `Ctrl+S` (Windows/Linux) / `Cmd+S` (macOS) | Save current song |
 | **ChordPro Editor** | `Esc` | Close editor (prompts if unsaved changes exist) |
-| **Chord Charts** | `Ctrl+F` / `Cmd+F` | Focus chord search box |
+| **Chord Charts & Theory Studio** | `Ctrl+F` / `Cmd+F` | Focus the active search box (Chords, Scales & Modes, or Guitar Licks) |
 | **Chord Charts** | `ArrowDown` / `ArrowUp` / `Enter` | Navigate & select from the searchable chord dropdown (auto-scrolling highlighted items) |
 | **Chord Charts** | `Esc` | Close open chord dropdown, or clear chord search |
 | **Chord Charts** | `Alt+1` / `Alt+2` / `Alt+3` | Switch active instrument (Guitar / Bass Guitar / Ukulele) |

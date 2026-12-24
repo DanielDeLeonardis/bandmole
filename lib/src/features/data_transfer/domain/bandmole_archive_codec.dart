@@ -8,6 +8,7 @@ import 'package:bandmole/src/features/data_transfer/domain/archive_path_validato
 import 'package:bandmole/src/features/data_transfer/domain/data_transfer_models.dart';
 import 'package:bandmole/src/features/song_charts/domain/chord_chart.dart';
 import 'package:bandmole/src/features/song_charts/domain/chord_instrument.dart';
+import 'package:bandmole/src/features/song_charts/domain/guitar_lick.dart';
 import 'package:bandmole/src/features/song_charts/domain/instrument_tuning.dart';
 import 'package:bandmole/src/features/song_groups/domain/gig.dart';
 
@@ -25,6 +26,7 @@ class BandMoleArchiveCodec {
   static const String gigsPath = 'data/gigs.json';
   static const String favoritesPath = 'data/favorites.json';
   static const String customTuningsPath = 'data/custom_tunings.json';
+  static const String customLicksPath = 'data/custom_licks.json';
   static const String customDirectivesPath = 'data/custom_directives.json';
   static const String editorChordsPath = 'data/editor_chords.json';
   static const String settingsPath = 'data/settings.json';
@@ -63,6 +65,17 @@ class BandMoleArchiveCodec {
         customTuningsPath,
         bundle.customTunings
             .map((tuning) => tuning.toJson())
+            .toList(growable: false),
+      );
+    }
+
+    if (bundle.customLicks.isNotEmpty) {
+      includedTypes.add(DataTransferCategory.customLicks);
+      _addJsonFile(
+        archive,
+        customLicksPath,
+        bundle.customLicks
+            .map((lick) => lick.toJson())
             .toList(growable: false),
       );
     }
@@ -184,6 +197,11 @@ class BandMoleArchiveCodec {
             filesByName[customTuningsPath]!,
             customTuningsPath,
           ),
+        if (filesByName.containsKey(customLicksPath))
+          'customLicks': _decodeJsonObject(
+            filesByName[customLicksPath]!,
+            customLicksPath,
+          ),
         if (filesByName.containsKey(customDirectivesPath))
           'customDirectives': _decodeJsonObject(
             filesByName[customDirectivesPath]!,
@@ -215,6 +233,7 @@ class BandMoleArchiveCodec {
     final gigs = _parseGigs(migratedRoot['gigs'], warnings);
     final favorites = _parseFavorites(migratedRoot['favorites']);
     final customTunings = _parseCustomTunings(migratedRoot['customTunings']);
+    final customLicks = _parseCustomLicks(migratedRoot['customLicks']);
     final customDirectives = _parseCustomDirectives(
       migratedRoot['customDirectives'],
     );
@@ -291,6 +310,7 @@ class BandMoleArchiveCodec {
       gigs: List<Gig>.unmodifiable(gigs),
       favorites: List<ChordChart>.unmodifiable(favorites),
       customTunings: List<InstrumentTuning>.unmodifiable(customTunings),
+      customLicks: List<GuitarLick>.unmodifiable(customLicks),
       customDirectives: List<String>.unmodifiable(customDirectives),
       customEditorChords: List<String>.unmodifiable(customEditorChords),
       settings: Map<String, String>.unmodifiable(settings),
@@ -325,6 +345,13 @@ class BandMoleArchiveCodec {
             throw const ArchiveValidationException(
               ArchiveValidationErrorCode.invalidJsonSchema,
               'Archive manifest declares customTunings, but data/custom_tunings.json is missing.',
+            );
+          }
+        case DataTransferCategory.customLicks:
+          if (!filesByName.containsKey(customLicksPath)) {
+            throw const ArchiveValidationException(
+              ArchiveValidationErrorCode.invalidJsonSchema,
+              'Archive manifest declares customLicks, but data/custom_licks.json is missing.',
             );
           }
         case DataTransferCategory.customDirectives:
@@ -485,6 +512,74 @@ class BandMoleArchiveCodec {
       }
     }
     return tunings;
+  }
+
+  List<GuitarLick> _parseCustomLicks(Object? raw) {
+    if (raw == null) return const <GuitarLick>[];
+    if (raw is! List<Object?>) {
+      throw const ArchiveValidationException(
+        ArchiveValidationErrorCode.invalidJsonSchema,
+        'data/custom_licks.json must be a JSON array.',
+      );
+    }
+    final licks = <GuitarLick>[];
+    final seenIds = <String>{};
+    for (final entry in raw) {
+      if (entry is! Map<Object?, Object?>) {
+        throw const ArchiveValidationException(
+          ArchiveValidationErrorCode.invalidJsonSchema,
+          'Every custom lick entry must be a JSON object.',
+        );
+      }
+      try {
+        final rawMap = entry.cast<String, Object?>();
+        final rawEvents = rawMap['events'];
+        if (rawEvents is! List<Object?> ||
+            rawEvents.isEmpty ||
+            rawEvents.length > 256) {
+          throw const FormatException('Custom lick events out of bounds.');
+        }
+        for (final rawEvent in rawEvents) {
+          if (rawEvent is! Map<Object?, Object?>) {
+            throw const FormatException('Custom lick event must be an object.');
+          }
+          final step = rawEvent['step'];
+          final stringIdx = rawEvent['string'];
+          final fret = rawEvent['fret'];
+          final tech = rawEvent['tech'];
+          if (step is! num ||
+              step.toInt() < 0 ||
+              step.toInt() > 255 ||
+              stringIdx is! num ||
+              stringIdx.toInt() < 0 ||
+              stringIdx.toInt() > 5 ||
+              fret is! num ||
+              fret.toInt() < 0 ||
+              fret.toInt() > 24 ||
+              (tech != null &&
+                  (tech is! String || !LickTabEvent.isValidTechnique(tech)))) {
+            throw const FormatException('Invalid custom lick TAB event.');
+          }
+        }
+        final parsed = GuitarLick.fromJson(rawMap).copyWith(isCustom: true);
+        if (parsed.id.trim().isEmpty ||
+            parsed.title.trim().isEmpty ||
+            parsed.events.isEmpty ||
+            parsed.tempoBpm < 30 ||
+            parsed.tempoBpm > 300) {
+          throw const FormatException('Invalid custom lick fields.');
+        }
+        if (seenIds.add(parsed.id)) {
+          licks.add(parsed);
+        }
+      } catch (error) {
+        throw ArchiveValidationException(
+          ArchiveValidationErrorCode.invalidJsonSchema,
+          'Invalid custom lick record: $error',
+        );
+      }
+    }
+    return licks;
   }
 
   List<String> _parseCustomDirectives(Object? raw) {

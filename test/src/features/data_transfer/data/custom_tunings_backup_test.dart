@@ -90,7 +90,10 @@ void main() {
       customTunings: const [sampleCustom],
     );
     final decoded = codec.decode(codec.encode(bundle));
-    expect(decoded.manifest.schemaVersion, 3);
+    expect(
+      decoded.manifest.schemaVersion,
+      DataTransferManifest.currentSchemaVersion,
+    );
     expect(decoded.customTunings, [sampleCustom]);
 
     // v2 archive without custom_tunings.json migrates seamlessly to v3
@@ -109,7 +112,10 @@ void main() {
       'data/settings.json': '{"song_charts_selected_instrument":"guitar"}',
     });
     final migrated = codec.decode(v2Bytes);
-    expect(migrated.manifest.schemaVersion, 3);
+    expect(
+      migrated.manifest.schemaVersion,
+      DataTransferManifest.currentSchemaVersion,
+    );
     expect(migrated.customTunings, isEmpty);
 
     // Declared customTunings without file fails

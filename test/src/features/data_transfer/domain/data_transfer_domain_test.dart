@@ -8,6 +8,7 @@ import 'package:bandmole/src/features/data_transfer/domain/bandmole_archive_code
 import 'package:bandmole/src/features/data_transfer/domain/data_transfer_models.dart';
 import 'package:bandmole/src/features/song_charts/domain/built_in_chord_library.dart';
 import 'package:bandmole/src/features/song_charts/domain/chord_instrument.dart';
+import 'package:bandmole/src/features/song_charts/domain/guitar_lick.dart';
 import 'package:bandmole/src/features/song_charts/domain/instrument_tuning.dart';
 import 'package:bandmole/src/features/song_charts/domain/parsed_chord.dart';
 import 'package:bandmole/src/features/song_groups/domain/gig.dart';
@@ -83,7 +84,7 @@ void main() {
 
       final customMigrator = ArchiveMigrator(
         migrations: <int, ArchiveSchemaMigration>{
-          4: (payload) => <String, Object?>{
+          9: (payload) => <String, Object?>{
             ...payload,
             'schemaVersion': DataTransferManifest.currentSchemaVersion,
             'migrated': true,
@@ -102,15 +103,15 @@ void main() {
         DataTransferManifest.currentSchemaVersion,
       );
 
-      final fromV4 = customMigrator.migrateToCurrent(
-        schemaVersion: 4,
-        payload: const <String, Object?>{'schemaVersion': 4},
+      final fromV9 = customMigrator.migrateToCurrent(
+        schemaVersion: 9,
+        payload: const <String, Object?>{'schemaVersion': 9},
       );
       expect(
-        fromV4['schemaVersion'],
+        fromV9['schemaVersion'],
         DataTransferManifest.currentSchemaVersion,
       );
-      expect(fromV4['migrated'], isTrue);
+      expect(fromV9['migrated'], isTrue);
 
       expect(
         () => customMigrator.migrateToCurrent(
@@ -135,13 +136,13 @@ void main() {
 
       final cyclic = ArchiveMigrator(
         migrations: <int, ArchiveSchemaMigration>{
-          4: (payload) => <String, Object?>{...payload, 'schemaVersion': 4},
+          9: (payload) => <String, Object?>{...payload, 'schemaVersion': 9},
         },
       );
       expect(
         () => cyclic.migrateToCurrent(
-          schemaVersion: 4,
-          payload: const <String, Object?>{'schemaVersion': 4},
+          schemaVersion: 9,
+          payload: const <String, Object?>{'schemaVersion': 9},
         ),
         throwsA(isA<ArchiveValidationException>()),
       );
@@ -423,6 +424,23 @@ void main() {
             isCustom: true,
           ),
         ],
+        customLicks: const [
+          GuitarLick(
+            id: 'custom_lick_1',
+            title: 'Test Lick',
+            style: LickStyle.rock,
+            difficulty: LickDifficulty.beginner,
+            defaultKey: 'Am',
+            scaleId: 'minor_pentatonic',
+            chordContext: 'Am7',
+            description: 'Test lick description',
+            tempoBpm: 110,
+            isCustom: true,
+            events: <LickTabEvent>[
+              LickTabEvent(step: 0, stringIndex: 3, fret: 5),
+            ],
+          ),
+        ],
         customDirectives: const ['x_capo'],
         settings: const {'themeData': 'blueDark'},
         songs: [
@@ -440,9 +458,9 @@ void main() {
         selection = selection.toggleCategory(category, bundle, true);
         expect(selection.triStateForCategory(category, bundle), isTrue);
       }
-      expect(selection.totalSelectedCount, 6);
+      expect(selection.totalSelectedCount, 7);
 
-      // Toggle off individual items across all 6 categories.
+      // Toggle off individual items across all 7 categories.
       selection = selection
           .toggleItem(DataTransferCategory.gigs, 'g1', false)
           .toggleItem(
@@ -451,6 +469,7 @@ void main() {
             false,
           )
           .toggleItem(DataTransferCategory.customTunings, 'custom_open_b', false)
+          .toggleItem(DataTransferCategory.customLicks, 'custom_lick_1', false)
           .toggleItem(DataTransferCategory.customDirectives, 'x_capo', false)
           .toggleItem(DataTransferCategory.settings, 'themeData', false)
           .toggleItem(DataTransferCategory.songs, 'song.chopro', false);
@@ -465,10 +484,11 @@ void main() {
             true,
           )
           .toggleItem(DataTransferCategory.customTunings, 'custom_open_b', true)
+          .toggleItem(DataTransferCategory.customLicks, 'custom_lick_1', true)
           .toggleItem(DataTransferCategory.customDirectives, 'x_capo', true)
           .toggleItem(DataTransferCategory.settings, 'themeData', true)
           .toggleItem(DataTransferCategory.songs, 'song.chopro', true);
-      expect(selection.totalSelectedCount, 6);
+      expect(selection.totalSelectedCount, 7);
 
       // Toggle each category off.
       for (final category in DataTransferCategory.values) {
