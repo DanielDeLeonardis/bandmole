@@ -232,6 +232,8 @@ class _DataTransferViewState extends ConsumerState<DataTransferView>
         return l10n.dataTransferCategoryFavorites;
       case DataTransferCategory.customTunings:
         return l10n.dataTransferCategoryCustomTunings;
+      case DataTransferCategory.customLicks:
+        return l10n.dataTransferCategoryCustomLicks;
       case DataTransferCategory.customDirectives:
         return l10n.dataTransferCategoryDirectives;
       case DataTransferCategory.settings:
@@ -281,6 +283,16 @@ class _DataTransferViewState extends ConsumerState<DataTransferView>
                 subtitle: tuning.displayNotesWithOctaves,
               );
             })
+            .toList(growable: false);
+      case DataTransferCategory.customLicks:
+        return bundle.customLicks
+            .map(
+              (lick) => (
+                key: lick.id,
+                label: lick.title,
+                subtitle: '${lick.defaultKey} • ${lick.tempoBpm} BPM',
+              ),
+            )
             .toList(growable: false);
       case DataTransferCategory.customDirectives:
         return bundle.customDirectives
@@ -334,6 +346,8 @@ class _DataTransferViewState extends ConsumerState<DataTransferView>
         return selection.favoriteKeys.contains(key);
       case DataTransferCategory.customTunings:
         return selection.customTuningIds.contains(key);
+      case DataTransferCategory.customLicks:
+        return selection.customLickIds.contains(key);
       case DataTransferCategory.customDirectives:
         return selection.customDirectives.contains(key);
       case DataTransferCategory.settings:

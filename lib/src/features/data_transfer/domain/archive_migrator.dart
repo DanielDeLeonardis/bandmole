@@ -23,6 +23,11 @@ class ArchiveMigrator {
           'schemaVersion': 3,
           'customTunings': payload['customTunings'] ?? const <Object?>[],
         },
+        3: (payload) => <String, Object?>{
+          ...payload,
+          'schemaVersion': 4,
+          'customLicks': payload['customLicks'] ?? const <Object?>[],
+        },
       };
 
   final Map<int, ArchiveSchemaMigration> _migrations;

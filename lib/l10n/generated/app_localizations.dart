@@ -2841,6 +2841,696 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Select a matching chord from the list or press Enter.'**
   String get chartsSelectCatalogSuggestion;
+
+  /// No description provided for @dataTransferCategoryCustomLicks.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom Guitar Licks'**
+  String get dataTransferCategoryCustomLicks;
+
+  /// No description provided for @chartsModeChords.
+  ///
+  /// In en, this message translates to:
+  /// **'Chords'**
+  String get chartsModeChords;
+
+  /// No description provided for @chartsModeScales.
+  ///
+  /// In en, this message translates to:
+  /// **'Scales & Modes'**
+  String get chartsModeScales;
+
+  /// No description provided for @chartsModeCircle.
+  ///
+  /// In en, this message translates to:
+  /// **'Circle of Fifths'**
+  String get chartsModeCircle;
+
+  /// No description provided for @chartsModeLicks.
+  ///
+  /// In en, this message translates to:
+  /// **'Licks'**
+  String get chartsModeLicks;
+
+  /// No description provided for @theoryRootLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Root'**
+  String get theoryRootLabel;
+
+  /// No description provided for @theoryPreferFlats.
+  ///
+  /// In en, this message translates to:
+  /// **'Flats (♭)'**
+  String get theoryPreferFlats;
+
+  /// No description provided for @theoryScaleSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search scales & modes...'**
+  String get theoryScaleSearchHint;
+
+  /// No description provided for @theoryFamilyAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get theoryFamilyAll;
+
+  /// No description provided for @theoryFamilyDiatonic.
+  ///
+  /// In en, this message translates to:
+  /// **'Diatonic & Core'**
+  String get theoryFamilyDiatonic;
+
+  /// No description provided for @theoryFamilyModes.
+  ///
+  /// In en, this message translates to:
+  /// **'Modes'**
+  String get theoryFamilyModes;
+
+  /// No description provided for @theoryFamilySynthetic.
+  ///
+  /// In en, this message translates to:
+  /// **'Synthetic & World'**
+  String get theoryFamilySynthetic;
+
+  /// No description provided for @theoryCompareParallel.
+  ///
+  /// In en, this message translates to:
+  /// **'Parallel'**
+  String get theoryCompareParallel;
+
+  /// No description provided for @theoryCompareRelative.
+  ///
+  /// In en, this message translates to:
+  /// **'Relative'**
+  String get theoryCompareRelative;
+
+  /// No description provided for @theoryParentKey.
+  ///
+  /// In en, this message translates to:
+  /// **'Parent key: {parent}'**
+  String theoryParentKey(String parent);
+
+  /// No description provided for @theoryCharacteristicIntervals.
+  ///
+  /// In en, this message translates to:
+  /// **'Signature tones'**
+  String get theoryCharacteristicIntervals;
+
+  /// No description provided for @theoryDisplayNotes.
+  ///
+  /// In en, this message translates to:
+  /// **'Notes'**
+  String get theoryDisplayNotes;
+
+  /// No description provided for @theoryDisplayDegrees.
+  ///
+  /// In en, this message translates to:
+  /// **'Degrees'**
+  String get theoryDisplayDegrees;
+
+  /// No description provided for @theoryPositionLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Position'**
+  String get theoryPositionLabel;
+
+  /// No description provided for @theoryPositionFullNeck.
+  ///
+  /// In en, this message translates to:
+  /// **'Full Neck'**
+  String get theoryPositionFullNeck;
+
+  /// No description provided for @theoryPositionBox.
+  ///
+  /// In en, this message translates to:
+  /// **'Box {number}'**
+  String theoryPositionBox(int number);
+
+  /// No description provided for @theoryDiatonicChordsHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'Diatonic Chords (tap to view in Chords)'**
+  String get theoryDiatonicChordsHeading;
+
+  /// No description provided for @theoryShowSevenths.
+  ///
+  /// In en, this message translates to:
+  /// **'7th chords'**
+  String get theoryShowSevenths;
+
+  /// No description provided for @circleSyncWithSong.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync with Open Song ({key})'**
+  String circleSyncWithSong(String key);
+
+  /// No description provided for @circleKeySignatureLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Key signature'**
+  String get circleKeySignatureLabel;
+
+  /// No description provided for @circleAccidentalsLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Accidentals: {accidentals}'**
+  String circleAccidentalsLabel(String accidentals);
+
+  /// No description provided for @circleRelatedKeysHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'Closely Related Keys'**
+  String get circleRelatedKeysHeading;
+
+  /// No description provided for @circleProgressionsHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'Common Progressions'**
+  String get circleProgressionsHeading;
+
+  /// No description provided for @circleDiatonicChordsHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'Diatonic Chords'**
+  String get circleDiatonicChordsHeading;
+
+  /// No description provided for @circleMajorRing.
+  ///
+  /// In en, this message translates to:
+  /// **'Major'**
+  String get circleMajorRing;
+
+  /// No description provided for @circleMinorRing.
+  ///
+  /// In en, this message translates to:
+  /// **'Relative Minor'**
+  String get circleMinorRing;
+
+  /// No description provided for @licksSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search licks by title, scale, or chord...'**
+  String get licksSearchHint;
+
+  /// No description provided for @licksTransposeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Transpose'**
+  String get licksTransposeLabel;
+
+  /// No description provided for @licksResetTranspose.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset'**
+  String get licksResetTranspose;
+
+  /// No description provided for @licksAddCustom.
+  ///
+  /// In en, this message translates to:
+  /// **'Add Custom Lick'**
+  String get licksAddCustom;
+
+  /// No description provided for @licksEditCustom.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit Custom Lick'**
+  String get licksEditCustom;
+
+  /// No description provided for @licksCopyTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy as ChordPro TAB'**
+  String get licksCopyTab;
+
+  /// No description provided for @licksCopiedTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Copied {title} as ChordPro TAB.'**
+  String licksCopiedTab(String title);
+
+  /// No description provided for @licksOpenScale.
+  ///
+  /// In en, this message translates to:
+  /// **'View scale'**
+  String get licksOpenScale;
+
+  /// No description provided for @licksTechniqueLegend.
+  ///
+  /// In en, this message translates to:
+  /// **'Techniques: h hammer-on · p pull-off · b bend · r release · / \\ slide · ~ vibrato'**
+  String get licksTechniqueLegend;
+
+  /// No description provided for @licksLeftHandedNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Left-handed mode active (mirror neck orientation when reading TAB)'**
+  String get licksLeftHandedNotice;
+
+  /// No description provided for @licksNoMatches.
+  ///
+  /// In en, this message translates to:
+  /// **'No guitar licks match your current filters.'**
+  String get licksNoMatches;
+
+  /// No description provided for @licksStyleAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All Styles'**
+  String get licksStyleAll;
+
+  /// No description provided for @licksStyleRock.
+  ///
+  /// In en, this message translates to:
+  /// **'Rock'**
+  String get licksStyleRock;
+
+  /// No description provided for @licksStyleBlues.
+  ///
+  /// In en, this message translates to:
+  /// **'Blues'**
+  String get licksStyleBlues;
+
+  /// No description provided for @licksStyleJazz.
+  ///
+  /// In en, this message translates to:
+  /// **'Jazz'**
+  String get licksStyleJazz;
+
+  /// No description provided for @licksStyleCountry.
+  ///
+  /// In en, this message translates to:
+  /// **'Country'**
+  String get licksStyleCountry;
+
+  /// No description provided for @licksStyleFunk.
+  ///
+  /// In en, this message translates to:
+  /// **'Funk'**
+  String get licksStyleFunk;
+
+  /// No description provided for @licksStyleAcousticFolk.
+  ///
+  /// In en, this message translates to:
+  /// **'Acoustic / Folk'**
+  String get licksStyleAcousticFolk;
+
+  /// No description provided for @licksStyleMetalHardRock.
+  ///
+  /// In en, this message translates to:
+  /// **'Metal / Hard Rock'**
+  String get licksStyleMetalHardRock;
+
+  /// No description provided for @licksDifficultyAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All Levels'**
+  String get licksDifficultyAll;
+
+  /// No description provided for @licksDifficultyBeginner.
+  ///
+  /// In en, this message translates to:
+  /// **'Beginner'**
+  String get licksDifficultyBeginner;
+
+  /// No description provided for @licksDifficultyIntermediate.
+  ///
+  /// In en, this message translates to:
+  /// **'Intermediate'**
+  String get licksDifficultyIntermediate;
+
+  /// No description provided for @licksDifficultyAdvanced.
+  ///
+  /// In en, this message translates to:
+  /// **'Advanced'**
+  String get licksDifficultyAdvanced;
+
+  /// No description provided for @licksFieldTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Title'**
+  String get licksFieldTitle;
+
+  /// No description provided for @licksFieldStyle.
+  ///
+  /// In en, this message translates to:
+  /// **'Style'**
+  String get licksFieldStyle;
+
+  /// No description provided for @licksFieldDifficulty.
+  ///
+  /// In en, this message translates to:
+  /// **'Difficulty'**
+  String get licksFieldDifficulty;
+
+  /// No description provided for @licksFieldKey.
+  ///
+  /// In en, this message translates to:
+  /// **'Key'**
+  String get licksFieldKey;
+
+  /// No description provided for @licksFieldTempo.
+  ///
+  /// In en, this message translates to:
+  /// **'Tempo (BPM)'**
+  String get licksFieldTempo;
+
+  /// No description provided for @licksFieldScale.
+  ///
+  /// In en, this message translates to:
+  /// **'Scale / Mode'**
+  String get licksFieldScale;
+
+  /// No description provided for @licksFieldChords.
+  ///
+  /// In en, this message translates to:
+  /// **'Chord context'**
+  String get licksFieldChords;
+
+  /// No description provided for @licksFieldDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Notes / feel'**
+  String get licksFieldDescription;
+
+  /// No description provided for @licksFieldTabNotation.
+  ///
+  /// In en, this message translates to:
+  /// **'TAB events (string:fret[tech], e.g. 4:5h 4:7 3:5 2:8b)'**
+  String get licksFieldTabNotation;
+
+  /// No description provided for @licksFieldTabInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter valid TAB events like 4:5h 4:7 3:5+2:5 (strings 1–6, frets 0–24).'**
+  String get licksFieldTabInvalid;
+
+  /// No description provided for @licksFieldTitleRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a lick title.'**
+  String get licksFieldTitleRequired;
+
+  /// No description provided for @licksSaveAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Save Lick'**
+  String get licksSaveAction;
+
+  /// No description provided for @licksDeleteAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get licksDeleteAction;
+
+  /// No description provided for @licksCustomBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom'**
+  String get licksCustomBadge;
+
+  /// No description provided for @licksTabHelpTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'TAB symbols & technique help'**
+  String get licksTabHelpTooltip;
+
+  /// No description provided for @licksTabHelpTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Guitar TAB Symbols & Techniques'**
+  String get licksTabHelpTitle;
+
+  /// No description provided for @licksTabHelpIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Characters immediately after a fret number (such as 15p, 7/, or 8r) describe how to play that note. Strings are shown from high e (top, string 1) down to low E (bottom, string 6).'**
+  String get licksTabHelpIntro;
+
+  /// No description provided for @licksTabHelpExampleLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Example'**
+  String get licksTabHelpExampleLabel;
+
+  /// No description provided for @licksTabHelpHammerOnTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Hammer-on'**
+  String get licksTabHelpHammerOnTitle;
+
+  /// No description provided for @licksTabHelpHammerOnDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick the first fret, then firmly tap a higher fret on the same string with another finger without picking again.'**
+  String get licksTabHelpHammerOnDesc;
+
+  /// No description provided for @licksTabHelpPullOffTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Pull-off'**
+  String get licksTabHelpPullOffTitle;
+
+  /// No description provided for @licksTabHelpPullOffDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick the higher fret (e.g. 15), then snap your finger off the string to sound the next lower fretted or open note without picking again.'**
+  String get licksTabHelpPullOffDesc;
+
+  /// No description provided for @licksTabHelpBendTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Bend'**
+  String get licksTabHelpBendTitle;
+
+  /// No description provided for @licksTabHelpBendDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick the note and push or pull the string across the fretboard to raise its pitch (typically a half step or whole step).'**
+  String get licksTabHelpBendDesc;
+
+  /// No description provided for @licksTabHelpReleaseTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Release bend'**
+  String get licksTabHelpReleaseTitle;
+
+  /// No description provided for @licksTabHelpReleaseDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'After bending a string up, smoothly let it return back down toward its natural unbent pitch.'**
+  String get licksTabHelpReleaseDesc;
+
+  /// No description provided for @licksTabHelpSlideUpTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Slide up'**
+  String get licksTabHelpSlideUpTitle;
+
+  /// No description provided for @licksTabHelpSlideUpDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick the note and keep pressure on the string as you glide your finger up the neck (toward the guitar body) to a higher fret.'**
+  String get licksTabHelpSlideUpDesc;
+
+  /// No description provided for @licksTabHelpSlideDownTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Slide down'**
+  String get licksTabHelpSlideDownTitle;
+
+  /// No description provided for @licksTabHelpSlideDownDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick the note and glide your finger down the neck (toward the headstock/nut) to a lower fret.'**
+  String get licksTabHelpSlideDownDesc;
+
+  /// No description provided for @licksTabHelpVibratoTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Vibrato'**
+  String get licksTabHelpVibratoTitle;
+
+  /// No description provided for @licksTabHelpVibratoDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Sustain the note while gently oscillating your fretting finger to create a vocal pitch shimmer.'**
+  String get licksTabHelpVibratoDesc;
+
+  /// No description provided for @licksTabHelpOpenStringTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Open string'**
+  String get licksTabHelpOpenStringTitle;
+
+  /// No description provided for @licksTabHelpOpenStringDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Play the string without pressing down any fret.'**
+  String get licksTabHelpOpenStringDesc;
+
+  /// No description provided for @licksTabHelpDoubleStopTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Simultaneous notes (double-stop / chord)'**
+  String get licksTabHelpDoubleStopTitle;
+
+  /// No description provided for @licksTabHelpDoubleStopDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Frets stacked vertically in TAB are played together. When authoring custom licks, join simultaneous notes with + (e.g. 3:5+2:5).'**
+  String get licksTabHelpDoubleStopDesc;
+
+  /// No description provided for @circleEnharmonicSwitch.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch to {keyName}'**
+  String circleEnharmonicSwitch(String keyName);
+
+  /// No description provided for @circleKeyMajor.
+  ///
+  /// In en, this message translates to:
+  /// **'{keyName} Major'**
+  String circleKeyMajor(String keyName);
+
+  /// No description provided for @circleKeyMinor.
+  ///
+  /// In en, this message translates to:
+  /// **'{keyName} (Minor)'**
+  String circleKeyMinor(String keyName);
+
+  /// No description provided for @circleSignatureNone.
+  ///
+  /// In en, this message translates to:
+  /// **'0 sharps / 0 flats'**
+  String get circleSignatureNone;
+
+  /// No description provided for @circleSignatureSharps.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 sharp} other{{count} sharps}}'**
+  String circleSignatureSharps(int count);
+
+  /// No description provided for @circleSignatureFlats.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 flat} other{{count} flats}}'**
+  String circleSignatureFlats(int count);
+
+  /// No description provided for @circleRoleDominant.
+  ///
+  /// In en, this message translates to:
+  /// **'Dominant'**
+  String get circleRoleDominant;
+
+  /// No description provided for @circleRoleSubdominant.
+  ///
+  /// In en, this message translates to:
+  /// **'Subdominant'**
+  String get circleRoleSubdominant;
+
+  /// No description provided for @circleRoleRelativeMajor.
+  ///
+  /// In en, this message translates to:
+  /// **'Relative Major'**
+  String get circleRoleRelativeMajor;
+
+  /// No description provided for @circleRoleRelativeMinor.
+  ///
+  /// In en, this message translates to:
+  /// **'Relative Minor'**
+  String get circleRoleRelativeMinor;
+
+  /// No description provided for @circleRoleParallelMajor.
+  ///
+  /// In en, this message translates to:
+  /// **'Parallel Major'**
+  String get circleRoleParallelMajor;
+
+  /// No description provided for @circleRoleParallelMinor.
+  ///
+  /// In en, this message translates to:
+  /// **'Parallel Minor'**
+  String get circleRoleParallelMinor;
+
+  /// No description provided for @circleProgPopAxis.
+  ///
+  /// In en, this message translates to:
+  /// **'Pop / Axis'**
+  String get circleProgPopAxis;
+
+  /// No description provided for @circleProgJazzTurnaround.
+  ///
+  /// In en, this message translates to:
+  /// **'Jazz Turnaround'**
+  String get circleProgJazzTurnaround;
+
+  /// No description provided for @circleProgClassicRockFolk.
+  ///
+  /// In en, this message translates to:
+  /// **'Classic Rock / Folk'**
+  String get circleProgClassicRockFolk;
+
+  /// No description provided for @circleProgDooWop.
+  ///
+  /// In en, this message translates to:
+  /// **'50s Doo-Wop'**
+  String get circleProgDooWop;
+
+  /// No description provided for @circleProgAndalusianMinor.
+  ///
+  /// In en, this message translates to:
+  /// **'Andalusian / Pop Minor'**
+  String get circleProgAndalusianMinor;
+
+  /// No description provided for @circleProgMinorCadence.
+  ///
+  /// In en, this message translates to:
+  /// **'Minor Cadence'**
+  String get circleProgMinorCadence;
+
+  /// No description provided for @circleProgMinorJazzTurnaround.
+  ///
+  /// In en, this message translates to:
+  /// **'Minor Jazz Turnaround'**
+  String get circleProgMinorJazzTurnaround;
+
+  /// No description provided for @circleProgRockMinor.
+  ///
+  /// In en, this message translates to:
+  /// **'Rock Minor'**
+  String get circleProgRockMinor;
+
+  /// No description provided for @licksKeyBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Key: {keyName}'**
+  String licksKeyBadge(String keyName);
+
+  /// No description provided for @licksTempoBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'{bpm} BPM'**
+  String licksTempoBadge(int bpm);
+
+  /// No description provided for @licksLoadError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load saved guitar licks; showing built-in catalog.'**
+  String get licksLoadError;
+
+  /// No description provided for @licksSaveError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save guitar lick changes.'**
+  String get licksSaveError;
+
+  /// No description provided for @licksStandardGuitarNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Standard 6-string guitar TAB (EADGBE)'**
+  String get licksStandardGuitarNotice;
 }
 
 class _AppLocalizationsDelegate

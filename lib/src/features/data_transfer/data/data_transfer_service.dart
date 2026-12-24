@@ -12,9 +12,11 @@ import 'package:bandmole/src/features/data_transfer/domain/data_transfer_models.
 import 'package:bandmole/src/features/lyrics_scroller/presentation/providers/auto_scrollable_text_provider.dart';
 import 'package:bandmole/src/features/metadata/data/shared_preferences_metadata_preferences_repository.dart';
 import 'package:bandmole/src/features/preferences/data/preference_service.dart';
+import 'package:bandmole/src/features/song_charts/data/sqlite_guitar_lick_repository.dart';
 import 'package:bandmole/src/features/song_charts/data/sqlite_instrument_tuning_repository.dart';
 import 'package:bandmole/src/features/song_charts/domain/chord_chart.dart';
 import 'package:bandmole/src/features/song_charts/domain/chord_chart_favorites_repository.dart';
+import 'package:bandmole/src/features/song_charts/domain/guitar_lick.dart';
 import 'package:bandmole/src/features/song_charts/domain/instrument_tuning.dart';
 import 'package:bandmole/src/features/song_charts/domain/instrument_tuning_repository.dart';
 import 'package:bandmole/src/features/song_charts/presentation/providers/song_charts_controller.dart';
@@ -49,6 +51,7 @@ class DataTransferService {
     required GigRepository gigRepository,
     required ChordChartFavoritesRepository favoritesRepository,
     InstrumentTuningRepository? tuningRepository,
+    GuitarLickRepository? lickRepository,
     required ChordProPreferencesRepository chordProPreferencesRepository,
     required AppSettingsRepository appSettingsRepository,
     required DataTransferFileGateway fileGateway,
@@ -64,6 +67,12 @@ class DataTransferService {
                      openDatabase: () => unifiedDatabase.database,
                    )
                  : SharedPreferencesInstrumentTuningRepository()),
+         lickRepository ??
+             (unifiedDatabase != null
+                 ? SqliteGuitarLickRepository.shared(
+                     openDatabase: () => unifiedDatabase.database,
+                   )
+                 : SharedPreferencesGuitarLickRepository()),
          chordProPreferencesRepository,
          appSettingsRepository,
          fileGateway,
@@ -76,6 +85,7 @@ class DataTransferService {
     this._gigRepository,
     this._favoritesRepository,
     this._tuningRepository,
+    this._lickRepository,
     this._chordProPreferencesRepository,
     this._appSettingsRepository,
     this._fileGateway,
@@ -87,6 +97,7 @@ class DataTransferService {
   final GigRepository _gigRepository;
   final ChordChartFavoritesRepository _favoritesRepository;
   final InstrumentTuningRepository _tuningRepository;
+  final GuitarLickRepository _lickRepository;
   final ChordProPreferencesRepository _chordProPreferencesRepository;
   final AppSettingsRepository _appSettingsRepository;
   final DataTransferFileGateway _fileGateway;
@@ -100,6 +111,7 @@ class DataTransferService {
     final gigs = await _gigRepository.loadGigs();
     final favorites = await _favoritesRepository.loadFavorites();
     final customTunings = await _tuningRepository.loadCustomTunings();
+    final customLicks = await _lickRepository.loadLicks(customOnly: true);
     final customDirectives =
         await _chordProPreferencesRepository.loadGlobalCustomDirectives();
     final customEditorChords = await _loadCustomEditorChords();
@@ -112,6 +124,7 @@ class DataTransferService {
       if (gigs.isNotEmpty) DataTransferCategory.gigs,
       if (favorites.isNotEmpty) DataTransferCategory.favorites,
       if (customTunings.isNotEmpty) DataTransferCategory.customTunings,
+      if (customLicks.isNotEmpty) DataTransferCategory.customLicks,
       if (customDirectives.isNotEmpty) DataTransferCategory.customDirectives,
       if (settings.isNotEmpty || customEditorChords.isNotEmpty)
         DataTransferCategory.settings,
@@ -126,6 +139,7 @@ class DataTransferService {
       gigs: List<Gig>.unmodifiable(gigs),
       favorites: List<ChordChart>.unmodifiable(favorites),
       customTunings: List<InstrumentTuning>.unmodifiable(customTunings),
+      customLicks: List<GuitarLick>.unmodifiable(customLicks),
       customDirectives: List<String>.unmodifiable(customDirectives),
       customEditorChords: List<String>.unmodifiable(customEditorChords),
       settings: Map<String, String>.unmodifiable(settings),
@@ -158,6 +172,9 @@ class DataTransferService {
     final filteredTunings = snapshot.customTunings
         .where((tuning) => selection.customTuningIds.contains(tuning.id))
         .toList(growable: false);
+    final filteredLicks = snapshot.customLicks
+        .where((lick) => selection.customLickIds.contains(lick.id))
+        .toList(growable: false);
     final filteredDirectives = snapshot.customDirectives
         .where((name) => selection.customDirectives.contains(name))
         .toList(growable: false);
@@ -179,6 +196,7 @@ class DataTransferService {
       if (filteredGigs.isNotEmpty) DataTransferCategory.gigs,
       if (filteredFavorites.isNotEmpty) DataTransferCategory.favorites,
       if (filteredTunings.isNotEmpty) DataTransferCategory.customTunings,
+      if (filteredLicks.isNotEmpty) DataTransferCategory.customLicks,
       if (filteredDirectives.isNotEmpty) DataTransferCategory.customDirectives,
       if (filteredSettings.isNotEmpty || filteredEditorChords.isNotEmpty)
         DataTransferCategory.settings,
@@ -193,6 +211,7 @@ class DataTransferService {
       gigs: filteredGigs,
       favorites: filteredFavorites,
       customTunings: filteredTunings,
+      customLicks: filteredLicks,
       customDirectives: filteredDirectives,
       customEditorChords: filteredEditorChords,
       settings: filteredSettings,
@@ -290,6 +309,11 @@ class DataTransferService {
       for (final tuning in existingTunings) tuning.id: tuning,
     };
 
+    final existingLicks = await _lickRepository.loadLicks(customOnly: true);
+    final existingLicksById = <String, GuitarLick>{
+      for (final lick in existingLicks) lick.id: lick,
+    };
+
     final existingDirectives =
         await _chordProPreferencesRepository.loadGlobalCustomDirectives();
     final existingDirectiveSet = existingDirectives
@@ -326,6 +350,7 @@ class DataTransferService {
     final gigsToWrite = <({Gig gig, String? replaceGigId})>[];
     final favoritesToWrite = <ChordChart>[];
     final tuningsToWrite = <InstrumentTuning>[];
+    final licksToWrite = <GuitarLick>[];
     final directivesToWrite = <String>[];
     final editorChordsToWrite = <String>[];
     final settingsToWrite = <String, String>{};
@@ -432,6 +457,39 @@ class DataTransferService {
         overwrittenCount++;
       } else {
         tuningsToWrite.add(tuning);
+        importedCount++;
+      }
+    }
+
+    // 2c. Resolve custom lick conflicts (identical licks skipped silently).
+    for (final lick in bundle.customLicks) {
+      if (!selection.customLickIds.contains(lick.id)) continue;
+      final existing = existingLicksById[lick.id];
+      if (existing != null) {
+        if (existing == lick) {
+          skippedCount++;
+          continue;
+        }
+        final decision = await askConflict(
+          ImportConflict(
+            category: DataTransferCategory.customLicks,
+            conflictKey: lick.id,
+            displayLabel: lick.title,
+            existingSummary: '${existing.defaultKey} • ${existing.tempoBpm} BPM',
+            incomingSummary: '${lick.defaultKey} • ${lick.tempoBpm} BPM',
+          ),
+        );
+        if (decision == ConflictDecision.cancel) {
+          return ImportSummary(cancelled: true, warnings: warnings);
+        }
+        if (decision == ConflictDecision.skip) {
+          skippedCount++;
+          continue;
+        }
+        licksToWrite.add(lick);
+        overwrittenCount++;
+      } else {
+        licksToWrite.add(lick);
         importedCount++;
       }
     }
@@ -572,6 +630,7 @@ class DataTransferService {
             gigsToWrite: preparedGigsToWrite,
             favoritesToWrite: favoritesToWrite,
             tuningsToWrite: tuningsToWrite,
+            licksToWrite: licksToWrite,
             directivesToWrite: directivesToWrite,
             editorChordsToWrite: editorChordsToWrite,
             settingsToWrite: settingsToWrite,
@@ -590,11 +649,13 @@ class DataTransferService {
         existingGigs: existingGigs,
         existingFavorites: existingFavorites,
         existingTunings: existingTunings,
+        existingLicks: existingLicks,
         existingDirectives: existingDirectives,
         existingSettings: existingSettings,
         gigsToWrite: preparedGigsToWrite,
         favoritesToWrite: favoritesToWrite,
         tuningsToWrite: tuningsToWrite,
+        licksToWrite: licksToWrite,
         directivesToWrite: directivesToWrite,
         editorChordsToWrite: editorChordsToWrite,
         settingsToWrite: settingsToWrite,
@@ -715,6 +776,7 @@ class DataTransferService {
     required List<({Gig gig, String? replaceGigId})> gigsToWrite,
     required List<ChordChart> favoritesToWrite,
     required List<InstrumentTuning> tuningsToWrite,
+    required List<GuitarLick> licksToWrite,
     required List<String> directivesToWrite,
     required List<String> editorChordsToWrite,
     required Map<String, String> settingsToWrite,
@@ -772,6 +834,10 @@ class DataTransferService {
       }, conflictAlgorithm: ConflictAlgorithm.replace);
     }
 
+    for (final lick in licksToWrite) {
+      await SqliteGuitarLickRepository.upsertCustomLick(txn, lick);
+    }
+
     for (final tuning in tuningsToWrite) {
       final custom = tuning.copyWith(isCustom: true, isDefault: false);
       await txn.insert('instrument_tunings', <String, Object?>{
@@ -787,6 +853,10 @@ class DataTransferService {
         'is_custom': 1,
         'short_string_capo': custom.shortStringCapo,
       }, conflictAlgorithm: ConflictAlgorithm.replace);
+    }
+
+    for (final lick in licksToWrite) {
+      await SqliteGuitarLickRepository.upsertCustomLick(txn, lick);
     }
 
     for (final directive in directivesToWrite) {
@@ -825,17 +895,23 @@ class DataTransferService {
         'updated_at': nowMs,
       }, conflictAlgorithm: ConflictAlgorithm.replace);
     }
+
+    for (final lick in licksToWrite) {
+      await SqliteGuitarLickRepository.upsertCustomLick(txn, lick);
+    }
   }
 
   Future<void> _applyToFallbackRepositoriesWithRollback({
     required List<Gig> existingGigs,
     required List<ChordChart> existingFavorites,
     required List<InstrumentTuning> existingTunings,
+    required List<GuitarLick> existingLicks,
     required List<String> existingDirectives,
     required Map<String, String> existingSettings,
     required List<({Gig gig, String? replaceGigId})> gigsToWrite,
     required List<ChordChart> favoritesToWrite,
     required List<InstrumentTuning> tuningsToWrite,
+    required List<GuitarLick> licksToWrite,
     required List<String> directivesToWrite,
     required List<String> editorChordsToWrite,
     required Map<String, String> settingsToWrite,
@@ -854,6 +930,9 @@ class DataTransferService {
       }
       for (final tuning in tuningsToWrite) {
         await _tuningRepository.saveCustomTuning(tuning);
+      }
+      for (final lick in licksToWrite) {
+        await _lickRepository.saveCustomLick(lick);
       }
       for (final directive in directivesToWrite) {
         await _chordProPreferencesRepository.addGlobalCustomDirective(
@@ -897,6 +976,13 @@ class DataTransferService {
       }
       for (final tuning in existingTunings) {
         await _tuningRepository.saveCustomTuning(tuning);
+      }
+      final currentLicks = await _lickRepository.loadLicks(customOnly: true);
+      for (final lick in currentLicks) {
+        await _lickRepository.deleteCustomLick(lick.id);
+      }
+      for (final lick in existingLicks) {
+        await _lickRepository.saveCustomLick(lick);
       }
       final currentDirectives =
           await _chordProPreferencesRepository.loadGlobalCustomDirectives();
