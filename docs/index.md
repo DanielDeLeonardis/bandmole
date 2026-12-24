@@ -9,7 +9,7 @@
 
 | Document | Purpose |
 | --- | --- |
-| [User Guide](./user_guide.md) | Illustrated end-user walkthrough with 17 screenshots, platform notes, and keyboard shortcuts. |
+| [User Guide](./user_guide.md) | Illustrated end-user walkthrough with 23 screenshots, platform notes, and keyboard shortcuts. |
 | [Functional Test Plan](./functional_test_plan.md) | Feature-by-feature manual QA test cases and end-to-end functional test sweep checklist. |
 | [Requirements & Product Scope](./requirements.md) | Product goals, non-goals, feature specifications, acceptance criteria, and cross-cutting technical requirements. |
 | [Architecture](./architecture.md) | System layers, Riverpod state management, unified SQLite & Web persistence, data/control flows, and UI design conventions. |
@@ -33,6 +33,7 @@
 | **Song Charts, Theory Studio & Guitar Licks (Phases 4–6)** | Implemented & verified (12 instruments, 33 built-in tunings, custom tunings, Piano keyboard, extended chords, inversions, polychords, full names, searchable dropdown & shorthand help, 32 Scales & Modes, interactive Circle of Fifths, 42 curated + custom Guitar Licks) | Implemented | Implemented | `integration_test/song_charts_test.dart` |
 | **Metadata Import (MusicBrainz)** | Implemented & verified | Implemented; live HTTPS sign-off open | Implemented (Fetch-safe headers; CORS check open) | `integration_test/metadata_import_test.dart` |
 | **Backup & Restore (ZIP Transfer)** | Implemented & verified | Implemented; physical SAF sign-off open | Implemented (Blob download + staged rollback) | `integration_test/data_transfer_test.dart` |
+| **Online ChordPro Discovery & Import (Phase 7)** | Implemented & verified (OzBCoz, GitHub, Custom JSON catalogs & direct URLs, formatted/raw preview, Phase 1 hygiene cleanup, safe subfolder import, SQLite v5 cache) | Implemented; physical SAF subfolder write & HTTPS sign-off open | Implemented (Fetch-safe headers + CORS guidance fallback) | `integration_test/song_discovery_test.dart` |
 | **Responsive UI & Light/Dark Polish** | Verified (`320 px`–`2560 px`, `2.0x` text scale) | Verified (phone & tablet emulators) | Verified (`flutter build web` JS + Wasm) | `test/responsive_layout_matrix_test.dart` |
 | **macOS & iOS Configuration** | Bookmarks & CI build jobs (`macos-build`, `ios-build`) | — | — | Interactive Mac/Xcode sign-off open |
 

@@ -1,7 +1,7 @@
 # Testing Strategy, Coverage Policy & Release Sign-Off
 
 > Last updated: 2026-12-24  
-> Quality gate: `flutter analyze --no-pub` **0 issues** · **≥ 90.0%** per-area branch coverage across all 10 tracked areas · 6 functional integration suites · 7 GitHub Actions CI jobs.  
+> Quality gate: `flutter analyze --no-pub` **0 issues** · **≥ 90.0%** per-area branch coverage across all 11 tracked areas · 7 functional integration suites · 7 GitHub Actions CI jobs.  
 > For feature-by-feature manual QA test cases, see the [Functional Test Plan](functional_test_plan.md).
 
 ---
@@ -9,7 +9,7 @@
 ## 1. Automated Test Suite
 
 ### Unit & Widget Tests (`test/`)
-- **Current baseline**: **372 / 372** unit and widget tests passing.
+- **Current baseline**: **384 / 384** unit and widget tests passing.
 - **Test isolation**: `bandMoleDatabaseProvider` returns `null` under `flutter test`, so unit/widget tests use in-memory `SharedPreferences` or temporary SQLite databases and never touch the developer's AppData `bandmole.db`.
 - **Shared helpers**:
   - [test_app.dart](../test/helpers/test_app.dart) — localized `MaterialApp` wrapper exercising generated `AppLocalizationsEn`.
@@ -17,21 +17,22 @@
   - [responsive_layout_matrix_test.dart](../test/responsive_layout_matrix_test.dart) — multi-viewport responsive layout regression matrix (phones, landscape, tablets/iPads, desktop, ultra-wide, keyboard-open, `1.5x`/`2.0x` text scale).
 
 ### Branch Coverage Gate (`tool/check_coverage.dart`)
-Run locally via `powershell -ExecutionPolicy Bypass -File tool/coverage.ps1` (or `flutter test --coverage --branch-coverage` followed by `dart run tool/check_coverage.dart`). The gate requires LCOV `BRDA` records and enforces **≥ 90.0%** branch coverage across all 10 tracked areas:
+Run locally via `powershell -ExecutionPolicy Bypass -File tool/coverage.ps1` (or `flutter test --coverage --branch-coverage` followed by `dart run tool/check_coverage.dart`). The gate requires LCOV `BRDA` records and enforces **≥ 90.0%** branch coverage across all 11 tracked areas:
 
 | Tracked Area | Verified Branch Coverage |
 | --- | --- |
 | `core` (`lib/src/core/`) | 97.5% (`154/158`) |
-| `song_loader` | 92.3% (`324/351`) |
+| `song_loader` | 90.6% (`337/372`) |
 | `lyrics_scroller` | 93.7% (`640/683`) |
-| `preferences` | 92.9% (`26/28`) |
+| `preferences` | 96.4% (`27/28`) |
 | `song_groups` | 96.1% (`439/457`) |
-| `chordpro_editor` | 93.4% (`971/1040`) |
+| `chordpro_editor` | 93.3% (`981/1051`) |
 | `song_charts` | 91.5% (`1608/1758`) |
 | `metadata` | 96.3% (`490/509`) |
-| `data_transfer` | 93.7% (`638/681`) |
-| `navigation` | 100.0% (`14/14`) |
-| **Overall Tracked** | **93.4% (`5304/5679`)** |
+| `data_transfer` | 93.5% (`673/720`) |
+| `song_discovery` | 90.0% (`470/522`) |
+| `navigation` | 100.0% (`15/15`) |
+| **Overall Tracked** | **93.0% (`5834/6273`)** |
 
 ### Functional Integration Suites (`integration_test/`)
 All integration suites run against isolated temporary unified `BandMoleDatabase` instances ([integration_test_helpers.dart](../integration_test/helpers/integration_test_helpers.dart)) with Windows-safe file-read and teardown retries:
@@ -44,14 +45,15 @@ All integration suites run against isolated temporary unified `BandMoleDatabase`
 | [song_charts_test.dart](../integration_test/song_charts_test.dart) | Performance chord popovers (with full musical names), built-in & generated search across grouped 12-instrument picker (Guitar, Ukulele, Bass, Piano keyboard), alternate tunings (Drop D) & SQLite custom tuning creation/persistence, Phase 5 polychords (`D\|C`), forgiving aliases (`F6ad9` → `F6add9`), inversion filtering (`G7` → 3rd), Shorthand Help **Try** (`Bm7b5`), Phase 6 Scales & Modes, Circle of Fifths **Sync with Open Song** (`D Major`), and Guitar Licks custom lick creation & SQLite v4 reopen persistence, aspect filtering, `Alt+1/3`/`Esc` shortcuts, All-Instruments favorites, Left-handed persistence | `flutter test integration_test/song_charts_test.dart -d windows` |
 | [metadata_import_test.dart](../integration_test/metadata_import_test.dart) | MusicBrainz review workflow, attribution, fill-missing-first defaults, repeated composer/lyricist directives, unified SQLite offline cache fallback, cancel safety | `flutter test integration_test/metadata_import_test.dart -d windows` |
 | [data_transfer_test.dart](../integration_test/data_transfer_test.dart) | Full `.zip` backup export, local edits, selective restore with conflict resolution (`Overwrite All`), silent identical-song reuse, atomic SQLite + file persistence | `flutter test integration_test/data_transfer_test.dart -d windows` |
+| [song_discovery_test.dart](../integration_test/song_discovery_test.dart) | Mocked-HTTP online ChordPro discovery (`/discover`), OzBCoz & GitHub source search, Formatted/Raw preview, Phase 1 portability cleanup, safe new-subfolder import into library via `ChordProSongStore`, and opening imported song in `MainView` | `flutter test integration_test/song_discovery_test.dart -d windows` |
 
 ---
 
 ## 2. Multi-Platform Release Sign-Off Checklist
 
 ### A. Remote GitHub Actions CI ([quality.yml](../.github/workflows/quality.yml) — All 7 Jobs)
-- [ ] `flutter` (`ubuntu-latest`): `dart analyze`, `flutter test --coverage --branch-coverage`, `dart run tool/check_coverage.dart` (≥ 90% across all 10 areas)
-- [ ] `windows-integration` (`windows-latest`): all 6 functional integration suites above (`-d windows`)
+- [ ] `flutter` (`ubuntu-latest`): `dart analyze`, `flutter test --coverage --branch-coverage`, `dart run tool/check_coverage.dart` (≥ 90% across all 11 areas)
+- [ ] `windows-integration` (`windows-latest`): all 7 functional integration suites above (`-d windows`)
 - [ ] `android-build` (`ubuntu-latest`): `flutter build apk --debug`
 - [ ] `linux-build` (`ubuntu-latest`): GTK3/SQLite dependencies + `flutter build linux --debug`
 - [ ] `web-build` (`ubuntu-latest`): `flutter build web --no-pub`

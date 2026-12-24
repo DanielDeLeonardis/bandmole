@@ -1,6 +1,8 @@
 import 'dart:io';
 
 import 'package:bandmole/src/features/chordpro_editor/domain/chordpro_song_store.dart';
+import 'package:bandmole/src/features/data_transfer/domain/archive_path_validator.dart';
+import 'package:bandmole/src/features/data_transfer/domain/data_transfer_models.dart';
 import 'package:bandmole/src/features/song_loader/data/android_saf_library.dart';
 import 'package:bandmole/src/features/song_loader/domain/song_file.dart';
 import 'package:flutter/services.dart';
@@ -22,6 +24,8 @@ class IoChordProSongStore implements ChordProSongStore {
     required String fileName,
     required String text,
     SongFile? sourceFile,
+    String? relativeDirectory,
+    bool createSubfolders = false,
     bool overwrite = false,
     bool preservePlainText = false,
   }) async {
@@ -44,9 +48,11 @@ class IoChordProSongStore implements ChordProSongStore {
     }
 
     final baseName = _safeBaseName(fileName);
-    final relativeDirectory = _relativeDirectory(rootDirectory, sourceFile);
+    final resolvedRelativeDirectory = relativeDirectory != null
+        ? _validateExplicitRelativeDirectory(relativeDirectory)
+        : _relativeDirectory(rootDirectory, sourceFile);
     final relativePath = [
-      if (relativeDirectory.isNotEmpty) relativeDirectory,
+      if (resolvedRelativeDirectory.isNotEmpty) resolvedRelativeDirectory,
       '$baseName.chopro',
     ].join('/');
 
@@ -57,6 +63,7 @@ class IoChordProSongStore implements ChordProSongStore {
           relativePath: relativePath,
           text: text,
           overwrite: overwrite,
+          createSubfolders: createSubfolders,
         );
         return SongFile(path: uri, displayPath: relativePath);
       } on PlatformException catch (error) {
@@ -64,16 +71,28 @@ class IoChordProSongStore implements ChordProSongStore {
       }
     }
 
-    final folder = relativeDirectory.isEmpty
-        ? Directory(rootDirectory)
-        : Directory(
-            '$rootDirectory${Platform.pathSeparator}${relativeDirectory.replaceAll('/', Platform.pathSeparator)}',
-          );
-    if (!await folder.exists()) {
+    final rootFolder = Directory(rootDirectory);
+    if (!await rootFolder.exists()) {
       throw ChordProSaveException(
         ChordProSaveErrorCode.folderUnavailable,
-        targetPath: folder.path,
+        targetPath: rootFolder.path,
       );
+    }
+
+    final folder = resolvedRelativeDirectory.isEmpty
+        ? rootFolder
+        : Directory(
+            '$rootDirectory${Platform.pathSeparator}${resolvedRelativeDirectory.replaceAll('/', Platform.pathSeparator)}',
+          );
+    if (!await folder.exists()) {
+      if (createSubfolders) {
+        await folder.create(recursive: true);
+      } else {
+        throw ChordProSaveException(
+          ChordProSaveErrorCode.folderUnavailable,
+          targetPath: folder.path,
+        );
+      }
     }
 
     final output = File(
@@ -112,6 +131,25 @@ class IoChordProSongStore implements ChordProSongStore {
     }
 
     return SongFile(path: output.path, displayPath: relativePath);
+  }
+
+  String _validateExplicitRelativeDirectory(String raw) {
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) return '';
+    final normalized = trimmed.replaceAll('\\', '/');
+    final String probe;
+    try {
+      probe = ArchivePathValidator.validateSongRelativePath(
+        '$normalized/probe.chopro',
+      );
+    } on ArchiveValidationException {
+      throw ChordProSaveException(
+        ChordProSaveErrorCode.outsideLibrary,
+        targetPath: raw,
+      );
+    }
+    final idx = probe.lastIndexOf('/');
+    return idx <= 0 ? '' : probe.substring(0, idx);
   }
 
   Future<void> _writeFileAtomically(File target, String text) async {

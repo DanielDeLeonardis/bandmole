@@ -6,6 +6,7 @@ import 'package:bandmole/src/features/data_transfer/domain/data_transfer_file_ga
 import 'package:bandmole/src/features/song_charts/presentation/providers/chord_chart_favorites_provider.dart';
 import 'package:bandmole/src/features/song_charts/presentation/providers/guitar_lick_repository_provider.dart';
 import 'package:bandmole/src/features/song_charts/presentation/providers/instrument_tuning_repository_provider.dart';
+import 'package:bandmole/src/features/song_discovery/presentation/providers/discovery_cache_provider.dart';
 import 'package:bandmole/src/features/song_groups/presentation/providers/gig_repository_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -41,6 +42,7 @@ final Provider<DataTransferService> dataTransferServiceProvider =
         chordProPreferencesRepository: ref.watch(
           chordProPreferencesRepositoryProvider,
         ),
+        discoveryCacheRepository: ref.watch(discoveryCacheRepositoryProvider),
         appSettingsRepository: ref.watch(appSettingsRepositoryProvider),
         fileGateway: ref.watch(dataTransferFileGatewayProvider),
         unifiedDatabase: ref.watch(bandMoleDatabaseProvider),

@@ -79,7 +79,18 @@
 
 ---
 
-## 7. Preferences & Appearance
+## 7. Find & Import ChordPro Files Online (`/discover`)
+
+- [ ] **Toolbar & Set Mode guard:** Confirm **Find songs online** appears in the top toolbar (and `More actions` overflow menu below `600 px`) and disables cleanly during active Set Mode.
+- [ ] **Search & filter candidates:** Open `/discover`, search by title/keyword, artist, instrument (`Guitar`, `Ukulele`, etc.), and source (`All Sources`, `OzBCoz`, `Public Domain / GitHub`, `Custom`); verify candidates show title, artist, instrument, source, and format badges.
+- [ ] **Direct URL import:** Click **Import URL**, enter a direct `.pro`/`.cho`/`.chopro`/`.chordpro` URL, and confirm it downloads and opens in the preview pane (and rejects invalid/non-HTTP URLs cleanly).
+- [ ] **Formatted/Raw preview & Phase 1 cleanup:** Toggle **Formatted** (`SongTextRenderer`) and **Raw Source** views across wide (`>= 960 px` split pane) and narrow (`< 960 px` with **Back to results**) viewports; confirm source attribution and **Copy URL** work; on a file with smart quotes/BOM/full-width delimiters, verify **Clean portability issues on import** appears and cleans the saved text when checked.
+- [ ] **Subfolder import, overwrite guard & post-import open:** Choose `(Library root)`, an existing subfolder, or **+ Create new subfolder...**, verify traversal names (`../evil.pro`) are rejected, save a new file, re-import the same filename to confirm **Overwrite / Rename / Cancel** works (with Cancel leaving disk untouched), and click **Open Song** and **Open in Editor** to verify `MainView` refreshes immediately.
+- [ ] **Offline cache & Preferences management:** In Preferences → **Online Song Discovery**, add and remove a custom GitHub (`owner/repo`) or JSON catalog source, verify offline searches browse stale cached indexes with a clear notice without blocking local features, and verify **Clear discovery cache** removes cached entries.
+
+---
+
+## 8. Preferences & Appearance
 
 - [ ] **Theme sync & persistence:** Toggle **Dark mode** in Preferences, press `Esc` to return to MainView, and confirm the top toolbar icon and theme match; restart BandMole to confirm persistence.
 - [ ] **Metadata preferences persistence:** Change filename matching, automatic lookup, multiple-release mode, and no-match behavior; restart BandMole and verify every setting persisted.
@@ -87,9 +98,9 @@
 
 ---
 
-## 8. Backup & Restore (ZIP Import / Export)
+## 9. Backup & Restore (ZIP Import / Export)
 
-- [ ] **Full export:** Export all 7 categories to a `.zip` file (schema v4); inspect the archive externally to confirm it contains `manifest.json`, `data/*.json` (including `custom_tunings.json`, `custom_licks.json`, and portable editor settings such as recent directives and palette collapsed state), and relative-path `songs/*` entries (with no machine-local root path).
+- [ ] **Full export:** Export all 8 categories to a `.zip` file (schema v5); inspect the archive externally to confirm it contains `manifest.json`, `data/*.json` (including `custom_tunings.json`, `custom_licks.json`, `discovery_sources.json`, and portable editor settings such as recent directives and palette collapsed state), and relative-path `songs/*` entries (with no machine-local root path).
 - [ ] **Granular export/import:** Export only 1 gig and 1 song; verify only those items appear on the Import tab.
 - [ ] **Identical-song silent reuse:** Re-import the exact same backup without changing local songs; verify identical local songs are retained without prompting and reported in the completion summary.
 - [ ] **Conflict dialog actions:** Edit a local gig and local song, import the backup, and test **Skip** (local item preserved), **Overwrite** (archive item replaces local), **Overwrite All** / **Skip All** (applies to remaining conflicts without re-prompting), and **Cancel** (rolls back ALL database and file changes atomically).
@@ -98,7 +109,7 @@
 
 ---
 
-## 9. Responsive Layouts, Platforms & Keyboard Navigation
+## 10. Responsive Layouts, Platforms & Keyboard Navigation
 
 - [ ] **Viewport scaling:** Resize from `390×844` (or `320×568`) through `960 px` breakpoint up to `1280×720`+ (and landscape phone `640×360`); confirm zero RenderFlex overflows, narrow toolbar collapses to **`⋮` More actions**, and `SongView` switches cleanly between side rail and bottom control bar.
 - [ ] **Keyboard-only desktop/Web navigation:** Navigate toolbar, tabs, Songs search, gig creation, editor (`Ctrl+S`, `Esc`), Charts (`Ctrl+F`, `Alt+1/2/3`, `Esc`), Metadata (`Ctrl+F`, `Esc`), and Preferences/Backup (`Esc`) without using a mouse.
@@ -106,7 +117,7 @@
 
 ---
 
-## 10. Master End-to-End Test Sweep Summary
+## 11. Master End-to-End Test Sweep Summary
 
 | # | Area | Scenario | Expected Result | Pass |
 | --- | --- | --- | --- | --- |
@@ -124,5 +135,6 @@
 | 12 | **Character Hygiene** | Open song with invalid UTF-8 / full-width / invisible / smart-quote chars; test **Inspect & Fix Characters** banner, **Check characters**, Cancel/Discard, direct `.txt` save, and repair-then-convert | File never auto-mutated; Cancel/Discard leave text untouched with zero errors; Apply selected repairs only confirmed items; `.txt` can be saved directly or converted to `.chopro` afterwards | [ ] |
 | 13 | **Charts & Theory Studio** | Search across 12 instruments (including Piano keyboard & 5-string Banjo), switch alternate tunings (Drop D/DADGAD), CRUD custom tuning, test Phase 5 harmony/polychords/inversions/shorthand help, explore Phase 6 Scales & Modes, Circle of Fifths (Sync with Open Song), and Guitar Licks (transpose, `{start_of_tab}` copy, custom lick CRUD), enable Left-handed, star favorites | Accurate diagrams/voicings/fingerings, scales/modes, key signatures, and transposable licks; Left-handed mirrors 4–7 string fretboards; custom tunings, custom licks & favorites persist & round-trip in ZIP v4 | [ ] |
 | 14 | **Metadata** | Lookup MusicBrainz, verify fill-missing-first, switch release, apply, test offline cache & Cancel | Attribution shown; existing fields protected by default; repeated composers/lyricists written; offline cache works; Cancel leaves file untouched | [ ] |
-| 15 | **Backup & Restore** | Export full ZIP, modify local data, import with Skip/Overwrite/Cancel, test corrupt ZIP | Identical songs skipped silently; conflict dialog works; Cancel rolls back atomically; corrupt ZIP rejected; live UI refreshes after import | [ ] |
-| 16 | **Responsive & Keyboard** | Resize from `390×844` to `1280×720`+ and navigate with keyboard (`Tab`, `Ctrl+S`, `Alt+1/3`, `Esc`) | Zero layout overflows; narrow toolbar collapses to `More actions`; bottom control bar & 4 tabs work cleanly | [ ] |
+| 15 | **Online Discovery** | Open `/discover`, search sources or **Import URL**, toggle Formatted/Raw preview, enable portability cleanup, import into new subfolder, test Overwrite/Cancel, click **Open Song** | Candidates load & cache; unsafe paths blocked; Overwrite/Cancel guarded; imported song appears & opens immediately in `MainView`; offline fallback works cleanly | [ ] |
+| 16 | **Backup & Restore** | Export full ZIP, modify local data, import with Skip/Overwrite/Cancel, test corrupt ZIP | Identical songs skipped silently; conflict dialog works; Cancel rolls back atomically; corrupt ZIP rejected; live UI refreshes after import | [ ] |
+| 17 | **Responsive & Keyboard** | Resize from `390×844` to `1280×720`+ and navigate with keyboard (`Tab`, `Ctrl+S`, `Alt+1/3`, `Esc`) | Zero layout overflows; narrow toolbar collapses to `More actions`; bottom control bar & 4 tabs work cleanly | [ ] |

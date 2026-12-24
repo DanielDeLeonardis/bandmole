@@ -13,6 +13,7 @@ import 'package:bandmole/src/features/metadata/presentation/providers/metadata_l
 import 'package:bandmole/src/features/metadata/presentation/views/metadata_review_view.dart';
 import 'package:bandmole/src/features/preferences/presentation/views/preferences_view.dart';
 import 'package:bandmole/src/features/song_charts/presentation/views/charts_panel_view.dart';
+import 'package:bandmole/src/features/song_discovery/presentation/views/song_discovery_view.dart';
 import 'package:bandmole/src/features/song_groups/domain/gig.dart';
 import 'package:bandmole/src/features/song_groups/domain/gig_repository.dart';
 import 'package:bandmole/src/features/song_groups/domain/gig_song.dart';
@@ -536,6 +537,48 @@ void main() {
       }
     },
   );
+
+  testWidgets(
+    'SongDiscoveryView renders without overflow across narrow, landscape, tablet, ultra-wide, keyboard, and 2.0x text scale (TD-46)',
+    (tester) async {
+      final matrix = <({Size size, double textScale, double keyboard})>[
+        (size: const Size(320, 568), textScale: 1.0, keyboard: 0),
+        (size: const Size(640, 360), textScale: 1.0, keyboard: 0),
+        (size: const Size(390, 844), textScale: 2.0, keyboard: 280),
+        (size: const Size(768, 1024), textScale: 1.5, keyboard: 0),
+        (size: const Size(1280, 720), textScale: 1.0, keyboard: 0),
+        (size: const Size(2560, 1440), textScale: 1.0, keyboard: 0),
+      ];
+      for (final entry in matrix) {
+        await tester.binding.setSurfaceSize(entry.size);
+        await tester.pumpWidget(
+          MediaQuery(
+            data: MediaQueryData(
+              size: entry.size,
+              viewInsets: EdgeInsets.only(bottom: entry.keyboard),
+              textScaler: TextScaler.linear(entry.textScale),
+            ),
+            child: buildTestApp(
+              home: const SongDiscoveryView(
+                request: SongDiscoveryRequest(
+                  rootDirectory: '/songs',
+                  existingSubfolders: <String>['folk', 'rock'],
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          tester.takeException(),
+          isNull,
+          reason:
+              'SongDiscoveryView overflow at ${entry.size} scale=${entry.textScale} kb=${entry.keyboard}',
+        );
+      }
+      await tester.binding.setSurfaceSize(null);
+    },
+  );
 }
 
 class _NoopSongStore implements ChordProSongStore {
@@ -545,6 +588,8 @@ class _NoopSongStore implements ChordProSongStore {
     required String fileName,
     required String text,
     SongFile? sourceFile,
+    String? relativeDirectory,
+    bool createSubfolders = false,
     bool overwrite = false,
     bool preservePlainText = false,
   }) async => SongFile(path: '$rootDirectory/$fileName.chopro');

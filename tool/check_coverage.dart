@@ -10,6 +10,7 @@ const featureRoots = <String, String>{
   'song_charts': 'lib/src/features/song_charts/',
   'metadata': 'lib/src/features/metadata/',
   'data_transfer': 'lib/src/features/data_transfer/',
+  'song_discovery': 'lib/src/features/song_discovery/',
   'navigation': 'lib/src/navigation/',
 };
 

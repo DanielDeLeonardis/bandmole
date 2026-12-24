@@ -20,6 +20,9 @@ import 'package:bandmole/src/features/song_charts/domain/guitar_lick.dart';
 import 'package:bandmole/src/features/song_charts/domain/instrument_tuning.dart';
 import 'package:bandmole/src/features/song_charts/domain/instrument_tuning_repository.dart';
 import 'package:bandmole/src/features/song_charts/presentation/providers/song_charts_controller.dart';
+import 'package:bandmole/src/features/song_discovery/data/sqlite_discovery_cache_repository.dart';
+import 'package:bandmole/src/features/song_discovery/domain/discovery_cache_repository.dart';
+import 'package:bandmole/src/features/song_discovery/domain/discovery_models.dart';
 import 'package:bandmole/src/features/song_groups/domain/gig.dart';
 import 'package:bandmole/src/features/song_groups/domain/gig_repository.dart';
 import 'package:bandmole/src/features/song_groups/domain/gig_song.dart';
@@ -52,6 +55,7 @@ class DataTransferService {
     required ChordChartFavoritesRepository favoritesRepository,
     InstrumentTuningRepository? tuningRepository,
     GuitarLickRepository? lickRepository,
+    DiscoveryCacheRepository? discoveryCacheRepository,
     required ChordProPreferencesRepository chordProPreferencesRepository,
     required AppSettingsRepository appSettingsRepository,
     required DataTransferFileGateway fileGateway,
@@ -73,6 +77,12 @@ class DataTransferService {
                      openDatabase: () => unifiedDatabase.database,
                    )
                  : SharedPreferencesGuitarLickRepository()),
+         discoveryCacheRepository ??
+             (unifiedDatabase != null
+                 ? SqliteDiscoveryCacheRepository.shared(
+                     openDatabase: () => unifiedDatabase.database,
+                   )
+                 : SharedPreferencesDiscoveryCacheRepository()),
          chordProPreferencesRepository,
          appSettingsRepository,
          fileGateway,
@@ -86,6 +96,7 @@ class DataTransferService {
     this._favoritesRepository,
     this._tuningRepository,
     this._lickRepository,
+    this._discoveryCacheRepository,
     this._chordProPreferencesRepository,
     this._appSettingsRepository,
     this._fileGateway,
@@ -98,6 +109,7 @@ class DataTransferService {
   final ChordChartFavoritesRepository _favoritesRepository;
   final InstrumentTuningRepository _tuningRepository;
   final GuitarLickRepository _lickRepository;
+  final DiscoveryCacheRepository _discoveryCacheRepository;
   final ChordProPreferencesRepository _chordProPreferencesRepository;
   final AppSettingsRepository _appSettingsRepository;
   final DataTransferFileGateway _fileGateway;
@@ -114,6 +126,8 @@ class DataTransferService {
     final customLicks = await _lickRepository.loadLicks(customOnly: true);
     final customDirectives =
         await _chordProPreferencesRepository.loadGlobalCustomDirectives();
+    final customDiscoverySources =
+        await _discoveryCacheRepository.loadCustomSources();
     final customEditorChords = await _loadCustomEditorChords();
     final settings = await _loadPortableSettings();
     final songs = rootDirectory != null && rootDirectory.trim().isNotEmpty
@@ -126,6 +140,8 @@ class DataTransferService {
       if (customTunings.isNotEmpty) DataTransferCategory.customTunings,
       if (customLicks.isNotEmpty) DataTransferCategory.customLicks,
       if (customDirectives.isNotEmpty) DataTransferCategory.customDirectives,
+      if (customDiscoverySources.isNotEmpty)
+        DataTransferCategory.customDiscoverySources,
       if (settings.isNotEmpty || customEditorChords.isNotEmpty)
         DataTransferCategory.settings,
       if (songs.isNotEmpty) DataTransferCategory.songs,
@@ -141,6 +157,9 @@ class DataTransferService {
       customTunings: List<InstrumentTuning>.unmodifiable(customTunings),
       customLicks: List<GuitarLick>.unmodifiable(customLicks),
       customDirectives: List<String>.unmodifiable(customDirectives),
+      customDiscoverySources: List<CustomDiscoverySourceConfig>.unmodifiable(
+        customDiscoverySources,
+      ),
       customEditorChords: List<String>.unmodifiable(customEditorChords),
       settings: Map<String, String>.unmodifiable(settings),
       songs: List<ExportableSongEntry>.unmodifiable(songs),
@@ -178,6 +197,9 @@ class DataTransferService {
     final filteredDirectives = snapshot.customDirectives
         .where((name) => selection.customDirectives.contains(name))
         .toList(growable: false);
+    final filteredDiscoverySources = snapshot.customDiscoverySources
+        .where((src) => selection.customDiscoverySourceIds.contains(src.id))
+        .toList(growable: false);
     final filteredEditorChords =
         selection.settingKeys.contains(
           DataTransferBundle.customEditorChordsSettingKey,
@@ -198,6 +220,8 @@ class DataTransferService {
       if (filteredTunings.isNotEmpty) DataTransferCategory.customTunings,
       if (filteredLicks.isNotEmpty) DataTransferCategory.customLicks,
       if (filteredDirectives.isNotEmpty) DataTransferCategory.customDirectives,
+      if (filteredDiscoverySources.isNotEmpty)
+        DataTransferCategory.customDiscoverySources,
       if (filteredSettings.isNotEmpty || filteredEditorChords.isNotEmpty)
         DataTransferCategory.settings,
       if (filteredSongs.isNotEmpty) DataTransferCategory.songs,
@@ -213,6 +237,7 @@ class DataTransferService {
       customTunings: filteredTunings,
       customLicks: filteredLicks,
       customDirectives: filteredDirectives,
+      customDiscoverySources: filteredDiscoverySources,
       customEditorChords: filteredEditorChords,
       settings: filteredSettings,
       songs: filteredSongs,
@@ -320,6 +345,12 @@ class DataTransferService {
         .map(ChordProDocument.normalizeDirectiveName)
         .toSet();
 
+    final existingDiscoverySources =
+        await _discoveryCacheRepository.loadCustomSources();
+    final existingDiscoverySourcesById = <String, CustomDiscoverySourceConfig>{
+      for (final source in existingDiscoverySources) source.id: source,
+    };
+
     final existingEditorPalette =
         await _chordProPreferencesRepository.loadChordPalette();
     final existingEditorPaletteSet = existingEditorPalette.toSet();
@@ -352,6 +383,7 @@ class DataTransferService {
     final tuningsToWrite = <InstrumentTuning>[];
     final licksToWrite = <GuitarLick>[];
     final directivesToWrite = <String>[];
+    final discoverySourcesToWrite = <CustomDiscoverySourceConfig>[];
     final editorChordsToWrite = <String>[];
     final settingsToWrite = <String, String>{};
     final songsToWrite = <ExportableSongEntry>[];
@@ -506,6 +538,39 @@ class DataTransferService {
       importedCount++;
     }
 
+    // 3b. Resolve custom online discovery sources (identical configs skipped silently).
+    for (final source in bundle.customDiscoverySources) {
+      if (!selection.customDiscoverySourceIds.contains(source.id)) continue;
+      final existing = existingDiscoverySourcesById[source.id];
+      if (existing != null) {
+        if (existing == source) {
+          skippedCount++;
+          continue;
+        }
+        final decision = await askConflict(
+          ImportConflict(
+            category: DataTransferCategory.customDiscoverySources,
+            conflictKey: source.id,
+            displayLabel: source.name,
+            existingSummary: existing.url,
+            incomingSummary: source.url,
+          ),
+        );
+        if (decision == ConflictDecision.cancel) {
+          return ImportSummary(cancelled: true, warnings: warnings);
+        }
+        if (decision == ConflictDecision.skip) {
+          skippedCount++;
+          continue;
+        }
+        discoverySourcesToWrite.add(source);
+        overwrittenCount++;
+      } else {
+        discoverySourcesToWrite.add(source);
+        importedCount++;
+      }
+    }
+
     // 4. Resolve settings conflicts (key: settings key) & custom editor chords.
     for (final entry in bundle.settings.entries) {
       if (!selection.settingKeys.contains(entry.key)) continue;
@@ -632,6 +697,7 @@ class DataTransferService {
             tuningsToWrite: tuningsToWrite,
             licksToWrite: licksToWrite,
             directivesToWrite: directivesToWrite,
+            discoverySourcesToWrite: discoverySourcesToWrite,
             editorChordsToWrite: editorChordsToWrite,
             settingsToWrite: settingsToWrite,
           );
@@ -651,12 +717,14 @@ class DataTransferService {
         existingTunings: existingTunings,
         existingLicks: existingLicks,
         existingDirectives: existingDirectives,
+        existingDiscoverySources: existingDiscoverySources,
         existingSettings: existingSettings,
         gigsToWrite: preparedGigsToWrite,
         favoritesToWrite: favoritesToWrite,
         tuningsToWrite: tuningsToWrite,
         licksToWrite: licksToWrite,
         directivesToWrite: directivesToWrite,
+        discoverySourcesToWrite: discoverySourcesToWrite,
         editorChordsToWrite: editorChordsToWrite,
         settingsToWrite: settingsToWrite,
         staged: staged,
@@ -778,6 +846,7 @@ class DataTransferService {
     required List<InstrumentTuning> tuningsToWrite,
     required List<GuitarLick> licksToWrite,
     required List<String> directivesToWrite,
+    required List<CustomDiscoverySourceConfig> discoverySourcesToWrite,
     required List<String> editorChordsToWrite,
     required Map<String, String> settingsToWrite,
   }) async {
@@ -834,10 +903,6 @@ class DataTransferService {
       }, conflictAlgorithm: ConflictAlgorithm.replace);
     }
 
-    for (final lick in licksToWrite) {
-      await SqliteGuitarLickRepository.upsertCustomLick(txn, lick);
-    }
-
     for (final tuning in tuningsToWrite) {
       final custom = tuning.copyWith(isCustom: true, isDefault: false);
       await txn.insert('instrument_tunings', <String, Object?>{
@@ -864,6 +929,20 @@ class DataTransferService {
         'custom_directives',
         <String, Object?>{'name': directive},
         conflictAlgorithm: ConflictAlgorithm.ignore,
+      );
+    }
+
+    for (final source in discoverySourcesToWrite) {
+      await txn.insert(
+        'discovery_custom_sources',
+        <String, Object?>{
+          'id': source.id,
+          'name': source.name,
+          'url': source.url,
+          'kind': source.kind.id,
+          'enabled': source.enabled ? 1 : 0,
+        },
+        conflictAlgorithm: ConflictAlgorithm.replace,
       );
     }
 
@@ -895,10 +974,6 @@ class DataTransferService {
         'updated_at': nowMs,
       }, conflictAlgorithm: ConflictAlgorithm.replace);
     }
-
-    for (final lick in licksToWrite) {
-      await SqliteGuitarLickRepository.upsertCustomLick(txn, lick);
-    }
   }
 
   Future<void> _applyToFallbackRepositoriesWithRollback({
@@ -907,12 +982,14 @@ class DataTransferService {
     required List<InstrumentTuning> existingTunings,
     required List<GuitarLick> existingLicks,
     required List<String> existingDirectives,
+    required List<CustomDiscoverySourceConfig> existingDiscoverySources,
     required Map<String, String> existingSettings,
     required List<({Gig gig, String? replaceGigId})> gigsToWrite,
     required List<ChordChart> favoritesToWrite,
     required List<InstrumentTuning> tuningsToWrite,
     required List<GuitarLick> licksToWrite,
     required List<String> directivesToWrite,
+    required List<CustomDiscoverySourceConfig> discoverySourcesToWrite,
     required List<String> editorChordsToWrite,
     required Map<String, String> settingsToWrite,
     required StagedSongImport staged,
@@ -938,6 +1015,9 @@ class DataTransferService {
         await _chordProPreferencesRepository.addGlobalCustomDirective(
           directive,
         );
+      }
+      for (final source in discoverySourcesToWrite) {
+        await _discoveryCacheRepository.saveCustomSource(source);
       }
       for (final chord in editorChordsToWrite) {
         await _chordProPreferencesRepository.addChordToPalette(chord);
@@ -992,6 +1072,14 @@ class DataTransferService {
             name,
           );
         }
+      }
+      final currentDiscoverySources =
+          await _discoveryCacheRepository.loadCustomSources();
+      for (final source in currentDiscoverySources) {
+        await _discoveryCacheRepository.deleteCustomSource(source.id);
+      }
+      for (final source in existingDiscoverySources) {
+        await _discoveryCacheRepository.saveCustomSource(source);
       }
       for (final key in settingsToWrite.keys) {
         final previous = existingSettings[key];

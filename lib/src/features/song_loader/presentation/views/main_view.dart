@@ -29,6 +29,7 @@ import 'package:bandmole/l10n/generated/app_localizations.dart';
 import 'package:bandmole/l10n/app_localizations_fallback.dart';
 import 'package:bandmole/src/features/song_charts/presentation/providers/song_charts_controller.dart';
 import 'package:bandmole/src/features/song_charts/presentation/views/charts_panel_view.dart';
+import 'package:bandmole/src/features/song_discovery/presentation/views/song_discovery_view.dart';
 import 'package:bandmole/src/features/song_groups/domain/gig_song.dart';
 import 'package:bandmole/src/features/song_groups/domain/song_group_utils.dart';
 import 'package:bandmole/src/features/song_groups/presentation/providers/gigs_controller.dart';
@@ -849,6 +850,69 @@ class _MainViewState extends ConsumerState<MainView>
     return ChartsPanelView(activeSongKey: activeSongKey);
   }
 
+  List<String> _existingSubfolders() {
+    final folders = <String>{};
+    for (final song in _songs) {
+      final rel = _relativeSongPath(song);
+      final slash = rel.lastIndexOf('/');
+      if (slash > 0) {
+        final dir = rel.substring(0, slash);
+        folders.add(dir);
+      }
+    }
+    return folders.toList()..sort();
+  }
+
+  Future<void> _openSongDiscovery() async {
+    final request = SongDiscoveryRequest(
+      rootDirectory: _isRootUnavailable ? null : _rootDir,
+      existingSubfolders: _existingSubfolders(),
+    );
+    final outcome = await context.pushNamed<SongDiscoveryOutcome>(
+      AppRoutes.discover,
+      extra: request,
+    );
+    if (!mounted || outcome == null) return;
+    await _refreshAfterDataImport();
+    if (!mounted) return;
+    final matching = _songs
+        .where((s) => s.path == outcome.importedFile.path)
+        .firstOrNull;
+    final target = matching ?? outcome.importedFile;
+    final relPath = _relativeSongPath(target);
+    final segments = relPath.split('/').where((s) => s.isNotEmpty).toList();
+    final expandedChanged = <String>[];
+    if (segments.length > 1) {
+      var prefix = '';
+      for (final seg in segments.take(segments.length - 1)) {
+        prefix = prefix.isEmpty ? seg : '$prefix/$seg';
+        if (_expandedFolders.add(prefix)) {
+          expandedChanged.add(prefix);
+        }
+      }
+    }
+    setState(() => _selectedSongPath = target.path);
+    await _persistSelectedSong(target.path);
+    if (expandedChanged.isNotEmpty) {
+      await _persistExpandedFolders();
+    }
+    if (!mounted) return;
+    if (_isWideLayout) {
+      _widePanelTabController.animateTo(0);
+    } else {
+      _panelTabController.animateTo(1);
+    }
+    await ref.read(songLoaderControllerProvider.notifier).pickAndLoadSong(target);
+    if (!mounted) return;
+    final loaded = ref.read(songLoaderControllerProvider).asData?.value;
+    if (loaded != null) {
+      setState(() => _selectedSong = loaded);
+    }
+    if (outcome.action == SongDiscoveryFollowUp.openEditor) {
+      await _openEditor();
+    }
+  }
+
   Future<void> _refreshAfterDataImport() async {
     await _refreshSongs();
     if (!mounted) return;
@@ -986,6 +1050,12 @@ class _MainViewState extends ConsumerState<MainView>
             icon: const Icon(Icons.manage_search),
             onPressed: canImportMetadata ? _openMetadataImport : null,
           ),
+          IconButton(
+            key: const ValueKey<String>('toolbar_discover_songs_button'),
+            tooltip: l10n.discoverMenuLabel,
+            icon: const Icon(Icons.travel_explore_outlined),
+            onPressed: setModeActive ? null : _openSongDiscovery,
+          ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 14),
             child: VerticalDivider(
@@ -1032,6 +1102,8 @@ class _MainViewState extends ConsumerState<MainView>
                   _openEditor();
                 case 'metadata':
                   _openMetadataImport();
+                case 'discover':
+                  _openSongDiscovery();
                 case 'backup':
                   context.pushNamed(AppRoutes.dataTransfer);
                 case 'preferences':
@@ -1077,6 +1149,16 @@ class _MainViewState extends ConsumerState<MainView>
                   contentPadding: EdgeInsets.zero,
                   leading: const Icon(Icons.manage_search),
                   title: Text(l10n.metadataOpenAction),
+                ),
+              ),
+              PopupMenuItem<String>(
+                value: 'discover',
+                enabled: !setModeActive,
+                child: ListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.travel_explore_outlined),
+                  title: Text(l10n.discoverMenuLabel),
                 ),
               ),
               const PopupMenuDivider(),

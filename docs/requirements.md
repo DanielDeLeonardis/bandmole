@@ -4,10 +4,11 @@
 
 BandMole is an offline-first song management and performance application for solo musicians and bands, with the primary emphasis on an individual musician workflow. Core features remain fully usable without network access, and network-backed features degrade gracefully offline.
 
-> **Implementation status:** All six core feature areas (Songs Panel & Lyrics Performance, Song Groups, ChordPro Editor, Song Charts, MusicBrainz Metadata Import, and Data Import/Export) are implemented across Windows, Linux, Android, and Web (`com.bandmole.app`), with macOS/iOS configurations and security-scoped bookmarks in place. See [index.md](index.md) for the live feature/platform matrix, [tech_debt.md](tech_debt.md) for deferred items and known limits, and [testing_and_signoff.md](testing_and_signoff.md) for remaining external hardware/CI sign-off gates.
+> **Implementation status:** All six core feature areas (Songs Panel & Lyrics Performance, Song Groups, ChordPro Editor, Song Charts, MusicBrainz Metadata Import, and Data Import/Export) plus Extended Functionality Phases 1–7 (Cross-Platform Character Hygiene, Full ChordPro 6.101 Palettes, Smart Plain-Text Conversion, 12-Instrument Catalog & Alternate/Custom Tunings, Extended Harmony/Polychords/Full Names/Shorthand Help, Music Theory Studio & Guitar Licks, and Online ChordPro Discovery `/discover`) are implemented across Windows, Linux, Android, and Web (`com.bandmole.app`), with macOS/iOS configurations and security-scoped bookmarks in place. See [index.md](index.md) for the live feature/platform matrix, [tech_debt.md](tech_debt.md) for deferred items and known limits, and [testing_and_signoff.md](testing_and_signoff.md) for remaining external hardware/CI sign-off gates.
 
 ### Product Goals
 - Help musicians organize local lyric and ChordPro song libraries.
+- Discover, preview, clean, and safely import free online ChordPro songs (OzBCoz, public-domain/CC GitHub repos, custom JSON catalogs, and direct `.pro`/`.cho` URLs) into library subfolders while preserving offline-first operation.
 - Build, reorder, and perform gig setlists with stage-safe Set Mode locking.
 - Author, preview, outline, and safely convert plain-text songs to ChordPro 6.101.
 - Look up, generate, and favorite chord diagrams/voicings/fingerings across 12 popular instruments (Guitar 6/7-string, Bass 4/5-string, Ukulele/Baritone Ukulele, Mandolin, Banjo 5-string/Tenor, Cavaquinho, Irish Bouzouki, and Piano/Keyboard), 33 built-in alternate tunings, and user-defined 4–7 string custom tunings—complete with extended/altered chords, interactive inversion filtering, stacked polychords, plain-English full chord names, a searchable chord dropdown, an in-app shorthand help sheet, and an integrated Music Theory Studio (32 Scales & Modes, interactive Circle of Fifths, and 42 curated + custom Guitar Licks).
@@ -305,6 +306,7 @@ Enable musicians to back up, restore, and migrate their application data—eithe
   - Custom instrument tunings
   - Custom guitar licks
   - Custom directives (global)
+  - Custom online discovery sources
   - User preferences and app settings (including custom editor chord palette and selected instrument tunings)
   - Song files and metadata
 - Export generates a standard `.zip` archive containing:
