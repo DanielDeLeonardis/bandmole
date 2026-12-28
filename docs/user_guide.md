@@ -12,7 +12,7 @@
 3. [Song Performance View & Auto-Scrolling](#3-song-performance-view--auto-scrolling)
 4. [Gigs, Sets & Stage Set Mode](#4-gigs-sets--stage-set-mode)
 5. [ChordPro Editor & Plain-Text Conversion](#5-chordpro-editor--plain-text-conversion)
-6. [Chord Charts (12 Instruments, Alternate Tunings, Extended Harmony & Polychords)](#6-chord-charts-12-instruments-alternate-tunings-extended-harmony--polychords)
+6. [Music Theory Studio (Chord Charts, Scales, Circle of Fifths & Guitar Licks)](#6-music-theory-studio-chord-charts-scales-circle-of-fifths--guitar-licks)
 7. [Metadata Import (MusicBrainz)](#7-metadata-import-musicbrainz)
 8. [Find & Import ChordPro Files Online](#8-find--import-chordpro-files-online)
 9. [Preferences & Appearance](#9-preferences--appearance)
@@ -43,16 +43,19 @@ Across the top of the window is a dedicated application toolbar that stays acces
 | Document + pencil | **Edit song / Convert text** | Opens the currently selected song in the ChordPro Editor (read-only until converted for `.txt`). | Requires an open song; disabled in Set Mode |
 | Globe + magnifier | **Find songs online** | Opens `/discover` to search, preview, clean, and import free online ChordPro files into your song library. | Disabled during active Set Mode |
 | Magnifier + lines | **Import metadata** | Opens MusicBrainz Metadata Import & Review for the currently selected ChordPro song. | Requires an open ChordPro song; disabled in Set Mode |
+| PDF document icon | **Export song to PDF** | Exports the active song (with metadata, chord diagrams, clickable links, and generous section spacing) as an A4 PDF 1.4 file. | Requires an open song; disabled in Set Mode |
 | **Close set** pill | **Close set** | Exits active gig Set Mode and unlocks library/tab browsing. | **Shown only while performing a gig set** |
+| Import / Export arrows | **Backup & Restore** | Opens portable `.zip` Export / Import directly from the desktop toolbar. | Disabled during active Set Mode |
 | Sun / Moon icon | **Light / Dark mode toggle** | Switches instantly between crisp Light mode and low-glare Dark mode (persists across restarts). | Always enabled (including during Set Mode) |
-| Gear icon | **Preferences** | Opens Appearance, Backup & Restore, and Metadata Lookup settings. | Disabled during active Set Mode |
+| Gear icon | **Preferences** | Opens Appearance, Backup & Restore, Bluetooth Foot-Pedal, Online Discovery, Metadata Lookup, and About / Licenses. | Disabled during active Set Mode |
 
-> **Narrow screens (`< 600 px`):** Secondary toolbar actions (Choose folder, New song, Edit song, Import metadata, Backup & Restore, Preferences) collapse cleanly into the **`⋮` More actions** overflow menu, while the Light/Dark toggle and contextual **Close set** button remain directly accessible.
+> **Wide viewports (`>= 1100 px`):** Toolbar actions are grouped with subtle dividers and display a compact truncated **active song pill** showing the currently open song.  
+> **Narrow screens (`< 600 px`):** Secondary toolbar actions (Choose folder, New song, Edit song, Find songs online, Import metadata, Export PDF, Backup & Restore, Preferences) collapse cleanly into the **`⋮` More actions** overflow menu, while the Light/Dark toggle and contextual **Close set** button remain directly accessible.
 
 ### Wide vs. Narrow Screen Layouts
 
-- **Wide screens (`>= 960 px`, desktops & landscape tablets):** Your **Songs** panel stays docked on the left while the right pane switches between **Song**, **Gigs**, and **Charts**.
-- **Narrow screens (`< 960 px`, phones & portrait tablets):** The app switches to four full-width tabs: **Songs**, **Song**, **Gigs**, and **Charts**.
+- **Wide screens (`>= 960 px`, desktops & landscape tablets):** Your **Songs** panel stays docked on the left while the right pane switches between **Song**, **Gigs**, and **Music Theory Studio** (each with a crisp tab icon).
+- **Narrow screens (`< 960 px`, phones & portrait tablets):** The app switches to four full-width tabs: **Songs**, **Song**, **Gigs**, and **Music Theory Studio**.
 
 ![BandMole on a narrow 390x844 mobile viewport with 4 tabs and compact bottom song controls](screenshots/narrow_mobile_layout.png)
 
@@ -72,7 +75,7 @@ Extension matching is case-insensitive. Other files (such as PDFs or images) are
 1. Click **Choose song library folder** (top toolbar folder icon or the button in the empty Songs panel).
 2. Select the root directory containing your songs.
 3. The panel header displays your folder's name (hover to view the full path) and a song-count badge (e.g., `5 songs`).
-4. Click any subfolder row to expand or collapse it—BandMole remembers expanded folders and your last selected song across restarts.
+4. Click any subfolder row to expand or collapse it (each folder shows its recursive song count)—BandMole remembers expanded folders and your last selected song across restarts. ChordPro files show a musical-note icon while plain-text `.txt` files show a document icon; each row also exposes a confirmed **Delete song** trash icon (safely restricted to files inside your library root while preserving gig broken links) and, while viewing Gigs, a one-tap **Add to set** button.
 5. Type in **Search songs and folders** to filter by file or folder name. Toggle the **`aA`** button beside the search bar for case-sensitive matching, or tap the clear (`×`) icon to reset.
 
 ![Wide desktop view showing Songs panel with subfolders, search, and open Song Performance View in Dark Mode](screenshots/song_performance_dark.png)
@@ -103,11 +106,21 @@ Clicking any song opens it in the **Song** tab with formatted lyrics, metadata b
   - **Go to end (`>|`):** Jumps to the bottom of the song.
 - **SPEED (`«` / `»`):** Adjusts scroll speed from **`1`** (very slow) to **`99`** (very fast). If a song declares `{scroll_speed: N}`, BandMole applies it automatically when opened. Scroll speed controls automatically disable when the entire song already fits on one screen (and re-enable if you enlarge the text or shrink the window).
 
-### Transposing & Tap-to-Inspect Chord Popovers
+### Transposing, Inline Web Links & Tap-to-Inspect Chord Popovers
 
-While scrolling is paused, **tap any chord symbol** above the lyrics (e.g., `F`, `C7`, `A#`) to inspect its fretboard diagram in a quick popover (preferring your saved favorite shape for your active instrument) and star/unstar it without leaving the song. Tap-to-inspect is disabled during active auto-scrolling to prevent accidental popups on stage.
+- **Tap-to-Inspect Chords:** While scrolling is paused, **tap any chord symbol** above the lyrics (e.g., `F`, `C7`, `A#`) to inspect its fretboard diagram in a quick popover (preferring your saved favorite shape for your active instrument) and star/unstar it without leaving the song. Tap-to-inspect is disabled during active auto-scrolling to prevent accidental popups on stage.
+- **Clickable Inline HTTP/HTTPS Links:** ChordPro inline link markup such as `<span href="https://www.youtube.com/watch?v=...">YouTube Video</span>` or `<a href="https://...">Reference</a>` (in comments, lyrics, subtitles, or notes) renders as an underlined clickable link with an external-link icon and URL tooltip, opening in your system browser (or a new tab on Web). Only validated `http://` and `https://` URLs are made clickable. Exported PDFs also render these cleanly as blue underlined clickable PDF URI links (never raw HTML tags) with generous vertical white space between sections.
 
 ![Transposed ChordPro song (+1 semitone: E to F) showing updated Key badge and transposed chord diagrams with barre capsules](screenshots/song_transposed_and_popover.png)
+
+### Capo Calculator, Visual Stage Metronome, Foot-Pedals & PDF Export
+
+- **Capo Calculator:** Click **Capo** beside the Key controls (shown as a compact `C<n>` badge on narrow bars when a `{capo}` fret is active) to rank capo frets `0..9` by open-chord playability (for example, *"Sounding Bb → Capo 3, play G shapes"*), inspect the Open-friendly vs. Barre legend, tap any chord chip for an inline diagram preview, and sync transposition in one click.
+- **Visual Stage Metronome:** Toggle the metronome icon to display a stage bar reading `{tempo}` and `{time}` from the open song, flashing glowing Beat 1 / sub-beat LEDs with `+/-` BPM, **Tap Tempo**, outlined time-signature selector (`2/4`–`6/8`), and an optional synthesized audio click (silent by default).
+- **Bluetooth Stage Foot-Pedals:** When enabled in Preferences, a compact **Pedal** badge appears on the stage controls and configured HID keys trigger Start/Stop scrolling, 75%-viewport page nudging, and Next/Previous gig song navigation without stealing focus from dialogs or inputs.
+- **Export Song to PDF:** Click the PDF icon in the top toolbar to save a printable A4 PDF 1.4 song sheet with vector fretboard/keyboard diagrams, aligned chords over lyrics, generous section white space, and clickable URI links.
+
+![Visual Stage Metronome and Capo Calculator dialog ranking Capo 3 open G shapes for a song in Bb](screenshots/stage_capo_metronome.png)
 
 ---
 
@@ -120,18 +133,18 @@ Open the **Gigs** tab to plan performances by grouping songs into gigs and order
 ### Managing Gigs & Sets
 
 1. **Create a Gig (`+` button next to the gig dropdown):** Enter a unique **Gig Title** (uniqueness is case-insensitive with normalized whitespace), plus optional **Date**, **Start Time** (local wall-clock time), **Venue**, and **Notes**. Every new gig starts with at least one set.
-2. **Edit or Delete a Gig:** Use the pencil icon to edit gig details, or the trash icon to delete (requires confirmation; deleting a gig **never** deletes song files from disk).
+2. **Edit, Delete, or Export a Gig to PDF:** Use the pencil icon to edit gig details, the **PDF icon** to export a complete **Gig Setlist PDF booklet** (cover page, Table of Contents with exact page numbers, set dividers, and every available song), or the trash icon to delete (requires confirmation; deleting a gig **never** deletes song files from disk).
 3. **Add & Manage Sets:** Click **+ Add Set** to add named sets (unique within the gig), rename sets, delete sets (a gig always retains at least one set), or reorder sets with the up/down arrows—set numbers update automatically.
 4. **Add & Reorder Songs:**
-   - Tap the **Add to Set** icon next to any song in the Songs panel, click **+ Add to Set: \<active song\>** inside a set card, or **drag and drop** a song from the Songs panel directly into a set (on Android/iOS, long-press before dragging so scrolling isn't interrupted).
+   - Tap the **Add to Set** icon next to any song in the Songs panel, click **+ Add to Set: \<active song\>** inside the active set card, or **drag and drop** a song from the Songs panel directly into a set (on Android/iOS, long-press before dragging so scrolling isn't interrupted).
    - A song can be assigned **at most once per gig** (duplicates are blocked with a clear message).
-   - Reorder songs inside a set using the up/down arrows or drag-and-drop, or remove them with `×`.
+   - Reorder songs inside a set using the up/down arrows or drag handles, or remove them with `×`. The currently playing song row is highlighted with a play badge.
 
-### Broken Song Links & Manual Relinking
+### Broken Song Links & Heuristic Relinking
 
-Gigs store songs by **relative path** inside your library root. If a song file is moved, renamed, or deleted outside BandMole:
+Gigs store songs by **relative path** inside your library root. If a song file is moved, renamed, or deleted outside BandMole (or deleted via BandMole's confirmed delete action):
 - The gig remains fully editable and highlights the missing song in **red** with an explanatory warning icon (`!`) and its relative path.
-- Click the **Relink** icon (chain-link button) to pick a replacement song from your library, or click `×` to remove the entry.
+- Click the **Relink** icon (chain-link button) to review automatically ranked **Suggested matches** (for moved files, converted extensions, or similar filenames) or filter your full library via the search box, or click `×` to remove the entry.
 - Creating/saving a matching `.chopro` file in the ChordPro Editor automatically clears matching broken links!
 
 ![Gigs panel displaying a red broken song link with relink and remove buttons](screenshots/gig_broken_link.png)
@@ -139,7 +152,7 @@ Gigs store songs by **relative path** inside your library root. If a song file i
 ### Stage Set Mode & Contextual Close Set
 
 Tap any available song inside a gig set to enter **Set Mode**:
-- A rounded **Set Navigation Banner** appears above the lyrics displaying the gig title, set number/title, and song position (e.g., `1 of 3`), along with **Previous** and **Next** buttons that step seamlessly across set boundaries (stopping cleanly at the first and last song without wrapping).
+- A rounded **Set Navigation Banner** with a thin **setlist progress bar** appears above the lyrics displaying the gig title, set number/title, and a `Song 1 of 3` pill, along with **Previous** and **Next** buttons that step seamlessly across set boundaries (stopping cleanly at the first and last song without wrapping).
 - **Stage Lock:** While Set Mode is active, the Songs library panel and panel tabs are locked (dimmed and non-interactive, including keyboard focus and swipes) to prevent accidental taps on stage.
 - **Close set:** A highlighted **Close set** button appears in the top toolbar **only while Set Mode is active**. Click **Close set** to exit Set Mode and restore full library browsing. *(Note: The Light/Dark toggle stays usable even during Set Mode!)*
 
@@ -161,7 +174,8 @@ Open the **ChordPro Editor** from the top toolbar using **New ChordPro song** (c
 - **Live Formatted Preview:** Updates as you type, honoring your active instrument's conditional ChordPro directives (`-guitar`, `-bass`, `-ukulele`/`-uke`, user-defined selectors such as `-vocal`/`-capo`, and negated `!` selectors), Left-handed diagram mode, isolated per-song `{new_song}` headers/choruses, `{titles}` alignment, explicit `{column_break}` wide columns, and safe local `{image}` assets inside your song library.
 - **Organized Collapsible Palette Dock:** Toggle between the **Chords** tab (**In This Song**, cursor-aware enharmonic **Key Chords** for your active song's `{key}`, starred Song Charts **Favorites** for your active instrument, saved palette, `+ Custom`, and **Search chord...**) and the **Directives** tab (persisted **Recent** strip updated on tap or drag-and-drop, instant search by name/alias/description—e.g., typing `"box"` finds `comment_box`—preserved across tab switches, categorized ChordPro 6.101 tabs including *Metadata*, *Sections*, *Formatting*, *Chords & Diagrams*, *Styling & Layout*, *Delegated* ABC/LilyPond/SVG blocks, and *Custom*, plus syntax tooltips). Click the collapse chevron at the top-right of the dock to hide the palette completely (remembered across sessions and included in portable ZIP backups) while keeping keyboard shortcuts active.
 - **Section & Multi-Song Outline:** Lists directives, structural sections (`Verse`, `Chorus`, `Bridge`, `Part`, `Tab`, `Grid`, `Textblock`, `ABC`, `LilyPond`, `SVG`), and jump chips for multi-song `{new_song}` files (skipping verbatim delegated notation interiors). Use the up/down arrows (keyboard-accessible, safely bounded within each song slice) or drag handles to reorder whole sections safely in the source text.
-- **Integrated Chord Charts Picker:** Click the **grid icon** in the editor toolbar (or **Search chord...** in the Chords palette) to open Chord Charts in picker mode, search any chord for your active instrument, and click the **note icon** to insert an inline `[Chord]` or **`+`** to insert its `{define: ...}` directive directly into your song (preserving your file's line endings)!
+- **Unsaved Badge & Bottom Status Bar:** Unsaved changes display a warm-amber **Unsaved** pill (or compact amber dot on narrow screens) next to the title alongside an emphasized **Save** button with a progress spinner while writing. A slim bottom status bar reports cursor position (`Ln X, Col Y`), active `{key}`, distinct chord count, line ending (`LF`/`CRLF`), and document mode (`ChordPro` / `Read-only .txt`).
+- **Integrated Chord Charts Picker & Batch Song Chord Scanner:** Click the **grid icon** in the editor toolbar (or **Search chord...** in the Chords palette) to open Chord Charts in picker mode, search any chord for your active instrument, and click the **note icon** to insert an inline `[Chord]` or **`+`** to insert its `{define: ...}` directive directly into your song (preserving your file's line endings). Click **Add song chord charts** inside the picker to scan the active song for all used chords and insert `{define}` directives for all or selected chords in one step!
 
 ![ChordPro Editor with integrated Chord Charts picker dialog searching F6add9 (F major sixth added ninth) with inline chord and define insert actions](screenshots/editor_charts_picker.png)
 
@@ -187,21 +201,27 @@ When you open a plain-text `.txt` file in the editor:
 - Press **`Ctrl+S`** (or click **Save**) to save. If a `.chopro` file with the same name already exists when creating/converting, BandMole asks for explicit **Overwrite confirmation** before replacing it.
 - Press **`Esc`** (or the Back arrow) to exit. If you have unsaved edits, BandMole prompts **Save**, **Discard**, or **Cancel** (returning focus to your edits).
 
+### Changing Song Key (Permanent Source Transposition)
+
+When editing a ChordPro song (disabled on read-only `.txt` files until converted), click **Change key** (musical note icon in the editor toolbar, or `More actions` → **Change key** on narrow screens) to permanently transpose the song's written key (for example, `Bb` → `G`):
+- **Requires `{key: ...}`:** BandMole reads the active song's `{key: ...}` (or `{meta: key ...}`) directive (scoped to the cursor's song slice in multi-song `{new_song}` files). If no valid key directive is present, BandMole prompts you cleanly and offers a one-tap **Insert key directive** button rather than guessing your starting key.
+- **Preview & Apply:** Choose the new key in the dropdown (preserving Major/Minor quality and offering enharmonic options like `F#` / `Gb`), inspect the calculated semitone shift and chord/definition counts, and click **Change Key** to update `{key}`, all inline `[Chord]` tokens (with target-key sharp/flat spelling), and `{define}`/`{chord}` directives while preserving comments, `[*annotation]` markers, `{start_of_tab}`, delegated ABC/LilyPond/SVG blocks, UTF-8 BOM, and line endings. Changes stay unsaved in the editor buffer until you press **Save**.
+
 ### Checking & Repairing Cross-Platform Characters
 
-Song files imported from older editors or word processors can contain UTF-16LE/UTF-16BE encodings, invalid Windows-1252 bytes, unrecoverable `U+FFFD` replacement symbols, invisible zero-width characters, full-width brackets/braces (`［］｛｝：`), smart quotes, typographic dashes, Unicode `♯`/`♭` inside ChordPro chords or `{key}`/`{define}`/`{chord}` directives, or mixed / classic-Mac (`\r`) line endings that break rendering across devices.
+Song files imported from older editors or word processors can contain UTF-16LE/UTF-16BE encodings, invalid Windows-1252 bytes, unrecoverable `U+FFFD` replacement symbols, invisible zero-width characters, full-width brackets/braces (`［］｛｝：`), smart quotes, typographic dashes, Unicode `♯`/`♭` inside ChordPro chords or `{key}`/`{define}`/`{chord}` directives, mixed / classic-Mac (`\r`) line endings, or trailing spaces and tabs at the end of lines that break rendering or create noisy formatting across devices.
 
 - **Automatic Notice in Performance View:** When an open song (outside Set Mode) has malformed encoding or blocking/syntax-breaking characters, BandMole shows an **Inspect & Fix Characters** banner above the song without altering your file. Clicking it opens the song in the editor with the inspection dialog ready.
 - **On-Demand Check in the Editor:** Click the **Check characters** icon in the editor toolbar (or `More actions` → **Check characters** on narrow screens) to inspect the current buffer.
-- **Guided Confirmation:** Issues are grouped by category (*Encoding & Corrupt Bytes*, *Syntax-Breaking & Invisible Characters*, *Typography & Font Portability*, *Line Endings*) with per-category toggle checkboxes, exact line/column locations, code points, highlighted visible markers (such as `[ZWSP]`, `[NBSP]`, `[CR]`, and `[U+0007]`), a **Jump to line** icon to focus that line in the editor, and inline custom replacement inputs for unrecoverable `U+FFFD` / unmapped bytes. Toggle individual checkboxes or categories, use **Select all safe fixes** or **Clear selection**, then click **Apply selected** (updating the editor buffer so you can review and save) or **Cancel** (leaving your text untouched). Unchecked mixed/legacy line endings stay preserved on save. For plain-text `.txt` files, applying character fixes lets you either **Save** the repaired `.txt` file directly without converting, or click **Convert to ChordPro** afterwards to save a separate `.chopro` file.
+- **Guided Confirmation:** Issues are grouped by category (*Encoding & Corrupt Bytes*, *Syntax-Breaking & Invisible Characters*, *Typography & Font Portability*, *Line Endings*) with per-category toggle checkboxes, exact line/column locations, code points, highlighted visible markers (such as `[ZWSP]`, `[NBSP]`, `[CR]`, `[SPACE×3]`, `[TAB]`, and `[U+0007]`), a **Jump to line** icon to focus that line in the editor, and inline custom replacement inputs for unrecoverable `U+FFFD` / unmapped bytes. Toggle individual checkboxes or categories, use **Select all safe fixes** or **Clear selection**, then click **Apply selected** (updating the editor buffer so you can review and save) or **Cancel** (leaving your text untouched). Unchecked mixed/legacy line endings stay preserved on save. For plain-text `.txt` files, applying character fixes lets you either **Save** the repaired `.txt` file directly without converting, or click **Convert to ChordPro** afterwards to save a separate `.chopro` file.
 
 ![Character Compatibility Check dialog highlighting full-width delimiters, zero-width space markers, Unicode sharp accidentals, and smart quotes with per-category toggles](screenshots/character_compatibility_dialog.png)
 
 ---
 
-## 6. Chord Charts (12 Instruments, Alternate Tunings, Extended Harmony & Polychords)
+## 6. Music Theory Studio (Chord Charts, Scales, Circle of Fifths & Guitar Licks)
 
-Open the **Charts** tab (or press the grid icon inside the ChordPro Editor) to search diagrams, voicings, and fingerings across **12 instruments** and **33+ tunings**.
+Open the **Music Theory Studio** tab (or press the grid icon inside the ChordPro Editor) to search diagrams, voicings, and fingerings across **12 instruments** and **33+ tunings**, explore scales and modes, inspect key signatures on the Circle of Fifths, and practice transposable guitar licks.
 
 ![Chord Charts showing Theory Studio tabs, Guitar Standard tuning, G7 (G dominant seventh) Built-in and Generated voicings, Inversion filters, and Shorthand Help](screenshots/chord_charts.png)
 
@@ -217,7 +237,7 @@ Open the **Charts** tab (or press the grid icon inside the ChordPro Editor) to s
    - Enter pipe notation (`Upper|Lower`, e.g., `D|C`, `F#m|G`, `Eb|C7`) to generate stacked **Polychord** voicings on both Keyboard and Fretted instruments with explicit **Upper** and **Lower** chord tone labels.
 4. **Filter Aspects:** View **All** details together or isolate **Diagrams**, **Voicings** (exact notes & intervals), or **Fingerings** (frets, fingers, barre frets, and fret span).
 5. **Built-in & Generated Ranking:** Cards display whether each voicing is **Built-in** or dynamically **Generated**, plus **Difficulty** (`Easy`, `Intermediate`, `Advanced`) and a **Match %** confidence score.
-6. **Left-Handed Mode:** Toggle **Left-handed** to mirror fretboard diagrams horizontally across **Charts**, **ChordPro Editor Preview**, and **Song Performance View** (persisted across restarts).
+6. **Offline Audio Preview & Left-Handed Mode:** Click the speaker icon on any chord card, scale, or guitar lick to hear a synthesized offline audio preview (the icon highlights and switches to a **Stop** icon while playing so you can stop playback anytime; gracefully disabled on platforms without audio output). Toggle **Left-handed** on fretted instruments to mirror fretboard diagrams horizontally across **Music Theory Studio**, **ChordPro Editor Preview**, and **Song Performance View** (persisted across restarts).
 7. **Favorites & Copy `{define}`:**
    - Click the **Star** icon on any card to save it as a favorite (persisted per instrument, tuning, and chord name).
    - Toggle **Favorites** to browse your saved charts (non-standard tunings display a tuning badge on the card), switch on **All instruments** to browse favorites across all 12 instruments together, or tap **All voicings** on a favorite card to jump back to all search shapes for that chord.
@@ -225,19 +245,19 @@ Open the **Charts** tab (or press the grid icon inside the ChordPro Editor) to s
 
 ![Ukulele Chord Charts in Left-handed mode showing mirrored A-E-C-G string order and G7 open and barre chord shapes](screenshots/charts_ukulele_lefthanded.png)
 
-### Music Theory Studio: Scales & Modes, Circle of Fifths & Guitar Licks
+### Scales & Modes, Circle of Fifths & Guitar Licks
 
-Outside the ChordPro Editor's inline chord picker, the top of **Charts** includes a 4-mode switcher (**Chords** | **Scales & Modes** | **Circle of Fifths** | **Licks**):
+Outside the ChordPro Editor's inline chord picker, the top of **Music Theory Studio** includes a 4-mode switcher (**Chords** | **Scales & Modes** | **Circle of Fifths** | **Licks**):
 
 1. **Scales & Modes:**
-   - Pick any root (`C`..`B`, with a **Flats (♭)** enharmonic toggle) and browse **32 scales** across **Diatonic & Core**, **Modes** (all 7 Major modes plus Harmonic/Melodic Minor modes), and **Synthetic & World** families via family filter chips or search.
+   - Pick any root (`C`..`B`, with a **Flats (♭)** enharmonic toggle) and browse **32 scales** across **Diatonic & Core**, **Modes** (all 7 Major modes plus Harmonic/Melodic Minor modes), and **Synthetic & World** families via family filter chips or search. Click the **`?`** (**Scales & Modes help**) button anytime for a searchable, categorized guide explaining Diatonic & Core, Modes, Synthetic & World, Parallel vs. Relative comparison, Characteristic intervals, Notes vs. Degrees, Position Boxes 1–5, Flats spelling, and Diatonic Chords.
    - Toggle **Parallel vs. Relative** comparison to view the parent key signature, characteristic interval badges (such as `#4` for Lydian or `6` for Dorian), and mood/genre guidance.
    - Switch between **Notes** and **Degrees** (`1 b3 4 b5 5 b7`), filter fretted instruments by **Full Neck (`0–15`)** or **Box 1–5** (honoring your active instrument, alternate/custom tuning, 5-string banjo short drone capo, and **Left-handed** mirroring) or view the Piano keyboard scale strip, and tap any triad or **7th chord** in the **Diatonic Chords Bar** to jump straight to its diagram in **Chords**.
 
 ![Scales and Modes studio showing C Major (Ionian) with Parallel/Relative comparison, Notes/Degrees toggle, Position Box filters, and full-neck horizontal fretboard](screenshots/scales_modes.png)
 
 2. **Circle of Fifths & Key Signatures:**
-   - Tap any sector on the outer **Major** or inner **Relative Minor** wheel—or use the keyboard-accessible ring and sector chips—to inspect the pure vector treble key signature staff, exact sharps/flats, closely related modulation keys (Dominant, Subdominant, Relative, Parallel), common chord progressions, and all **7 clickable diatonic chords** (jumping directly to **Chords**).
+   - Tap any sector on the outer **Major** or inner **Relative Minor** wheel—or use the keyboard-accessible ring and sector chips—to inspect the pure vector treble key signature staff, exact sharps/flats, closely related modulation keys (Dominant, Subdominant, Relative, Parallel), common chord progressions, and all **7 clickable diatonic chords** (jumping directly to **Chords**). Click the **`?`** (**Circle of Fifths help**) button at the top-right of the wheel card for a searchable, categorized guide explaining fifths/fourths movement, key signatures, Major/Relative Minor rings, Dominant, Subdominant, Relative/Parallel keys, Enharmonic keys, Roman numerals, Progressions, and Sync with Open Song.
    - On enharmonic sectors (**B/Cb**, **F#/Gb**, **Db/C#**), click the **Switch to …** chip to flip between sharp and flat key signatures (for example, `F# Major` 6 sharps ↔ `Gb Major` 6 flats).
    - When a song with `{key}` is open in performance view, click **Sync with Open Song** to jump straight to its active key and enharmonic spelling (including current transposition!).
 
@@ -260,7 +280,7 @@ Open **Import Metadata** from the top toolbar (when a ChordPro song is open) or 
 ### Reviewing & Applying Metadata Safely
 
 1. **Search Query:** BandMole can pre-fill Song Title and Artist from the filename (controlled in Preferences, or on demand via **Fill from filename**). Edit the query fields if needed and click **Search MusicBrainz** (or **Refresh** to bypass the local cache).
-2. **Select Match & Release:** Pick the matching recording from **Matches**, and if multiple releases exist, choose the desired album/year in the **Release** dropdown. Switching releases updates only `Album` and `Year`—your manual edits on other fields are preserved!
+2. **Select Match & Release (Original Studio Album First):** Pick the matching recording from **Matches**. BandMole ranks MusicBrainz releases using `release-group` types to prefer the **original official studio album** (earliest edition ahead of compilations, live albums, remasters, singles, and soundtracks) and displays concise release-type labels (`Album`, `Compilation`, `Live`, `Single`, etc.) in the **Release** dropdown. Switching releases updates only `Album` and `Year`—your manual edits on other fields are preserved!
 3. **Mandatory Review & Overwrite Protection:**
    - Nothing is ever written automatically.
    - By default (**Missing fields only**), only currently missing directives are checked (`Fill missing` badge). Existing directives in your song remain unchecked and protected unless you explicitly toggle **Allow overwriting existing fields** or check an individual field.
@@ -301,6 +321,7 @@ Open **Preferences** from the gear icon in the top toolbar (or `More actions` �
 
 - **Appearance — Dark mode:** Switches between Light and Dark mode (stays synchronized with the top toolbar sun/moon toggle).
 - **Backup & Restore (Import / Export):** Click **Import or Export Data** to launch the portable `.zip` Backup & Restore screen.
+- **Bluetooth Stage Foot-Pedal:** Enable HID foot-pedal shortcuts (AirTurn, PageFlip, Donner), pick a quick preset (**AirTurn / PageFlip** or **Setlist Arrows**), or assign individual keys for Start/Stop scrolling, Scroll page down/up, and Next/Previous gig song (persisted in SQLite/Web settings and included in portable `.zip` backups).
 - **Online Song Discovery:** Add custom **GitHub (`owner/repo`)** or **JSON catalog manifest URL** sources, remove custom sources, or click **Clear discovery cache** to drop cached online song indexes.
 - **Metadata Lookup (MusicBrainz):**
   - **Use filename to pre-fill search** — automatically parses `Artist - Title` filenames when opening Metadata Import.
@@ -308,6 +329,7 @@ Open **Preferences** from the gear icon in the top toolbar (or `More actions` �
   - **Multiple releases** — choose **Ask me**, **Earliest release**, or **Best official match**.
   - **When no confident match is found** — choose **Allow manual editing** or **Show message only**.
   - **Clear cache** — removes all cached MusicBrainz search and work-credits entries from local storage.
+- **About BandMole & Open-Source Licenses:** Displays the BandMole mascot badge, app version (`Version 1.0.0`), license & copyright notice (`License: GNU AGPL-3.0-or-later — Copyright (C) 2026 Daniel De Leonardis`), MusicBrainz/ChordPro attributions, and an **Open-source licenses** button listing both BandMole's full GNU AGPL-3.0-or-later license and all third-party package licenses.
 
 ---
 
@@ -317,9 +339,9 @@ BandMole packages full or selective backups into portable `.zip` archives (schem
 
 ### Exporting a Backup
 
-1. Open **Preferences → Import or Export Data** (or `More actions → Backup & Restore` on narrow screens).
+1. Open **Backup & Restore** from the desktop top toolbar, **Preferences → Import or Export Data**, or `More actions → Backup & Restore` on narrow screens.
 2. On the **Export** tab, use **Select all** / **Clear all**, or expand any category (**Gigs & Sets**, **Favorite Chord Charts**, **Custom Tunings**, **Custom Guitar Licks**, **Custom Directives**, **Online Discovery Sources**, **Settings & Preferences**, **Song Files**) to choose individual items.
-3. Click **Export to ZIP** and pick a save destination (default filename is UTC-dated, e.g., `bandmole_backup_2026-12-16.zip`; on Web, the browser downloads the `.zip` directly).
+3. Click **Export to ZIP** in the pinned bottom action bar (which displays a live selected-item count) and pick a save destination (default filename is UTC-dated, e.g., `bandmole_backup_2026-12-28.zip`; on Web, the browser downloads the `.zip` directly).
 
 ![Backup & Restore Export tab showing all 8 category selection checkboxes and Export to ZIP button](screenshots/data_transfer.png)
 

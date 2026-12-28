@@ -9,7 +9,9 @@ import 'package:bandmole/src/features/song_discovery/presentation/providers/disc
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 final discoveryHttpClientProvider = Provider<DiscoveryHttpClient>((ref) {
-  return DiscoveryHttpClient();
+  final client = DiscoveryHttpClient();
+  ref.onDispose(client.close);
+  return client;
 });
 
 final discoveryServiceProvider = Provider<DiscoveryService>((ref) {

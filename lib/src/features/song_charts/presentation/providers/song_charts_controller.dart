@@ -518,15 +518,27 @@ class SongChartsController extends Notifier<SongChartsState> {
       instrument: chart.instrument,
       tuning: targetTuning,
     );
+    final updatedSelectedTunings = Map<String, String>.from(
+      state.selectedTuningIds,
+    )..[chart.instrument.id] = targetTuning.id;
     state = state.copyWith(
       instrument: chart.instrument,
       activeTuning: targetTuning,
+      selectedTuningIds: updatedSelectedTunings,
       query: chart.chordName,
       inversionFilter: ChordInversionFilter.all,
       searchResult: result,
       showFavoritesOnly: false,
       showAllInstrumentsFavorites: false,
     );
+    try {
+      final settings = ref.read(appSettingsRepositoryProvider);
+      await settings.setString(instrumentPrefKey, chart.instrument.id);
+      await settings.setString(
+        selectedTuningsPrefKey,
+        jsonEncode(updatedSelectedTunings),
+      );
+    } catch (_) {}
     await loadFavorites(repository: repository);
   }
 

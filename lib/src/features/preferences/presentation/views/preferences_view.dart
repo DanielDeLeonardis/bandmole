@@ -1,11 +1,13 @@
 import 'package:bandmole/l10n/app_localizations_fallback.dart';
 import 'package:bandmole/l10n/generated/app_localizations.dart';
+import 'package:bandmole/src/core/widgets/bandmole_splash_screen.dart';
 import 'package:bandmole/src/features/data_transfer/presentation/views/data_transfer_view.dart';
 import 'package:bandmole/src/features/metadata/domain/metadata_preferences.dart';
 import 'package:bandmole/src/features/metadata/presentation/providers/metadata_cache_provider.dart';
 import 'package:bandmole/src/features/metadata/presentation/providers/metadata_preferences_provider.dart';
 import 'package:bandmole/src/features/preferences/domain/app_themes.dart';
 import 'package:bandmole/src/features/preferences/presentation/providers/app_themes_provider.dart';
+import 'package:bandmole/src/features/preferences/presentation/widgets/pedal_preferences_card.dart';
 import 'package:bandmole/src/features/song_discovery/presentation/widgets/discovery_preferences_card.dart';
 import 'package:bandmole/src/navigation/app_routes.dart';
 import 'package:flutter/material.dart';
@@ -31,73 +33,85 @@ class PreferenceView extends ConsumerWidget {
         Brightness.dark;
     final theme = Theme.of(context);
 
-    final releaseDropdown = DropdownButtonFormField<MetadataReleaseSelectionMode>(
-      key: const ValueKey<String>('pref_metadata_release_selection'),
-      initialValue: metadataPrefs.releaseSelectionMode,
-      isExpanded: true,
+    final releaseDropdown = InputDecorator(
       decoration: InputDecoration(
         labelText: l10n.metadataPrefsReleaseSelection,
         border: const OutlineInputBorder(),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
       ),
-      items: <DropdownMenuItem<MetadataReleaseSelectionMode>>[
-        DropdownMenuItem(
-          value: MetadataReleaseSelectionMode.ask,
-          child: Text(
-            l10n.metadataPrefsReleaseAsk,
-            overflow: TextOverflow.ellipsis,
-          ),
+      child: DropdownButtonHideUnderline(
+        child: DropdownButton<MetadataReleaseSelectionMode>(
+          key: const ValueKey<String>('pref_metadata_release_selection'),
+          value: metadataPrefs.releaseSelectionMode,
+          isExpanded: true,
+          isDense: true,
+          items: <DropdownMenuItem<MetadataReleaseSelectionMode>>[
+            DropdownMenuItem(
+              value: MetadataReleaseSelectionMode.ask,
+              child: Text(
+                l10n.metadataPrefsReleaseAsk,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            DropdownMenuItem(
+              value: MetadataReleaseSelectionMode.autoEarliest,
+              child: Text(
+                l10n.metadataPrefsReleaseEarliest,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            DropdownMenuItem(
+              value: MetadataReleaseSelectionMode.autoBestMatch,
+              child: Text(
+                l10n.metadataPrefsReleaseBest,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
+          onChanged: (mode) {
+            if (mode != null) {
+              metadataController.setReleaseSelectionMode(mode);
+            }
+          },
         ),
-        DropdownMenuItem(
-          value: MetadataReleaseSelectionMode.autoEarliest,
-          child: Text(
-            l10n.metadataPrefsReleaseEarliest,
-            overflow: TextOverflow.ellipsis,
-          ),
-        ),
-        DropdownMenuItem(
-          value: MetadataReleaseSelectionMode.autoBestMatch,
-          child: Text(
-            l10n.metadataPrefsReleaseBest,
-            overflow: TextOverflow.ellipsis,
-          ),
-        ),
-      ],
-      onChanged: (mode) {
-        if (mode != null) {
-          metadataController.setReleaseSelectionMode(mode);
-        }
-      },
+      ),
     );
 
-    final noMatchDropdown = DropdownButtonFormField<MetadataNoMatchBehavior>(
-      key: const ValueKey<String>('pref_metadata_no_match_behavior'),
-      initialValue: metadataPrefs.noMatchBehavior,
-      isExpanded: true,
+    final noMatchDropdown = InputDecorator(
       decoration: InputDecoration(
         labelText: l10n.metadataPrefsNoMatchBehavior,
         border: const OutlineInputBorder(),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
       ),
-      items: <DropdownMenuItem<MetadataNoMatchBehavior>>[
-        DropdownMenuItem(
-          value: MetadataNoMatchBehavior.allowManualEdit,
-          child: Text(
-            l10n.metadataPrefsNoMatchManual,
-            overflow: TextOverflow.ellipsis,
-          ),
+      child: DropdownButtonHideUnderline(
+        child: DropdownButton<MetadataNoMatchBehavior>(
+          key: const ValueKey<String>('pref_metadata_no_match_behavior'),
+          value: metadataPrefs.noMatchBehavior,
+          isExpanded: true,
+          isDense: true,
+          items: <DropdownMenuItem<MetadataNoMatchBehavior>>[
+            DropdownMenuItem(
+              value: MetadataNoMatchBehavior.allowManualEdit,
+              child: Text(
+                l10n.metadataPrefsNoMatchManual,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            DropdownMenuItem(
+              value: MetadataNoMatchBehavior.showMessageOnly,
+              child: Text(
+                l10n.metadataPrefsNoMatchMessageOnly,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
+          onChanged: (behavior) {
+            if (behavior != null) {
+              metadataController.setNoMatchBehavior(behavior);
+            }
+          },
         ),
-        DropdownMenuItem(
-          value: MetadataNoMatchBehavior.showMessageOnly,
-          child: Text(
-            l10n.metadataPrefsNoMatchMessageOnly,
-            overflow: TextOverflow.ellipsis,
-          ),
-        ),
-      ],
-      onChanged: (behavior) {
-        if (behavior != null) {
-          metadataController.setNoMatchBehavior(behavior);
-        }
-      },
+      ),
     );
 
     return CallbackShortcuts(
@@ -293,6 +307,99 @@ class PreferenceView extends ConsumerWidget {
                   ),
                   const SizedBox(height: 8),
                   DiscoveryPreferencesCard(l10n: l10n),
+                  const SizedBox(height: 20),
+                  PedalPreferencesCard(l10n: l10n),
+                  const SizedBox(height: 20),
+                  Text(
+                    l10n.aboutBandMoleHeading,
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      color: theme.colorScheme.primary,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Card(
+                    key: const ValueKey<String>('pref_about_card'),
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              const BandMoleBrandBadge(size: 44),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      l10n.appTitle,
+                                      style: theme.textTheme.titleMedium
+                                          ?.copyWith(
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                    ),
+                                    Text(
+                                      l10n.aboutBandMoleVersion('1.0.0'),
+                                      style: theme.textTheme.bodySmall
+                                          ?.copyWith(
+                                            color: theme.colorScheme.primary,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              OutlinedButton.icon(
+                                key: const ValueKey<String>(
+                                  'pref_view_licenses_button',
+                                ),
+                                onPressed: () => showLicensePage(
+                                  context: context,
+                                  applicationName: l10n.appTitle,
+                                  applicationVersion: '1.0.0',
+                                  applicationLegalese:
+                                      l10n.aboutBandMoleLegalese,
+                                  applicationIcon: const Padding(
+                                    padding: EdgeInsets.all(8),
+                                    child: BandMoleBrandBadge(size: 48),
+                                  ),
+                                ),
+                                icon: const Icon(
+                                  Icons.description_outlined,
+                                  size: 16,
+                                ),
+                                label: Text(l10n.aboutBandMoleLicenses),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 10),
+                          Text(
+                            l10n.aboutBandMoleSummary,
+                            style: theme.textTheme.bodySmall,
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            l10n.aboutBandMoleLicense,
+                            key: const ValueKey<String>(
+                              'pref_about_license_text',
+                            ),
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            l10n.aboutBandMoleAttribution,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                 ],
               ),
             ),

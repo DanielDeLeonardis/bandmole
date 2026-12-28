@@ -137,6 +137,11 @@ class _MemoryEditorPrefs implements ChordProPreferencesRepository {
   }
 
   @override
+  Future<void> removeChordFromPalette(String chord) async {
+    palette.remove(chord);
+  }
+
+  @override
   Future<void> setHintDismissed(bool dismissed) async {}
 }
 
@@ -421,9 +426,12 @@ void main() {
 
     // Toggle metadata preferences and clear cache.
     await tester.scrollUntilVisible(
-      find.byKey(const ValueKey<String>('pref_metadata_clear_cache')),
+      find.byKey(const ValueKey<String>('pref_metadata_filename_matching')),
       200,
     );
+    await tester.ensureVisible(
+      find.byKey(const ValueKey<String>('pref_metadata_filename_matching')),
+    );
     await tester.tap(
       find.byKey(const ValueKey<String>('pref_metadata_filename_matching')),
     );
@@ -432,22 +440,43 @@ void main() {
       find.byKey(const ValueKey<String>('pref_metadata_filename_matching')),
     );
     await tester.pumpAndSettle();
+    await tester.ensureVisible(
+      find.byKey(const ValueKey<String>('pref_metadata_auto_lookup')),
+    );
     await tester.tap(find.byKey(const ValueKey<String>('pref_metadata_auto_lookup')));
     await tester.pumpAndSettle();
 
-    await tester.tap(
-      find.byKey(const ValueKey<String>('pref_metadata_release_selection')),
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey<String>('pref_metadata_clear_cache')),
+      200,
     );
+
+    final releaseDropdown = find.byKey(
+      const ValueKey<String>('pref_metadata_release_selection'),
+    );
+    await tester.ensureVisible(releaseDropdown);
+    await tester.pumpAndSettle();
+    await tester.tap(releaseDropdown);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Automatically pick earliest release').last);
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byKey(const ValueKey<String>('pref_metadata_no_match_behavior')));
+    final noMatchDropdown = find.byKey(
+      const ValueKey<String>('pref_metadata_no_match_behavior'),
+    );
+    await tester.ensureVisible(noMatchDropdown);
+    await tester.pumpAndSettle();
+    await tester.tap(noMatchDropdown);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Show no-match message only').last);
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byKey(const ValueKey<String>('pref_metadata_clear_cache')));
+    final clearCacheButton = find.byKey(
+      const ValueKey<String>('pref_metadata_clear_cache'),
+    );
+    await tester.ensureVisible(clearCacheButton);
+    await tester.pumpAndSettle();
+    await tester.tap(clearCacheButton);
     await tester.pumpAndSettle();
     expect(cache.store, isEmpty);
     expect(find.text('Metadata lookup cache cleared.'), findsOneWidget);

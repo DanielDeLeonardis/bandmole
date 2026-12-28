@@ -1,5 +1,8 @@
 import 'package:bandmole/l10n/app_localizations_fallback.dart';
 import 'package:bandmole/l10n/generated/app_localizations.dart';
+import 'package:bandmole/src/core/providers/pdf_file_saver_provider.dart';
+import 'package:bandmole/src/features/data_transfer/domain/bandmole_pdf_exporter.dart';
+import 'package:bandmole/src/features/song_charts/presentation/providers/song_charts_controller.dart';
 import 'package:bandmole/src/features/song_groups/domain/gig.dart';
 import 'package:bandmole/src/features/song_groups/domain/gig_song.dart';
 import 'package:bandmole/src/features/song_groups/domain/song_group_utils.dart';
@@ -12,6 +15,7 @@ import 'package:bandmole/src/features/song_groups/presentation/widgets/set_edito
 import 'package:bandmole/src/features/song_groups/presentation/widgets/song_relink_dialog.dart';
 import 'package:bandmole/src/features/song_loader/domain/song_file.dart';
 import 'package:bandmole/src/features/song_loader/domain/song_path_utils.dart';
+import 'package:bandmole/src/features/song_loader/presentation/providers/song_repository_provider.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -49,6 +53,7 @@ class _GigsPanelViewState extends ConsumerState<GigsPanelView> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
       ref
           .read(gigsControllerProvider.notifier)
           .loadGigs(
@@ -89,6 +94,7 @@ class _GigsPanelViewState extends ConsumerState<GigsPanelView> {
   }
 
   void _showErrorSnackBar(SongGroupException exception) {
+    if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(songGroupErrorMessage(_l10n, exception)),
@@ -103,20 +109,19 @@ class _GigsPanelViewState extends ConsumerState<GigsPanelView> {
       builder: (context) => const GigEditorDialog(),
     );
 
-    if (result != null) {
-      try {
-        await ref
-            .read(gigsControllerProvider.notifier)
-            .createGig(
-              title: result['title'] as String,
-              date: result['date'] as DateTime?,
-              venue: result['venue'] as String?,
-              notes: result['notes'] as String?,
-              startTime: result['startTime'] as String?,
-            );
-      } on SongGroupException catch (e) {
-        _showErrorSnackBar(e);
-      }
+    if (!mounted || result == null) return;
+    try {
+      await ref
+          .read(gigsControllerProvider.notifier)
+          .createGig(
+            title: result['title'] as String,
+            date: result['date'] as DateTime?,
+            venue: result['venue'] as String?,
+            notes: result['notes'] as String?,
+            startTime: result['startTime'] as String?,
+          );
+    } on SongGroupException catch (e) {
+      _showErrorSnackBar(e);
     }
   }
 
@@ -126,23 +131,22 @@ class _GigsPanelViewState extends ConsumerState<GigsPanelView> {
       builder: (context) => GigEditorDialog(existingGig: gig),
     );
 
-    if (result != null) {
-      try {
-        final updated = gig.copyWith(
-          title: result['title'] as String,
-          date: result['date'] as DateTime?,
-          venue: result['venue'] as String?,
-          notes: result['notes'] as String?,
-          startTime: result['startTime'] as String?,
-          clearDate: result['date'] == null,
-          clearVenue: result['venue'] == null,
-          clearNotes: result['notes'] == null,
-          clearStartTime: result['startTime'] == null,
-        );
-        await ref.read(gigsControllerProvider.notifier).updateGig(updated);
-      } on SongGroupException catch (e) {
-        _showErrorSnackBar(e);
-      }
+    if (!mounted || result == null) return;
+    try {
+      final updated = gig.copyWith(
+        title: result['title'] as String,
+        date: result['date'] as DateTime?,
+        venue: result['venue'] as String?,
+        notes: result['notes'] as String?,
+        startTime: result['startTime'] as String?,
+        clearDate: result['date'] == null,
+        clearVenue: result['venue'] == null,
+        clearNotes: result['notes'] == null,
+        clearStartTime: result['startTime'] == null,
+      );
+      await ref.read(gigsControllerProvider.notifier).updateGig(updated);
+    } on SongGroupException catch (e) {
+      _showErrorSnackBar(e);
     }
   }
 
@@ -152,8 +156,76 @@ class _GigsPanelViewState extends ConsumerState<GigsPanelView> {
       builder: (context) => GigDeleteDialog(gig: gig),
     );
 
-    if (confirmed == true) {
-      await ref.read(gigsControllerProvider.notifier).deleteGig(gig.id);
+    if (!mounted || confirmed != true) return;
+    await ref.read(gigsControllerProvider.notifier).deleteGig(gig.id);
+  }
+
+  Future<void> _exportGigPdf(Gig gig) async {
+    final l10n = _l10n;
+    final repo = ref.read(songRepositoryProvider);
+    final contents = <String, String>{};
+    for (final set in gig.sets) {
+      for (final gigSong in set.songs) {
+        final match = widget.librarySongs
+            .where(
+              (f) => SongGroupUtils.arePathsEqual(
+                _relativeSongPath(f),
+                gigSong.relativePath,
+              ),
+            )
+            .firstOrNull;
+        if (match == null) continue;
+        try {
+          final loaded = await repo.loadSong(match);
+          if (loaded.text != null) {
+            contents[gigSong.relativePath] = loaded.text!;
+          }
+        } catch (_) {}
+      }
+    }
+
+    if (!mounted) return;
+    if (contents.isEmpty) {
+      ScaffoldMessenger.of(context)
+        ..clearSnackBars()
+        ..showSnackBar(SnackBar(content: Text(l10n.pdfExportNoSongsInGig)));
+      return;
+    }
+
+    try {
+      final chartsState = ref.read(songChartsControllerProvider);
+      final pdfBytes = BandMolePdfExporter.exportGigSetlist(
+        gig: gig,
+        songContentsByRelativePath: contents,
+        leftHanded: chartsState.leftHanded,
+        activeInstrument: chartsState.instrument.id,
+      );
+      final safeName = gig.title
+          .trim()
+          .replaceAll(RegExp(r'[<>:"/\\|?*\x00-\x1F]+'), '_')
+          .replaceAll(RegExp(r'\s+'), '_');
+      final result = await ref
+          .read(pdfFileSaverProvider)
+          .savePdf(
+            bytes: pdfBytes,
+            suggestedFileName:
+                '${safeName.isEmpty ? 'bandmole_setlist' : safeName}.pdf',
+            dialogTitle: l10n.pdfExportGigAction,
+          );
+      if (!mounted || result == null) return;
+      final message = result.isWebDownload
+          ? l10n.pdfExportWebSuccess(result.fileName)
+          : l10n.pdfExportSuccess(result.savedPath ?? result.fileName);
+      ScaffoldMessenger.of(context)
+        ..clearSnackBars()
+        ..showSnackBar(SnackBar(content: Text(message)));
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..clearSnackBars()
+        ..showSnackBar(
+          SnackBar(content: Text(l10n.pdfExportFailed(error.toString()))),
+        );
     }
   }
 
@@ -165,12 +237,11 @@ class _GigsPanelViewState extends ConsumerState<GigsPanelView> {
       ),
     );
 
-    if (title != null) {
-      try {
-        await ref.read(gigsControllerProvider.notifier).addSet(gig.id, title);
-      } on SongGroupException catch (e) {
-        _showErrorSnackBar(e);
-      }
+    if (!mounted || title == null) return;
+    try {
+      await ref.read(gigsControllerProvider.notifier).addSet(gig.id, title);
+    } on SongGroupException catch (e) {
+      _showErrorSnackBar(e);
     }
   }
 
@@ -186,14 +257,13 @@ class _GigsPanelViewState extends ConsumerState<GigsPanelView> {
           SetEditorDialog(existingSet: set, otherSetTitles: otherTitles),
     );
 
-    if (title != null) {
-      try {
-        await ref
-            .read(gigsControllerProvider.notifier)
-            .renameSet(gig.id, set.id, title);
-      } on SongGroupException catch (e) {
-        _showErrorSnackBar(e);
-      }
+    if (!mounted || title == null) return;
+    try {
+      await ref
+          .read(gigsControllerProvider.notifier)
+          .renameSet(gig.id, set.id, title);
+    } on SongGroupException catch (e) {
+      _showErrorSnackBar(e);
     }
   }
 
@@ -231,21 +301,20 @@ class _GigsPanelViewState extends ConsumerState<GigsPanelView> {
       ),
     );
 
-    if (newPath != null) {
-      try {
-        await ref
-            .read(gigsControllerProvider.notifier)
-            .relinkSong(
-              gig.id,
-              set.id,
-              song.id,
-              newPath,
-              rootDirectory: widget.rootDirectory,
-              fileExistsCheck: _songExistsInLibrary,
-            );
-      } on SongGroupException catch (e) {
-        _showErrorSnackBar(e);
-      }
+    if (!mounted || newPath == null) return;
+    try {
+      await ref
+          .read(gigsControllerProvider.notifier)
+          .relinkSong(
+            gig.id,
+            set.id,
+            song.id,
+            newPath,
+            rootDirectory: widget.rootDirectory,
+            fileExistsCheck: _songExistsInLibrary,
+          );
+    } on SongGroupException catch (e) {
+      _showErrorSnackBar(e);
     }
   }
 
@@ -293,6 +362,12 @@ class _GigsPanelViewState extends ConsumerState<GigsPanelView> {
         ),
         if (selectedGig != null) ...[
           IconButton(
+            key: const ValueKey<String>('gig_export_pdf_button'),
+            icon: const Icon(Icons.picture_as_pdf_outlined),
+            tooltip: l10n.pdfExportGigAction,
+            onPressed: () => _exportGigPdf(selectedGig),
+          ),
+          IconButton(
             key: const ValueKey<String>('edit_gig_button'),
             icon: const Icon(Icons.edit),
             tooltip: l10n.editGig,
@@ -310,43 +385,65 @@ class _GigsPanelViewState extends ConsumerState<GigsPanelView> {
   }
 
   Widget _buildGigSummary(Gig gig) {
-    final details = <String>[];
-    if (gig.date != null) {
-      details.add(
-        '${gig.date!.year}-${gig.date!.month.toString().padLeft(2, '0')}-${gig.date!.day.toString().padLeft(2, '0')}',
-      );
-    }
-    if (gig.startTime != null && gig.startTime!.isNotEmpty) {
-      details.add(gig.startTime!);
-    }
-    if (gig.venue != null && gig.venue!.isNotEmpty) {
-      details.add(gig.venue!);
-    }
-
-    if (details.isEmpty && (gig.notes == null || gig.notes!.isEmpty)) {
-      return const SizedBox.shrink();
-    }
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final totalSongs = gig.sets.fold<int>(0, (sum, s) => sum + s.songs.length);
+    final chips = <Widget>[
+      if (gig.date != null)
+        _summaryBadge(
+          context,
+          Icons.calendar_today_outlined,
+          '${gig.date!.year}-${gig.date!.month.toString().padLeft(2, '0')}-${gig.date!.day.toString().padLeft(2, '0')}',
+        ),
+      if (gig.startTime != null && gig.startTime!.isNotEmpty)
+        _summaryBadge(context, Icons.schedule_outlined, gig.startTime!),
+      if (gig.venue != null && gig.venue!.isNotEmpty)
+        _summaryBadge(context, Icons.place_outlined, gig.venue!),
+      _summaryBadge(
+        context,
+        Icons.queue_music_outlined,
+        _l10n.songCount(totalSongs),
+      ),
+    ];
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 8.0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (details.isNotEmpty)
-            Text(
-              details.join(' • '),
-              style: Theme.of(context).textTheme.bodySmall
-                  ?.copyWith(fontWeight: FontWeight.w600),
-            ),
-          if (gig.notes != null && gig.notes!.isNotEmpty)
+          Wrap(spacing: 8, runSpacing: 4, children: chips),
+          if (gig.notes != null && gig.notes!.isNotEmpty) ...[
+            const SizedBox(height: 4),
             Text(
               gig.notes!,
-              style: Theme.of(context).textTheme.bodySmall,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: cs.onSurfaceVariant,
+              ),
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
             ),
+          ],
         ],
       ),
+    );
+  }
+
+  Widget _summaryBadge(BuildContext context, IconData icon, String label) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 13, color: cs.onSurfaceVariant),
+        const SizedBox(width: 4),
+        Text(
+          label,
+          style: theme.textTheme.labelSmall?.copyWith(
+            color: cs.onSurfaceVariant,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ],
     );
   }
 
@@ -488,17 +585,41 @@ class _GigsPanelViewState extends ConsumerState<GigsPanelView> {
             ],
           );
 
+    final cs = Theme.of(context).colorScheme;
     return ListTile(
       key: ValueKey<String>('gig_song_${song.id}'),
       dense: true,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      tileColor: isCurrentPlaying
+          ? cs.primaryContainer.withValues(alpha: 0.45)
+          : null,
       contentPadding: const EdgeInsets.symmetric(horizontal: 8),
       title: titleWidget,
       subtitle: isBroken
           ? Text(song.relativePath, style: const TextStyle(fontSize: 11))
           : null,
-      leading: Text(
-        '${songIndex + 1}.',
-        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
+      leading: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            isCurrentPlaying
+                ? Icons.play_arrow_rounded
+                : Icons.drag_indicator,
+            size: 16,
+            color: isCurrentPlaying
+                ? cs.primary
+                : cs.onSurfaceVariant.withValues(alpha: 0.55),
+          ),
+          const SizedBox(width: 2),
+          Text(
+            '${songIndex + 1}.',
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: isCurrentPlaying ? FontWeight.w700 : FontWeight.w500,
+              color: isCurrentPlaying ? cs.primary : null,
+            ),
+          ),
+        ],
       ),
       trailing: trailingWidget,
       onTap: () {
@@ -654,7 +775,8 @@ class _GigsPanelViewState extends ConsumerState<GigsPanelView> {
                     ],
                   ],
                 ),
-                if (widget.selectedLibrarySong != null)
+                if (widget.selectedLibrarySong != null &&
+                    (isSelectedSet || gig.sets.length == 1))
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 4.0),
                     child: OutlinedButton.icon(
@@ -746,8 +868,51 @@ class _GigsPanelViewState extends ConsumerState<GigsPanelView> {
             if (selectedGig == null)
               Expanded(
                 child: Center(
-                  child: Text(
-                    state.gigs.isEmpty ? l10n.noGigsFound : l10n.selectGig,
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.all(20),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.queue_music_outlined,
+                          size: 42,
+                          color: Theme.of(
+                            context,
+                          ).colorScheme.primary.withValues(alpha: 0.7),
+                        ),
+                        const SizedBox(height: 10),
+                        Text(
+                          state.gigs.isEmpty
+                              ? l10n.gigsEmptyTitle
+                              : l10n.selectGig,
+                          style: Theme.of(context).textTheme.titleSmall
+                              ?.copyWith(fontWeight: FontWeight.w700),
+                          textAlign: TextAlign.center,
+                        ),
+                        if (state.gigs.isEmpty) ...[
+                          const SizedBox(height: 6),
+                          Text(
+                            l10n.gigsEmptySubtitle,
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(
+                                  color: Theme.of(
+                                    context,
+                                  ).colorScheme.onSurfaceVariant,
+                                ),
+                            textAlign: TextAlign.center,
+                          ),
+                          const SizedBox(height: 12),
+                          FilledButton.tonalIcon(
+                            key: const ValueKey<String>(
+                              'empty_create_gig_button',
+                            ),
+                            onPressed: _createGig,
+                            icon: const Icon(Icons.add, size: 18),
+                            label: Text(l10n.createGig),
+                          ),
+                        ],
+                      ],
+                    ),
                   ),
                 ),
               )

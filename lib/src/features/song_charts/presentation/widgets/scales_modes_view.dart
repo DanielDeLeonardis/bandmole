@@ -1,13 +1,21 @@
+import 'dart:async';
+
 import 'package:bandmole/l10n/generated/app_localizations.dart';
+import 'package:bandmole/src/core/audio/offline_audio_player.dart';
+import 'package:bandmole/src/core/audio/offline_audio_synth.dart';
+import 'package:bandmole/src/core/providers/offline_audio_player_provider.dart';
+import 'package:bandmole/src/core/theme/app_typography.dart';
 import 'package:bandmole/src/features/song_charts/domain/chord_instrument.dart';
 import 'package:bandmole/src/features/song_charts/domain/instrument_tuning.dart';
 import 'package:bandmole/src/features/song_charts/domain/scale_library.dart';
 import 'package:bandmole/src/features/song_charts/presentation/widgets/scale_fretboard_widget.dart';
+import 'package:bandmole/src/features/song_charts/presentation/widgets/scales_modes_help_dialog.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Interactive Scales & Modes workspace synchronized with the active
 /// instrument, alternate tuning, and left-handed setting.
-class ScalesModesView extends StatefulWidget {
+class ScalesModesView extends ConsumerStatefulWidget {
   const ScalesModesView({
     super.key,
     required this.instrument,
@@ -32,10 +40,10 @@ class ScalesModesView extends StatefulWidget {
   final FocusNode? searchFocusNode;
 
   @override
-  State<ScalesModesView> createState() => _ScalesModesViewState();
+  ConsumerState<ScalesModesView> createState() => _ScalesModesViewState();
 }
 
-class _ScalesModesViewState extends State<ScalesModesView> {
+class _ScalesModesViewState extends ConsumerState<ScalesModesView> {
   final TextEditingController _scaleSearchController = TextEditingController();
   late int _rootPitchClass;
   late String _selectedScaleId;
@@ -45,10 +53,14 @@ class _ScalesModesViewState extends State<ScalesModesView> {
   bool _showDegrees = false;
   bool _showSevenths = false;
   ScalePositionBox _positionBox = ScalePositionBox.fullNeck;
+  late final OfflineAudioPlayer _audioPlayer;
+  bool _isPlayingScale = false;
+  int _playSeq = 0;
 
   @override
   void initState() {
     super.initState();
+    _audioPlayer = ref.read(offlineAudioPlayerProvider);
     _rootPitchClass = widget.initialRootPitchClass;
     _selectedScaleId = widget.initialScaleId;
     _preferFlats = widget.initialPreferFlats;
@@ -68,6 +80,7 @@ class _ScalesModesViewState extends State<ScalesModesView> {
 
   @override
   void dispose() {
+    unawaited(_audioPlayer.stop());
     _scaleSearchController.dispose();
     super.dispose();
   }
@@ -101,6 +114,39 @@ class _ScalesModesViewState extends State<ScalesModesView> {
         return l10n.theoryPositionBox(4);
       case ScalePositionBox.box5:
         return l10n.theoryPositionBox(5);
+    }
+  }
+
+  Future<void> _openHelp() async {
+    final l10n = widget.l10n;
+    await showDialog<void>(
+      context: context,
+      builder: (_) => ScalesModesHelpDialog(l10n: l10n),
+    );
+  }
+
+  Future<void> _playScalePreview(ScaleDefinition scale) async {
+    final player = ref.read(offlineAudioPlayerProvider);
+    if (!player.isAvailable) return;
+    if (_isPlayingScale) {
+      _playSeq++;
+      setState(() => _isPlayingScale = false);
+      await player.stop();
+      return;
+    }
+    final seq = ++_playSeq;
+    setState(() => _isPlayingScale = true);
+    final rootMidi = 60 + _rootPitchClass;
+    final midiNotes = <int>[
+      for (final interval in scale.intervals) rootMidi + interval,
+      rootMidi + 12,
+    ];
+    try {
+      await player.playWav(OfflineAudioSynth.synthesizeScaleWav(midiNotes));
+    } finally {
+      if (mounted && _playSeq == seq) {
+        setState(() => _isPlayingScale = false);
+      }
     }
   }
 
@@ -168,6 +214,13 @@ class _ScalesModesViewState extends State<ScalesModesView> {
               selected: _preferFlats,
               visualDensity: VisualDensity.compact,
               onSelected: (value) => setState(() => _preferFlats = value),
+            ),
+            IconButton(
+              key: const ValueKey<String>('scales_help_button'),
+              tooltip: l10n.scalesHelpTooltip,
+              icon: const Icon(Icons.help_outline),
+              visualDensity: VisualDensity.compact,
+              onPressed: _openHelp,
             ),
           ],
         ),
@@ -286,6 +339,26 @@ class _ScalesModesViewState extends State<ScalesModesView> {
                         fontWeight: FontWeight.w700,
                       ),
                     ),
+                    IconButton(
+                      key: const ValueKey<String>('scales_play_button'),
+                      tooltip: ref.watch(offlineAudioPlayerProvider).isAvailable
+                          ? (_isPlayingScale
+                                ? l10n.audioStopTooltip
+                                : l10n.audioPlayScaleTooltip)
+                          : l10n.audioUnavailableTooltip,
+                      visualDensity: VisualDensity.compact,
+                      icon: Icon(
+                        _isPlayingScale
+                            ? Icons.stop_circle_outlined
+                            : Icons.volume_up_outlined,
+                        size: 18,
+                        color: _isPlayingScale ? cs.primary : null,
+                      ),
+                      onPressed:
+                          ref.watch(offlineAudioPlayerProvider).isAvailable
+                          ? () => _playScalePreview(activeScale)
+                          : null,
+                    ),
                     ChoiceChip(
                       key: const ValueKey<String>('scale_compare_parallel'),
                       label: Text(l10n.theoryCompareParallel),
@@ -308,8 +381,8 @@ class _ScalesModesViewState extends State<ScalesModesView> {
                 Text(
                   '${instance.notes.join('  ')}   ·   ${activeScale.formula}',
                   key: const ValueKey<String>('scale_notes_formula'),
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    fontFamily: 'Consolas',
+                  style: AppTypography.monospaceStyle(
+                    base: theme.textTheme.bodyMedium,
                     fontWeight: FontWeight.w600,
                   ),
                 ),

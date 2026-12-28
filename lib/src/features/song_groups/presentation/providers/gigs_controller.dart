@@ -649,7 +649,25 @@ class GigsController extends Notifier<GigsState> {
           (a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()),
         );
 
-    state = state.copyWith(gigs: updatedGigs, clearErrorMessage: true);
+    int? nextActiveSongIndex = state.activeSongIndex;
+    final setIndex = gig.sets.indexOf(set);
+    if (state.selectedGigId == gigId &&
+        (state.activeSetIndex == setIndex ||
+            (state.activeSetIndex == null && state.selectedSetId == setId)) &&
+        state.activeSongIndex != null) {
+      final active = state.activeSongIndex!;
+      if (active == index) {
+        nextActiveSongIndex = targetIndex;
+      } else if (active == targetIndex) {
+        nextActiveSongIndex = index;
+      }
+    }
+
+    state = state.copyWith(
+      gigs: updatedGigs,
+      activeSongIndex: nextActiveSongIndex,
+      clearErrorMessage: true,
+    );
   }
 
   Future<void> relinkSong(

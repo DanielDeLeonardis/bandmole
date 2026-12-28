@@ -23,6 +23,7 @@ enum TextCompatibilityIssueType {
   horizontalEllipsis,
   unicodeAccidentalInChord,
   legacyOrMixedLineEnding,
+  trailingWhitespace,
 }
 
 class TextCompatibilityIssue {
@@ -268,6 +269,7 @@ class TextCompatibilityScanner {
             (lineEndingStats.crlf > 0 || lineEndingStats.lfOnly > 0));
     final targetLineEnding =
         lineEndingStats.crlf > lineEndingStats.lfOnly ? '\r\n' : '\n';
+    final trailingWhitespaceSpans = _findTrailingWhitespaceSpans(text);
 
     var line = 1;
     var column = 1;
@@ -313,10 +315,16 @@ class TextCompatibilityScanner {
     for (var i = 0; i < text.length; i++) {
       final code = text.codeUnitAt(i);
 
-      // Handle line endings (\r\n, \r, \n).
+      // Handle line endings (\r+\n, \r\n, \r, \n\r, \n) without ever splitting
+      // a single corrupted break (\r\r\n or \n\r) into two separate newlines.
       if (code == 0x0D) {
-        final isCrlf = i + 1 < text.length && text.codeUnitAt(i + 1) == 0x0A;
-        if (isCrlf) {
+        var crEnd = i + 1;
+        while (crEnd < text.length && text.codeUnitAt(crEnd) == 0x0D) {
+          crEnd++;
+        }
+        final crCount = crEnd - i;
+        final endsWithLf = crEnd < text.length && text.codeUnitAt(crEnd) == 0x0A;
+        if (crCount == 1 && endsWithLf) {
           if (hasMixed && targetLineEnding != '\r\n') {
             addIssue(
               type: TextCompatibilityIssueType.legacyOrMixedLineEnding,
@@ -330,6 +338,20 @@ class TextCompatibilityScanner {
             );
           }
           i++; // Consume the paired \n.
+        } else if (crCount > 1 && endsWithLf) {
+          // Compound CR+CRLF (e.g. \r\r\n): normalize to a single line break.
+          final runEnd = crEnd + 1;
+          addIssue(
+            type: TextCompatibilityIssueType.legacyOrMixedLineEnding,
+            category: TextCompatibilityCategory.lineEndings,
+            severity: TextCompatibilitySeverity.warning,
+            startOffset: i,
+            endOffset: runEnd,
+            codePoint: 'CR+CRLF',
+            originalText: text.substring(i, runEnd),
+            suggestedReplacement: targetLineEnding,
+          );
+          i = runEnd - 1;
         } else {
           addIssue(
             type: TextCompatibilityIssueType.legacyOrMixedLineEnding,
@@ -353,7 +375,24 @@ class TextCompatibilityScanner {
       }
 
       if (code == 0x0A) {
-        if (hasMixed && targetLineEnding != '\n') {
+        final isInvertedLfCr =
+            i + 1 < text.length &&
+            text.codeUnitAt(i + 1) == 0x0D &&
+            !(i + 2 < text.length && text.codeUnitAt(i + 2) == 0x0A);
+        if (isInvertedLfCr) {
+          // Inverted LF+CR (\n\r): normalize to a single line break.
+          addIssue(
+            type: TextCompatibilityIssueType.legacyOrMixedLineEnding,
+            category: TextCompatibilityCategory.lineEndings,
+            severity: TextCompatibilitySeverity.warning,
+            startOffset: i,
+            endOffset: i + 2,
+            codePoint: 'LF+CR',
+            originalText: '\n\r',
+            suggestedReplacement: targetLineEnding,
+          );
+          i++;
+        } else if (hasMixed && targetLineEnding != '\n') {
           addIssue(
             type: TextCompatibilityIssueType.legacyOrMixedLineEnding,
             category: TextCompatibilityCategory.lineEndings,
@@ -377,6 +416,25 @@ class TextCompatibilityScanner {
 
       // Skip column increment for a valid leading UTF-8 BOM at index 0.
       if (code == 0xFEFF && i == 0) {
+        continue;
+      }
+
+      // 0. Trailing whitespace (spaces, tabs, trailing NBSPs) at line end.
+      final trailingEnd = trailingWhitespaceSpans[i];
+      if (trailingEnd != null) {
+        final rawTrailing = text.substring(i, trailingEnd);
+        addIssue(
+          type: TextCompatibilityIssueType.trailingWhitespace,
+          category: TextCompatibilityCategory.lineEndings,
+          severity: TextCompatibilitySeverity.info,
+          startOffset: i,
+          endOffset: trailingEnd,
+          codePoint: _trailingWhitespaceCodePoint(rawTrailing),
+          originalText: rawTrailing,
+          suggestedReplacement: '',
+        );
+        column += trailingEnd - i;
+        i = trailingEnd - 1;
         continue;
       }
 
@@ -607,14 +665,32 @@ class TextCompatibilityScanner {
     for (var i = 0; i < text.length; i++) {
       final code = text.codeUnitAt(i);
       if (code == 0x0D) {
-        if (i + 1 < text.length && text.codeUnitAt(i + 1) == 0x0A) {
+        var crEnd = i + 1;
+        while (crEnd < text.length && text.codeUnitAt(crEnd) == 0x0D) {
+          crEnd++;
+        }
+        final crCount = crEnd - i;
+        final endsWithLf = crEnd < text.length && text.codeUnitAt(crEnd) == 0x0A;
+        if (crCount == 1 && endsWithLf) {
           crlf++;
           i++;
+        } else if (crCount > 1 && endsWithLf) {
+          crOnly++;
+          i = crEnd;
         } else {
           crOnly++;
         }
       } else if (code == 0x0A) {
-        lfOnly++;
+        final isInvertedLfCr =
+            i + 1 < text.length &&
+            text.codeUnitAt(i + 1) == 0x0D &&
+            !(i + 2 < text.length && text.codeUnitAt(i + 2) == 0x0A);
+        if (isInvertedLfCr) {
+          crOnly++;
+          i++;
+        } else {
+          lfOnly++;
+        }
       }
     }
     return (crlf: crlf, lfOnly: lfOnly, crOnly: crOnly);
@@ -661,10 +737,110 @@ class TextCompatibilityScanner {
     return text.substring(nameStart, i).toLowerCase();
   }
 
+  static Map<int, int> _findTrailingWhitespaceSpans(String text) {
+    final spans = <int, int>{};
+    var lineStart = 0;
+    var i = 0;
+    while (i <= text.length) {
+      final isEnd = i == text.length;
+      final code = isEnd ? 0 : text.codeUnitAt(i);
+      if (isEnd || code == 0x0A || code == 0x0D) {
+        var wsStart = i;
+        while (wsStart > lineStart) {
+          final prev = text.codeUnitAt(wsStart - 1);
+          if (prev == 0x20 || prev == 0x09 || prev == 0x00A0) {
+            wsStart--;
+          } else {
+            break;
+          }
+        }
+        if (wsStart < i) {
+          spans[wsStart] = i;
+        }
+        if (isEnd) break;
+        if (code == 0x0D) {
+          var crEnd = i + 1;
+          while (crEnd < text.length && text.codeUnitAt(crEnd) == 0x0D) {
+            crEnd++;
+          }
+          if (crEnd < text.length && text.codeUnitAt(crEnd) == 0x0A) {
+            i = crEnd + 1;
+          } else {
+            i += 1;
+          }
+        } else {
+          final isInvertedLfCr =
+              i + 1 < text.length &&
+              text.codeUnitAt(i + 1) == 0x0D &&
+              !(i + 2 < text.length && text.codeUnitAt(i + 2) == 0x0A);
+          i += isInvertedLfCr ? 2 : 1;
+        }
+        lineStart = i;
+        continue;
+      }
+      i++;
+    }
+    return spans;
+  }
+
+  static String _trailingWhitespaceCodePoint(String raw) {
+    var hasSpace = false;
+    var hasTab = false;
+    var hasNbsp = false;
+    for (var i = 0; i < raw.length; i++) {
+      final c = raw.codeUnitAt(i);
+      if (c == 0x20) {
+        hasSpace = true;
+      } else if (c == 0x09) {
+        hasTab = true;
+      } else if (c == 0x00A0) {
+        hasNbsp = true;
+      }
+    }
+    final parts = <String>[
+      if (hasSpace) 'U+0020',
+      if (hasTab) 'U+0009',
+      if (hasNbsp) 'U+00A0',
+    ];
+    return parts.isEmpty ? 'WS' : parts.join('/');
+  }
+
+  static String _formatWhitespaceRun(String raw) {
+    final buffer = StringBuffer();
+    var i = 0;
+    while (i < raw.length) {
+      final unit = raw.codeUnitAt(i);
+      var count = 1;
+      while (i + count < raw.length && raw.codeUnitAt(i + count) == unit) {
+        count++;
+      }
+      final label = switch (unit) {
+        0x20 => 'SPACE',
+        0x09 => 'TAB',
+        0x00A0 => 'NBSP',
+        _ => _formatCodePoint(unit),
+      };
+      buffer.write(count == 1 ? '[$label]' : '[$label×$count]');
+      i += count;
+    }
+    return buffer.toString();
+  }
+
   static String _visibleToken(String raw, int code) {
     if (raw == '\r\n') return '[CRLF]';
+    if (raw == '\n\r') return '[LF][CR]';
+    if (raw.length > 2 &&
+        raw.endsWith('\r\n') &&
+        raw.codeUnits.sublist(0, raw.length - 1).every((c) => c == 0x0D)) {
+      return '[CR][CRLF]';
+    }
     if (raw == '\r') return '[CR]';
     if (raw == '\n') return '[LF]';
+    if (raw.isNotEmpty &&
+        (raw.length > 1 || code == 0x20 || code == 0x09) &&
+        raw.codeUnits.every((c) => c == 0x20 || c == 0x09 || c == 0x00A0)) {
+      return _formatWhitespaceRun(raw);
+    }
     switch (code) {
       case 0x00A0:
         return '[NBSP]';

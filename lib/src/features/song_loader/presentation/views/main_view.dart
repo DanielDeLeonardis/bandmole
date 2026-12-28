@@ -1,8 +1,11 @@
 import 'package:bandmole/src/core/providers/app_settings_provider.dart';
+import 'package:bandmole/src/core/providers/pdf_file_saver_provider.dart';
+import 'package:bandmole/src/core/widgets/bandmole_splash_screen.dart';
 import 'package:bandmole/src/features/chordpro_editor/domain/chordpro_document.dart';
 import 'package:bandmole/src/features/chordpro_editor/domain/text_compatibility_scanner.dart';
 import 'package:bandmole/src/features/chordpro_editor/presentation/providers/chordpro_song_store_provider.dart';
 import 'package:bandmole/src/features/chordpro_editor/presentation/views/chordpro_editor_view.dart';
+import 'package:bandmole/src/features/data_transfer/domain/bandmole_pdf_exporter.dart';
 import 'package:bandmole/src/features/data_transfer/presentation/providers/data_transfer_providers.dart';
 import 'package:bandmole/src/features/lyrics_scroller/domain/song_formatting.dart';
 import 'package:bandmole/src/features/lyrics_scroller/presentation/providers/auto_scrollable_text_provider.dart';
@@ -14,6 +17,7 @@ import 'package:bandmole/src/features/preferences/presentation/providers/app_the
 import 'package:bandmole/src/features/song_loader/domain/song.dart';
 import 'package:bandmole/src/features/song_loader/domain/song_file.dart';
 import 'package:bandmole/src/features/song_loader/domain/song_path_utils.dart';
+import 'package:bandmole/src/features/song_loader/presentation/providers/song_file_deleter_provider.dart';
 import 'package:bandmole/src/features/song_loader/presentation/providers/song_library_directory_picker_provider.dart';
 import 'package:bandmole/src/features/song_loader/presentation/providers/song_library_scanner_provider.dart';
 import 'package:bandmole/src/features/song_loader/presentation/providers/song_loader_controller.dart';
@@ -494,11 +498,15 @@ class _MainViewState extends ConsumerState<MainView>
     if (root == null || root.isEmpty || root.startsWith('content://')) {
       return relativePath;
     }
-    final separator =
-        !kIsWeb && defaultTargetPlatform == TargetPlatform.windows ? '\\' : '/';
+    final isWindows =
+        !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
+    final separator = isWindows ? '\\' : '/';
+    final platformRel = isWindows
+        ? relativePath.replaceAll('/', '\\')
+        : relativePath.replaceAll('\\', '/');
     return root.endsWith('/') || root.endsWith('\\')
-        ? '$root$relativePath'
-        : '$root$separator$relativePath';
+        ? '$root$platformRel'
+        : '$root$separator$platformRel';
   }
 
   void _onSongSelectedFromGig(GigSong gigSong, int setIndex, int songIndex) {
@@ -560,12 +568,30 @@ class _MainViewState extends ConsumerState<MainView>
               )
             : null,
       ),
-      trailing: selectedGig != null && !setModeActive
-          ? IconButton(
-              key: ValueKey<String>('add_song_btn_${file.path}'),
-              icon: const Icon(Icons.playlist_add),
-              tooltip: _l10n.addToCurrentSet,
-              onPressed: () => _addSongToCurrentSet(relativePath),
+      trailing: !setModeActive
+          ? Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (selectedGig != null)
+                  IconButton(
+                    key: ValueKey<String>('add_song_btn_${file.path}'),
+                    icon: const Icon(Icons.playlist_add),
+                    visualDensity: VisualDensity.compact,
+                    tooltip: _l10n.addToCurrentSet,
+                    onPressed: () => _addSongToCurrentSet(relativePath),
+                  ),
+                IconButton(
+                  key: ValueKey<String>('delete_song_btn_${file.path}'),
+                  icon: Icon(
+                    Icons.delete_outline,
+                    size: 18,
+                    color: colorScheme.onSurfaceVariant.withValues(alpha: 0.72),
+                  ),
+                  visualDensity: VisualDensity.compact,
+                  tooltip: _l10n.songDeleteTooltip,
+                  onPressed: () => _confirmAndDeleteSong(file, relativePath),
+                ),
+              ],
             )
           : null,
       selected: isSelected,
@@ -606,8 +632,19 @@ class _MainViewState extends ConsumerState<MainView>
     );
   }
 
+  int _countFilteredSongs(_FilteredSongDirectory directory) {
+    var count = directory.songs.length;
+    for (final child in directory.directories) {
+      count += _countFilteredSongs(child);
+    }
+    return count;
+  }
+
   Widget _buildDirectoryTile(_FilteredSongDirectory directory) {
     final path = directory.source.relativePath;
+    final totalCount = _countFilteredSongs(directory);
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
     final children = <Widget>[
       ...directory.directories.map(_buildDirectoryTile),
       ...directory.songs.map(_buildSongTile),
@@ -615,14 +652,30 @@ class _MainViewState extends ConsumerState<MainView>
 
     return ExpansionTile(
       key: PageStorageKey<String>('folder:$path:${directory.expandForSearch}'),
+      shape: const Border(),
+      collapsedShape: const Border(),
       initiallyExpanded:
           directory.expandForSearch || _expandedFolders.contains(path),
       onExpansionChanged: (expanded) =>
           _onFolderExpansionChanged(path, expanded),
-      leading: const Icon(Icons.folder_outlined),
-      title: Text(
-        directory.source.name,
-        key: ValueKey<String>('folder-title:$path'),
+      leading: Icon(Icons.folder_outlined, color: cs.primary),
+      title: Row(
+        children: [
+          Expanded(
+            child: Text(
+              directory.source.name,
+              key: ValueKey<String>('folder-title:$path'),
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          const SizedBox(width: 6),
+          Text(
+            '$totalCount',
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: cs.onSurfaceVariant,
+            ),
+          ),
+        ],
       ),
       children: children,
     );
@@ -695,16 +748,12 @@ class _MainViewState extends ConsumerState<MainView>
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(
-                Icons.library_music_outlined,
-                size: 40,
-                color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
-              ),
-              const SizedBox(height: 12),
+              const BandMoleBrandBadge(size: 52, useDefaultImageKey: false),
+              const SizedBox(height: 14),
               Text(
                 l10n.selectSongToView,
                 textAlign: TextAlign.center,
-                style: theme.textTheme.bodyMedium?.copyWith(
+                style: theme.textTheme.titleSmall?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
               ),
@@ -752,6 +801,12 @@ class _MainViewState extends ConsumerState<MainView>
       canGoNext: setModeActive && gigsState.canNavigateNext,
       gigInfo: gigInfo,
       showGigNavigation: setModeActive && hasActiveGigSong,
+      gigSongPosition: setModeActive && hasActiveGigSong
+          ? activeSongIndex + 1
+          : null,
+      gigSongTotal: setModeActive && hasActiveGigSong
+          ? activeSet.songs.length
+          : null,
     );
 
     final compatibilityReport = _selectedSongCompatibilityReport;
@@ -913,6 +968,122 @@ class _MainViewState extends ConsumerState<MainView>
     }
   }
 
+  Future<void> _confirmAndDeleteSong(SongFile file, String relativePath) async {
+    final root = _rootDir;
+    if (root == null) return;
+    final l10n = _l10n;
+    final displayName = relativePath.split('/').last;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        key: const ValueKey<String>('delete_song_confirm_dialog'),
+        title: Text(l10n.songDeleteDialogTitle),
+        content: Text(l10n.songDeleteDialogMessage(displayName)),
+        actions: [
+          TextButton(
+            key: const ValueKey<String>('delete_song_cancel_button'),
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(l10n.cancel),
+          ),
+          FilledButton(
+            key: const ValueKey<String>('delete_song_confirm_button'),
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(dialogContext).colorScheme.error,
+              foregroundColor: Theme.of(dialogContext).colorScheme.onError,
+            ),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(l10n.songDeleteConfirmAction),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || confirmed != true) return;
+    try {
+      await ref
+          .read(songFileDeleterProvider)
+          .deleteSong(rootDirectory: root, file: file);
+      if (!mounted) return;
+      final selectedIsDeleted =
+          _selectedSongPath != null &&
+          SongGroupUtils.arePathsEqual(_selectedSongPath!, file.path);
+      if (selectedIsDeleted) {
+        ref.read(songTransposeProvider.notifier).resetTranspose();
+        setState(() {
+          _selectedSongPath = null;
+          _selectedSong = null;
+          _selectedSongCompatibilityReport = null;
+        });
+        await _persistSelectedSong(null);
+      }
+      await _refreshSongs();
+      if (!mounted) return;
+      await ref
+          .read(gigsControllerProvider.notifier)
+          .loadGigs(
+            rootDirectory: root,
+            availableRelativePaths: _songs.map(_relativeSongPath).toSet(),
+          );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..clearSnackBars()
+        ..showSnackBar(SnackBar(content: Text(l10n.songDeletedMessage(displayName))));
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..clearSnackBars()
+        ..showSnackBar(
+          SnackBar(content: Text(l10n.songDeleteFailed(error.toString()))),
+        );
+    }
+  }
+
+  Future<void> _exportActiveSongPdf() async {
+    final song = _selectedSong;
+    if (song == null || song.text == null) return;
+    final l10n = _l10n;
+    try {
+      final transpose = ref.read(songTransposeProvider);
+      final chartsState = ref.read(songChartsControllerProvider);
+      final baseName = song.file.namePath
+          .replaceAll('\\', '/')
+          .split('/')
+          .last
+          .replaceFirst(RegExp(r'\.[^.]+$'), '');
+      final pdfBytes = BandMolePdfExporter.exportSong(
+        rawText: song.text!,
+        fallbackTitle: baseName,
+        transposeSemitones: song.canTranspose ? transpose : 0,
+        leftHanded: chartsState.leftHanded,
+        activeInstrument: chartsState.instrument.id,
+      );
+      final safeName = baseName
+          .trim()
+          .replaceAll(RegExp(r'[<>:"/\\|?*\x00-\x1F]+'), '_')
+          .replaceAll(RegExp(r'\s+'), '_');
+      final result = await ref
+          .read(pdfFileSaverProvider)
+          .savePdf(
+            bytes: pdfBytes,
+            suggestedFileName: '${safeName.isEmpty ? 'song' : safeName}.pdf',
+            dialogTitle: l10n.pdfExportSongAction,
+          );
+      if (!mounted || result == null) return;
+      final message = result.isWebDownload
+          ? l10n.pdfExportWebSuccess(result.fileName)
+          : l10n.pdfExportSuccess(result.savedPath ?? result.fileName);
+      ScaffoldMessenger.of(context)
+        ..clearSnackBars()
+        ..showSnackBar(SnackBar(content: Text(message)));
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..clearSnackBars()
+        ..showSnackBar(
+          SnackBar(content: Text(l10n.pdfExportFailed(error.toString()))),
+        );
+    }
+  }
+
   Future<void> _refreshAfterDataImport() async {
     await _refreshSongs();
     if (!mounted) return;
@@ -950,6 +1121,7 @@ class _MainViewState extends ConsumerState<MainView>
     required bool setModeActive,
     required bool isDarkMode,
     required bool isCompactToolbar,
+    required bool showActiveSongPill,
   }) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
@@ -1002,6 +1174,13 @@ class _MainViewState extends ConsumerState<MainView>
       },
     );
 
+    final activeSongLabel = showActiveSongPill && _selectedSong != null
+        ? _relativeSongPath(_selectedSong!.file)
+              .split('/')
+              .last
+              .replaceFirst(RegExp(r'\.[^.]+$'), '')
+        : null;
+
     return AppBar(
       key: const ValueKey<String>('main_top_toolbar'),
       automaticallyImplyLeading: false,
@@ -1009,11 +1188,7 @@ class _MainViewState extends ConsumerState<MainView>
       title: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(
-            Icons.music_note_rounded,
-            size: 22,
-            color: colorScheme.primary,
-          ),
+          const BandMoleBrandBadge(size: 28),
           const SizedBox(width: 8),
           Flexible(
             child: Text(
@@ -1022,6 +1197,49 @@ class _MainViewState extends ConsumerState<MainView>
               maxLines: 1,
             ),
           ),
+          if (showActiveSongPill &&
+              activeSongLabel != null &&
+              activeSongLabel.isNotEmpty) ...[
+            const SizedBox(width: 12),
+            Flexible(
+              child: Container(
+                key: const ValueKey<String>('toolbar_active_song_pill'),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
+                decoration: BoxDecoration(
+                  color: colorScheme.surfaceContainerHigh,
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(
+                    color: colorScheme.outlineVariant.withValues(alpha: 0.7),
+                  ),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.music_note_rounded,
+                      size: 14,
+                      color: colorScheme.primary,
+                    ),
+                    const SizedBox(width: 5),
+                    Flexible(
+                      child: Text(
+                        activeSongLabel,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          color: colorScheme.onSurface,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
         ],
       ),
       actions: [
@@ -1031,6 +1249,19 @@ class _MainViewState extends ConsumerState<MainView>
             tooltip: l10n.chooseSongLibraryFolder,
             icon: const Icon(Icons.folder_open_outlined),
             onPressed: setModeActive ? null : _pickLibraryRoot,
+          ),
+          IconButton(
+            key: const ValueKey<String>('toolbar_discover_songs_button'),
+            tooltip: l10n.discoverMenuLabel,
+            icon: const Icon(Icons.travel_explore_outlined),
+            onPressed: setModeActive ? null : _openSongDiscovery,
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 14),
+            child: VerticalDivider(
+              width: 1,
+              color: colorScheme.outlineVariant.withValues(alpha: 0.7),
+            ),
           ),
           IconButton(
             key: const ValueKey<String>('new_chordpro_button'),
@@ -1051,16 +1282,18 @@ class _MainViewState extends ConsumerState<MainView>
             onPressed: canImportMetadata ? _openMetadataImport : null,
           ),
           IconButton(
-            key: const ValueKey<String>('toolbar_discover_songs_button'),
-            tooltip: l10n.discoverMenuLabel,
-            icon: const Icon(Icons.travel_explore_outlined),
-            onPressed: setModeActive ? null : _openSongDiscovery,
+            key: const ValueKey<String>('toolbar_export_pdf_button'),
+            tooltip: l10n.pdfExportSongAction,
+            icon: const Icon(Icons.picture_as_pdf_outlined),
+            onPressed: _selectedSong?.text != null
+                ? _exportActiveSongPdf
+                : null,
           ),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 14),
+            padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 14),
             child: VerticalDivider(
               width: 1,
-              color: colorScheme.outlineVariant,
+              color: colorScheme.outlineVariant.withValues(alpha: 0.7),
             ),
           ),
           if (setModeActive) ...[
@@ -1069,6 +1302,16 @@ class _MainViewState extends ConsumerState<MainView>
               child: closeSetButton,
             ),
           ],
+          IconButton(
+            key: const ValueKey<String>('toolbar_backup_button'),
+            tooltip: l10n.dataTransferTitle,
+            icon: const Icon(Icons.import_export),
+            onPressed: setModeActive
+                ? null
+                : () {
+                    context.pushNamed(AppRoutes.dataTransfer);
+                  },
+          ),
           themeToggleButton,
           IconButton(
             key: const ValueKey<String>('toolbar_preferences_button'),
@@ -1102,6 +1345,8 @@ class _MainViewState extends ConsumerState<MainView>
                   _openEditor();
                 case 'metadata':
                   _openMetadataImport();
+                case 'export_pdf':
+                  _exportActiveSongPdf();
                 case 'discover':
                   _openSongDiscovery();
                 case 'backup':
@@ -1149,6 +1394,16 @@ class _MainViewState extends ConsumerState<MainView>
                   contentPadding: EdgeInsets.zero,
                   leading: const Icon(Icons.manage_search),
                   title: Text(l10n.metadataOpenAction),
+                ),
+              ),
+              PopupMenuItem<String>(
+                value: 'export_pdf',
+                enabled: _selectedSong?.text != null,
+                child: ListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.picture_as_pdf_outlined),
+                  title: Text(l10n.pdfExportSongAction),
                 ),
               ),
               PopupMenuItem<String>(
@@ -1231,19 +1486,23 @@ class _MainViewState extends ConsumerState<MainView>
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(
-                        _rootDir == null
-                            ? Icons.folder_open_outlined
-                            : _isRootUnavailable
-                            ? Icons.folder_off_outlined
-                            : Icons.search_off_outlined,
-                        size: 36,
-                        color: _isRootUnavailable
-                            ? colorScheme.error
-                            : colorScheme.onSurfaceVariant.withValues(
-                                alpha: 0.65,
-                              ),
-                      ),
+                      if (_rootDir == null)
+                        const BandMoleBrandBadge(
+                          size: 52,
+                          useDefaultImageKey: false,
+                        )
+                      else
+                        Icon(
+                          _isRootUnavailable
+                              ? Icons.folder_off_outlined
+                              : Icons.search_off_outlined,
+                          size: 36,
+                          color: _isRootUnavailable
+                              ? colorScheme.error
+                              : colorScheme.onSurfaceVariant.withValues(
+                                  alpha: 0.65,
+                                ),
+                        ),
                       const SizedBox(height: 10),
                       Text(
                         _rootDir == null
@@ -1387,6 +1646,7 @@ class _MainViewState extends ConsumerState<MainView>
             setModeActive: setModeActive,
             isDarkMode: isDarkMode,
             isCompactToolbar: isCompactToolbar,
+            showActiveSongPill: outerConstraints.maxWidth >= 1100,
           ),
           body: SafeArea(
             top: false,
@@ -1421,18 +1681,75 @@ class _MainViewState extends ConsumerState<MainView>
                                         child: TabBar(
                                           controller: _widePanelTabController,
                                           tabs: [
-                                            Tab(text: l10n.songTab),
+                                            Tab(
+                                              child: Row(
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: [
+                                                  const Icon(
+                                                    Icons.music_note_outlined,
+                                                    size: 16,
+                                                  ),
+                                                  const SizedBox(width: 6),
+                                                  Flexible(
+                                                    child: Text(
+                                                      l10n.songTab,
+                                                      maxLines: 1,
+                                                      overflow:
+                                                          TextOverflow.ellipsis,
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
                                             Tab(
                                               key: const ValueKey<String>(
                                                 'gigs_tab',
                                               ),
-                                              text: l10n.gigsTab,
+                                              child: Row(
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: [
+                                                  const Icon(
+                                                    Icons.queue_music_outlined,
+                                                    size: 16,
+                                                  ),
+                                                  const SizedBox(width: 6),
+                                                  Flexible(
+                                                    child: Text(
+                                                      l10n.gigsTab,
+                                                      maxLines: 1,
+                                                      overflow:
+                                                          TextOverflow.ellipsis,
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
                                             ),
                                             Tab(
                                               key: const ValueKey<String>(
                                                 'charts_tab',
                                               ),
-                                              text: l10n.chartsTab,
+                                              child: Tooltip(
+                                                message: l10n.chartsTab,
+                                                child: Row(
+                                                  mainAxisSize:
+                                                      MainAxisSize.min,
+                                                  children: [
+                                                    const Icon(
+                                                      Icons.piano_outlined,
+                                                      size: 16,
+                                                    ),
+                                                    const SizedBox(width: 6),
+                                                    Flexible(
+                                                      child: Text(
+                                                        l10n.chartsTab,
+                                                        maxLines: 1,
+                                                        overflow: TextOverflow
+                                                            .ellipsis,
+                                                      ),
+                                                    ),
+                                                  ],
+                                                ),
+                                              ),
                                             ),
                                           ],
                                         ),
@@ -1467,6 +1784,8 @@ class _MainViewState extends ConsumerState<MainView>
                                 absorbing: setModeActive,
                                 child: TabBar(
                                   controller: _panelTabController,
+                                  isScrollable: true,
+                                  tabAlignment: TabAlignment.start,
                                   labelPadding: const EdgeInsets.symmetric(
                                     horizontal: 8,
                                   ),

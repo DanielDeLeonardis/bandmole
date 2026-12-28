@@ -1,4 +1,4 @@
-﻿package com.bandmole.app
+package com.bandmole.app
 
 import android.content.Intent
 import android.net.Uri
@@ -104,6 +104,22 @@ class MainActivity : FlutterActivity() {
 					"deleteDocument" -> {
 						val uri = call.argument<String>("uri")
 						ioExecutor.execute { deleteDocument(uri, result) }
+					}
+					"openUrl" -> {
+						val rawUrl = call.argument<String>("url")?.trim()
+						if (rawUrl == null || (!rawUrl.startsWith("http://") && !rawUrl.startsWith("https://"))) {
+							result.success(false)
+						} else {
+							try {
+								val intent = Intent(Intent.ACTION_VIEW, Uri.parse(rawUrl)).apply {
+									addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+								}
+								startActivity(intent)
+								result.success(true)
+							} catch (_: Exception) {
+								result.success(false)
+							}
+						}
 					}
 					else -> result.notImplemented()
 				}

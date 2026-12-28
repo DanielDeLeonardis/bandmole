@@ -1,5 +1,6 @@
 import 'package:bandmole/l10n/app_localizations_fallback.dart';
 import 'package:bandmole/l10n/generated/app_localizations.dart';
+import 'package:bandmole/src/core/theme/app_typography.dart';
 import 'package:bandmole/src/features/chordpro_editor/domain/chordpro_song_store.dart';
 import 'package:bandmole/src/features/data_transfer/presentation/providers/data_transfer_providers.dart';
 import 'package:bandmole/src/features/lyrics_scroller/domain/song_formatting.dart';
@@ -78,6 +79,7 @@ class _SongDiscoveryViewState extends ConsumerState<SongDiscoveryView> {
   bool _usedOfflineCache = false;
   bool _corsBlocked = false;
   bool _didImport = false;
+  int _searchRequestId = 0;
   int _previewRequestId = 0;
 
   final Set<String> _createdSubfolders = <String>{};
@@ -110,7 +112,7 @@ class _SongDiscoveryViewState extends ConsumerState<SongDiscoveryView> {
   }
 
   Future<void> _runSearch({bool forceRefresh = false}) async {
-    if (_searching) return;
+    final requestId = ++_searchRequestId;
     setState(() {
       _searching = true;
       _searchError = null;
@@ -127,7 +129,7 @@ class _SongDiscoveryViewState extends ConsumerState<SongDiscoveryView> {
             ),
             forceRefresh: forceRefresh,
           );
-      if (!mounted) return;
+      if (!mounted || requestId != _searchRequestId) return;
       setState(() {
         _searching = false;
         _hasSearched = true;
@@ -137,7 +139,7 @@ class _SongDiscoveryViewState extends ConsumerState<SongDiscoveryView> {
         _corsBlocked = result.corsBlocked;
       });
     } catch (error) {
-      if (!mounted) return;
+      if (!mounted || requestId != _searchRequestId) return;
       setState(() {
         _searching = false;
         _hasSearched = true;
@@ -233,6 +235,7 @@ class _SongDiscoveryViewState extends ConsumerState<SongDiscoveryView> {
 
     final requestId = ++_previewRequestId;
     setState(() {
+      _selectedCandidate = null;
       _loadingPreview = true;
       _preview = null;
       _previewError = null;
@@ -573,72 +576,90 @@ class _SongDiscoveryViewState extends ConsumerState<SongDiscoveryView> {
           ),
           SizedBox(
             width: 170,
-            child: DropdownButtonFormField<String>(
-              key: const ValueKey<String>('discover_instrument_dropdown'),
-              initialValue: _selectedInstrument,
-              isDense: true,
-              isExpanded: true,
+            child: InputDecorator(
               decoration: InputDecoration(
                 labelText: l10n.discoverInstrumentLabel,
                 border: const OutlineInputBorder(),
+                isDense: true,
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
               ),
-              items: DiscoveryService.supportedInstruments
-                  .map(
-                    (id) => DropdownMenuItem<String>(
-                      value: id,
-                      child: Text(
-                        _instrumentLabel(l10n, id),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  )
-                  .toList(growable: false),
-              onChanged: (value) {
-                if (value != null && value != _selectedInstrument) {
-                  setState(() => _selectedInstrument = value);
-                  if (_hasSearched && !_searching) {
-                    _runSearch();
-                  }
-                }
-              },
+              child: DropdownButtonHideUnderline(
+                child: DropdownButton<String>(
+                  key: const ValueKey<String>('discover_instrument_dropdown'),
+                  value: _selectedInstrument,
+                  isDense: true,
+                  isExpanded: true,
+                  items: DiscoveryService.supportedInstruments
+                      .map(
+                        (id) => DropdownMenuItem<String>(
+                          value: id,
+                          child: Text(
+                            _instrumentLabel(l10n, id),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      )
+                      .toList(growable: false),
+                  onChanged: (value) {
+                    if (value != null && value != _selectedInstrument) {
+                      setState(() => _selectedInstrument = value);
+                      if (_hasSearched) {
+                        _runSearch();
+                      }
+                    }
+                  },
+                ),
+              ),
             ),
           ),
           SizedBox(
             width: 195,
-            child: DropdownButtonFormField<DiscoverySourceType?>(
-              key: const ValueKey<String>('discover_source_dropdown'),
-              initialValue: _sourceFilter,
-              isDense: true,
-              isExpanded: true,
+            child: InputDecorator(
               decoration: InputDecoration(
                 labelText: l10n.discoverSourceLabel,
                 border: const OutlineInputBorder(),
-              ),
-              items: <DropdownMenuItem<DiscoverySourceType?>>[
-                DropdownMenuItem<DiscoverySourceType?>(
-                  value: null,
-                  child: Text(
-                    _sourceLabel(l10n, null),
-                    overflow: TextOverflow.ellipsis,
-                  ),
+                isDense: true,
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
                 ),
-                for (final type in DiscoverySourceType.values)
-                  DropdownMenuItem<DiscoverySourceType?>(
-                    value: type,
-                    child: Text(
-                      _sourceLabel(l10n, type),
-                      overflow: TextOverflow.ellipsis,
+              ),
+              child: DropdownButtonHideUnderline(
+                child: DropdownButton<DiscoverySourceType?>(
+                  key: const ValueKey<String>('discover_source_dropdown'),
+                  value: _sourceFilter,
+                  isDense: true,
+                  isExpanded: true,
+                  items: <DropdownMenuItem<DiscoverySourceType?>>[
+                    DropdownMenuItem<DiscoverySourceType?>(
+                      value: null,
+                      child: Text(
+                        _sourceLabel(l10n, null),
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
-                  ),
-              ],
-              onChanged: (value) {
-                if (value != _sourceFilter) {
-                  setState(() => _sourceFilter = value);
-                  if (_hasSearched && !_searching) {
-                    _runSearch();
-                  }
-                }
-              },
+                    for (final type in DiscoverySourceType.values)
+                      DropdownMenuItem<DiscoverySourceType?>(
+                        value: type,
+                        child: Text(
+                          _sourceLabel(l10n, type),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                  ],
+                  onChanged: (value) {
+                    if (value != _sourceFilter) {
+                      setState(() => _sourceFilter = value);
+                      if (_hasSearched) {
+                        _runSearch();
+                      }
+                    }
+                  },
+                ),
+              ),
             ),
           ),
           FilledButton.icon(
@@ -677,11 +698,23 @@ class _SongDiscoveryViewState extends ConsumerState<SongDiscoveryView> {
                 color: cs.secondaryContainer,
                 borderRadius: BorderRadius.circular(8),
               ),
-              child: Text(
-                l10n.discoverOfflineCacheNotice,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: cs.onSecondaryContainer,
-                ),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.cloud_off_outlined,
+                    size: 16,
+                    color: cs.onSecondaryContainer,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      l10n.discoverOfflineCacheNotice,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: cs.onSecondaryContainer,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           if (_corsBlocked || (kIsWeb && _warnings.isNotEmpty))
@@ -693,11 +726,23 @@ class _SongDiscoveryViewState extends ConsumerState<SongDiscoveryView> {
                 color: cs.tertiaryContainer,
                 borderRadius: BorderRadius.circular(8),
               ),
-              child: Text(
-                l10n.discoverWebCorsNotice,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: cs.onTertiaryContainer,
-                ),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.info_outline,
+                    size: 16,
+                    color: cs.onTertiaryContainer,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      l10n.discoverWebCorsNotice,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: cs.onTertiaryContainer,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           if (_warnings.isNotEmpty)
@@ -1003,44 +1048,62 @@ class _SongDiscoveryViewState extends ConsumerState<SongDiscoveryView> {
                   children: [
                     SizedBox(
                       width: 240,
-                      child: DropdownButtonFormField<String>(
-                        key: const ValueKey<String>('discover_folder_dropdown'),
-                        initialValue: _selectedSubfolder,
-                        isDense: true,
-                        isExpanded: true,
+                      child: InputDecorator(
                         decoration: InputDecoration(
                           labelText: l10n.discoverDestinationFolder,
                           border: const OutlineInputBorder(),
+                          isDense: true,
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
                         ),
-                        items: <DropdownMenuItem<String>>[
-                          DropdownMenuItem<String>(
-                            value: _rootFolderSentinel,
-                            child: Text(
-                              l10n.discoverLibraryRootOption,
-                              overflow: TextOverflow.ellipsis,
+                        child: DropdownButtonHideUnderline(
+                          child: DropdownButton<String>(
+                            key: const ValueKey<String>(
+                              'discover_folder_dropdown',
                             ),
-                          ),
-                          for (final folder in availableFolders)
-                            DropdownMenuItem<String>(
-                              value: folder,
-                              child: Text(
-                                folder,
-                                overflow: TextOverflow.ellipsis,
+                            value:
+                                _selectedSubfolder == _rootFolderSentinel ||
+                                    _selectedSubfolder == _newFolderSentinel ||
+                                    availableFolders.contains(
+                                      _selectedSubfolder,
+                                    )
+                                ? _selectedSubfolder
+                                : _rootFolderSentinel,
+                            isDense: true,
+                            isExpanded: true,
+                            items: <DropdownMenuItem<String>>[
+                              DropdownMenuItem<String>(
+                                value: _rootFolderSentinel,
+                                child: Text(
+                                  l10n.discoverLibraryRootOption,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
                               ),
-                            ),
-                          DropdownMenuItem<String>(
-                            value: _newFolderSentinel,
-                            child: Text(
-                              l10n.discoverNewSubfolderOption,
-                              overflow: TextOverflow.ellipsis,
-                            ),
+                              for (final folder in availableFolders)
+                                DropdownMenuItem<String>(
+                                  value: folder,
+                                  child: Text(
+                                    folder,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              DropdownMenuItem<String>(
+                                value: _newFolderSentinel,
+                                child: Text(
+                                  l10n.discoverNewSubfolderOption,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ],
+                            onChanged: (value) {
+                              if (value != null) {
+                                setState(() => _selectedSubfolder = value);
+                              }
+                            },
                           ),
-                        ],
-                        onChanged: (value) {
-                          if (value != null) {
-                            setState(() => _selectedSubfolder = value);
-                          }
-                        },
+                        ),
                       ),
                     ),
                     if (_selectedSubfolder == _newFolderSentinel)
@@ -1092,7 +1155,13 @@ class _SongDiscoveryViewState extends ConsumerState<SongDiscoveryView> {
                       onPressed: (!hasRoot || _importing)
                           ? null
                           : () => _importPreview(),
-                      icon: const Icon(Icons.download_done, size: 18),
+                      icon: _importing
+                          ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.download_done, size: 18),
                       label: Text(l10n.discoverImportButton),
                     ),
                     if (_lastImportedFile != null) ...[
@@ -1148,15 +1217,7 @@ class _SongDiscoveryViewState extends ConsumerState<SongDiscoveryView> {
                 ? SelectableText(
                     effectiveText,
                     key: const ValueKey<String>('discover_raw_preview_text'),
-                    style: const TextStyle(
-                      fontFamily: 'monospace',
-                      fontFamilyFallback: <String>[
-                        'Consolas',
-                        'Menlo',
-                        'DejaVu Sans Mono',
-                      ],
-                      fontSize: 13,
-                    ),
+                    style: AppTypography.monospaceStyle(fontSize: 13),
                   )
                 : SongTextRenderer(
                     song: formatted,

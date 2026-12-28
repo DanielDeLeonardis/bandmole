@@ -18,21 +18,28 @@ metadataPreferencesControllerProvider =
     );
 
 class MetadataPreferencesController extends Notifier<MetadataPreferences> {
-  bool _loaded = false;
+  Future<void>? _loadFuture;
+  int _mutationVersion = 0;
 
   @override
   MetadataPreferences build() {
-    _loaded = false;
+    _loadFuture = null;
+    _mutationVersion = 0;
     Future<void>.microtask(load);
     return const MetadataPreferences();
   }
 
-  Future<void> load() async {
-    if (_loaded) return;
-    _loaded = true;
+  Future<void> load() {
+    return _loadFuture ??= _performLoad();
+  }
+
+  Future<void> _performLoad() async {
+    final versionAtStart = _mutationVersion;
     try {
-      final loaded = await ref.read(metadataPreferencesRepositoryProvider).load();
-      if (ref.mounted) {
+      final loaded = await ref
+          .read(metadataPreferencesRepositoryProvider)
+          .load();
+      if (ref.mounted && _mutationVersion == versionAtStart) {
         state = loaded;
       }
     } catch (_) {
@@ -41,6 +48,7 @@ class MetadataPreferencesController extends Notifier<MetadataPreferences> {
   }
 
   Future<void> update(MetadataPreferences preferences) async {
+    _mutationVersion++;
     state = preferences;
     try {
       await ref.read(metadataPreferencesRepositoryProvider).save(preferences);

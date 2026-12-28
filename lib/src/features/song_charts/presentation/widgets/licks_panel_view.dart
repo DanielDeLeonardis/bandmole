@@ -1,4 +1,10 @@
+import 'dart:async';
+
 import 'package:bandmole/l10n/generated/app_localizations.dart';
+import 'package:bandmole/src/core/audio/offline_audio_player.dart';
+import 'package:bandmole/src/core/audio/offline_audio_synth.dart';
+import 'package:bandmole/src/core/providers/offline_audio_player_provider.dart';
+import 'package:bandmole/src/core/theme/app_typography.dart';
 import 'package:bandmole/src/features/data_transfer/presentation/providers/data_transfer_providers.dart';
 import 'package:bandmole/src/features/song_charts/domain/built_in_guitar_licks.dart';
 import 'package:bandmole/src/features/song_charts/domain/guitar_lick.dart';
@@ -46,6 +52,9 @@ class _LicksPanelViewState extends ConsumerState<LicksPanelView> {
   bool _favoritesOnly = false;
   int _transposeSemitones = 0;
   String? _errorMessage;
+  late final OfflineAudioPlayer _audioPlayer;
+  String? _playingLickId;
+  int _playSeq = 0;
 
   GuitarLickRepository get _repo =>
       widget.repository ?? ref.read(guitarLickRepositoryProvider);
@@ -53,6 +62,7 @@ class _LicksPanelViewState extends ConsumerState<LicksPanelView> {
   @override
   void initState() {
     super.initState();
+    _audioPlayer = ref.read(offlineAudioPlayerProvider);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _loadData();
     });
@@ -60,8 +70,34 @@ class _LicksPanelViewState extends ConsumerState<LicksPanelView> {
 
   @override
   void dispose() {
+    unawaited(_audioPlayer.stop());
     _searchController.dispose();
     super.dispose();
+  }
+
+  Future<void> _playLickPreview(GuitarLick lick) async {
+    final player = ref.read(offlineAudioPlayerProvider);
+    if (!player.isAvailable) return;
+    if (_playingLickId == lick.id) {
+      _playSeq++;
+      setState(() => _playingLickId = null);
+      await player.stop();
+      return;
+    }
+    final seq = ++_playSeq;
+    setState(() => _playingLickId = lick.id);
+    try {
+      await player.playWav(
+        OfflineAudioSynth.synthesizeLickWav(
+          lick,
+          transposeSemitones: _transposeSemitones,
+        ),
+      );
+    } finally {
+      if (mounted && _playSeq == seq) {
+        setState(() => _playingLickId = null);
+      }
+    }
   }
 
   Future<void> _loadData() async {
@@ -295,8 +331,8 @@ class _LicksPanelViewState extends ConsumerState<LicksPanelView> {
                       ? '+$_transposeSemitones'
                       : '$_transposeSemitones',
                   key: const ValueKey<String>('licks_transpose_value'),
-                  style: theme.textTheme.labelLarge?.copyWith(
-                    fontFamily: 'Consolas',
+                  style: AppTypography.monospaceStyle(
+                    base: theme.textTheme.labelLarge,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -399,9 +435,10 @@ class _LicksPanelViewState extends ConsumerState<LicksPanelView> {
         ),
         const SizedBox(height: 6),
         Wrap(
-          spacing: 8,
+          spacing: 12,
           runSpacing: 4,
           crossAxisAlignment: WrapCrossAlignment.center,
+          alignment: WrapAlignment.spaceBetween,
           children: [
             Text(
               l10n.licksTechniqueLegend,
@@ -409,17 +446,13 @@ class _LicksPanelViewState extends ConsumerState<LicksPanelView> {
                 color: cs.onSurfaceVariant,
               ),
             ),
-            TextButton.icon(
-              key: const ValueKey<String>('licks_tab_help_inline_button'),
-              onPressed: _openTabHelpDialog,
-              style: TextButton.styleFrom(
-                visualDensity: VisualDensity.compact,
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                minimumSize: Size.zero,
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            Text(
+              l10n.licksShowingCount(visible.length, _licks.length),
+              key: const ValueKey<String>('licks_showing_count'),
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: cs.primary,
+                fontWeight: FontWeight.w700,
               ),
-              icon: const Icon(Icons.help_outline, size: 16),
-              label: Text(l10n.licksTabHelpTooltip),
             ),
           ],
         ),
@@ -450,175 +483,284 @@ class _LicksPanelViewState extends ConsumerState<LicksPanelView> {
         // 4. Lick cards
         if (visible.isEmpty)
           Padding(
-            padding: const EdgeInsets.symmetric(vertical: 24),
+            padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 16),
             child: Center(
-              child: Text(
-                l10n.licksNoMatches,
-                key: const ValueKey<String>('licks_no_matches'),
-                textAlign: TextAlign.center,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.music_off_outlined,
+                    size: 38,
+                    color: cs.onSurfaceVariant.withValues(alpha: 0.65),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    l10n.licksNoMatches,
+                    key: const ValueKey<String>('licks_no_matches'),
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 10),
+                  OutlinedButton.icon(
+                    key: const ValueKey<String>('licks_reset_filters_button'),
+                    onPressed: () {
+                      _searchController.clear();
+                      setState(() {
+                        _selectedStyle = null;
+                        _selectedDifficulty = null;
+                        _favoritesOnly = false;
+                      });
+                    },
+                    icon: const Icon(Icons.filter_alt_off_outlined, size: 16),
+                    label: Text(l10n.licksResetFilters),
+                  ),
+                ],
               ),
             ),
           )
         else
-          ...visible.map((lick) {
-            final isFav = _favoriteIds.contains(lick.id);
-            final activeKey = lick.transposedKey(_transposeSemitones);
-            final activeChords = lick.transposedChordContext(
-              _transposeSemitones,
-            );
-            final scale = ScaleLibrary.byId(lick.scaleId);
-            final parsedKey = ParsedChord.tryParse(activeKey);
-            final tabText = lick.renderAsciiTab(
-              transposeSemitones: _transposeSemitones,
-            );
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final useTwoColumns = constraints.maxWidth >= 1040;
+              final cardWidth = useTwoColumns
+                  ? (constraints.maxWidth - 12) / 2
+                  : constraints.maxWidth;
+              return Wrap(
+                spacing: 12,
+                runSpacing: 10,
+                children: visible
+                    .map((lick) {
+                      final isFav = _favoriteIds.contains(lick.id);
+                      final isPlaying = _playingLickId == lick.id;
+                      final activeKey = lick.transposedKey(_transposeSemitones);
+                      final activeChords = lick.transposedChordContext(
+                        _transposeSemitones,
+                      );
+                      final scale = ScaleLibrary.byId(lick.scaleId);
+                      final parsedKey = ParsedChord.tryParse(activeKey);
+                      final tabText = lick.renderAsciiTab(
+                        transposeSemitones: _transposeSemitones,
+                      );
 
-            return Card(
-              key: ValueKey<String>('lick_card_${lick.id}'),
-              margin: const EdgeInsets.only(bottom: 10),
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Wrap(
-                                spacing: 6,
-                                runSpacing: 4,
-                                crossAxisAlignment: WrapCrossAlignment.center,
-                                children: [
-                                  Text(
-                                    lick.title,
-                                    style: theme.textTheme.titleMedium
-                                        ?.copyWith(fontWeight: FontWeight.w700),
-                                  ),
-                                  if (lick.isCustom)
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 8,
-                                        vertical: 2,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: cs.tertiaryContainer,
-                                        borderRadius: BorderRadius.circular(10),
-                                      ),
-                                      child: Text(
-                                        l10n.licksCustomBadge,
-                                        style: theme.textTheme.labelSmall
-                                            ?.copyWith(
-                                              color: cs.onTertiaryContainer,
-                                              fontWeight: FontWeight.w700,
-                                            ),
+                      return SizedBox(
+                        width: cardWidth,
+                        child: Card(
+                          key: ValueKey<String>('lick_card_${lick.id}'),
+                          child: Padding(
+                            padding: const EdgeInsets.all(12),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Wrap(
+                                            spacing: 6,
+                                            runSpacing: 4,
+                                            crossAxisAlignment:
+                                                WrapCrossAlignment.center,
+                                            children: [
+                                              Text(
+                                                lick.title,
+                                                style: theme
+                                                    .textTheme
+                                                    .titleMedium
+                                                    ?.copyWith(
+                                                      fontWeight:
+                                                          FontWeight.w700,
+                                                    ),
+                                              ),
+                                              if (lick.isCustom)
+                                                Container(
+                                                  padding:
+                                                      const EdgeInsets.symmetric(
+                                                        horizontal: 8,
+                                                        vertical: 2,
+                                                      ),
+                                                  decoration: BoxDecoration(
+                                                    color: cs.tertiaryContainer,
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                          10,
+                                                        ),
+                                                  ),
+                                                  child: Text(
+                                                    l10n.licksCustomBadge,
+                                                    style: theme
+                                                        .textTheme
+                                                        .labelSmall
+                                                        ?.copyWith(
+                                                          color: cs
+                                                              .onTertiaryContainer,
+                                                          fontWeight:
+                                                              FontWeight.w700,
+                                                        ),
+                                                  ),
+                                                ),
+                                            ],
+                                          ),
+                                          const SizedBox(height: 4),
+                                          Wrap(
+                                            spacing: 6,
+                                            runSpacing: 4,
+                                            children: [
+                                              _LickBadge(
+                                                label: _styleLabel(lick.style),
+                                              ),
+                                              _LickBadge(
+                                                label: _difficultyLabel(
+                                                  lick.difficulty,
+                                                ),
+                                              ),
+                                              _LickBadge(
+                                                label: l10n.licksKeyBadge(
+                                                  activeKey,
+                                                ),
+                                                highlighted:
+                                                    _transposeSemitones != 0,
+                                              ),
+                                              _LickBadge(
+                                                label: l10n.licksTempoBadge(
+                                                  lick.tempoBpm,
+                                                ),
+                                              ),
+                                              if (activeChords.isNotEmpty)
+                                                _LickBadge(label: activeChords),
+                                            ],
+                                          ),
+                                        ],
                                       ),
                                     ),
+                                    if (lick.isCustom)
+                                      IconButton(
+                                        key: ValueKey<String>(
+                                          'lick_edit_${lick.id}',
+                                        ),
+                                        tooltip: l10n.licksEditCustom,
+                                        visualDensity: VisualDensity.compact,
+                                        icon: const Icon(
+                                          Icons.edit_outlined,
+                                          size: 18,
+                                        ),
+                                        onPressed: () => _openCustomLickDialog(
+                                          existing: lick,
+                                        ),
+                                      ),
+                                    IconButton(
+                                      key: ValueKey<String>(
+                                        'lick_play_${lick.id}',
+                                      ),
+                                      tooltip:
+                                          ref
+                                              .watch(offlineAudioPlayerProvider)
+                                              .isAvailable
+                                          ? (isPlaying
+                                                ? l10n.audioStopTooltip
+                                                : l10n.audioPlayLickTooltip)
+                                          : l10n.audioUnavailableTooltip,
+                                      visualDensity: VisualDensity.compact,
+                                      icon: Icon(
+                                        isPlaying
+                                            ? Icons.stop_circle_outlined
+                                            : Icons.volume_up_outlined,
+                                        size: 18,
+                                        color: isPlaying ? cs.primary : null,
+                                      ),
+                                      onPressed:
+                                          ref
+                                              .watch(offlineAudioPlayerProvider)
+                                              .isAvailable
+                                          ? () => _playLickPreview(lick)
+                                          : null,
+                                    ),
+                                    IconButton(
+                                      key: ValueKey<String>(
+                                        'lick_copy_${lick.id}',
+                                      ),
+                                      tooltip: l10n.licksCopyTab,
+                                      visualDensity: VisualDensity.compact,
+                                      icon: const Icon(Icons.copy, size: 18),
+                                      onPressed: () => _copyTab(lick),
+                                    ),
+                                    IconButton(
+                                      key: ValueKey<String>(
+                                        'lick_favorite_${lick.id}',
+                                      ),
+                                      tooltip: isFav
+                                          ? l10n.chartsRemoveFavorite
+                                          : l10n.chartsSaveFavorite,
+                                      visualDensity: VisualDensity.compact,
+                                      icon: Icon(
+                                        isFav ? Icons.star : Icons.star_border,
+                                        color: isFav ? cs.primary : null,
+                                      ),
+                                      onPressed: () => _toggleFavorite(lick.id),
+                                    ),
+                                  ],
+                                ),
+                                if (lick.description.isNotEmpty) ...[
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    lick.description,
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      color: cs.onSurfaceVariant,
+                                    ),
+                                  ),
                                 ],
-                              ),
-                              const SizedBox(height: 4),
-                              Wrap(
-                                spacing: 6,
-                                runSpacing: 4,
-                                children: [
-                                  _LickBadge(label: _styleLabel(lick.style)),
-                                  _LickBadge(
-                                    label: _difficultyLabel(lick.difficulty),
+                                const SizedBox(height: 8),
+                                Container(
+                                  width: double.infinity,
+                                  padding: const EdgeInsets.all(10),
+                                  decoration: BoxDecoration(
+                                    color: cs.surfaceContainerHighest,
+                                    borderRadius: BorderRadius.circular(8),
                                   ),
-                                  _LickBadge(
-                                    label: l10n.licksKeyBadge(activeKey),
-                                    highlighted: _transposeSemitones != 0,
+                                  child: SingleChildScrollView(
+                                    scrollDirection: Axis.horizontal,
+                                    child: Text(
+                                      tabText,
+                                      key: ValueKey<String>(
+                                        'lick_tab_${lick.id}',
+                                      ),
+                                      style: AppTypography.monospaceStyle(
+                                        fontSize: 12.5,
+                                      ),
+                                    ),
                                   ),
-                                  _LickBadge(
-                                    label: l10n.licksTempoBadge(lick.tempoBpm),
+                                ),
+                                const SizedBox(height: 6),
+                                Align(
+                                  alignment: AlignmentDirectional.centerStart,
+                                  child: TextButton.icon(
+                                    key: ValueKey<String>(
+                                      'lick_open_scale_${lick.id}',
+                                    ),
+                                    onPressed: () => widget.onOpenScale(
+                                      parsedKey?.rootPitchClass ?? 0,
+                                      lick.scaleId,
+                                      parsedKey?.preferFlats ??
+                                          activeKey.contains('b'),
+                                    ),
+                                    icon: const Icon(Icons.piano, size: 16),
+                                    label: Text(
+                                      '${l10n.licksOpenScale}: ${scale.name}',
+                                    ),
                                   ),
-                                  if (activeChords.isNotEmpty)
-                                    _LickBadge(label: activeChords),
-                                ],
-                              ),
-                            ],
+                                ),
+                              ],
+                            ),
                           ),
                         ),
-                        if (lick.isCustom)
-                          IconButton(
-                            key: ValueKey<String>('lick_edit_${lick.id}'),
-                            tooltip: l10n.licksEditCustom,
-                            visualDensity: VisualDensity.compact,
-                            icon: const Icon(Icons.edit_outlined, size: 18),
-                            onPressed: () =>
-                                _openCustomLickDialog(existing: lick),
-                          ),
-                        IconButton(
-                          key: ValueKey<String>('lick_copy_${lick.id}'),
-                          tooltip: l10n.licksCopyTab,
-                          visualDensity: VisualDensity.compact,
-                          icon: const Icon(Icons.copy, size: 18),
-                          onPressed: () => _copyTab(lick),
-                        ),
-                        IconButton(
-                          key: ValueKey<String>('lick_favorite_${lick.id}'),
-                          tooltip: isFav
-                              ? l10n.chartsRemoveFavorite
-                              : l10n.chartsSaveFavorite,
-                          visualDensity: VisualDensity.compact,
-                          icon: Icon(
-                            isFav ? Icons.star : Icons.star_border,
-                            color: isFav ? cs.primary : null,
-                          ),
-                          onPressed: () => _toggleFavorite(lick.id),
-                        ),
-                      ],
-                    ),
-                    if (lick.description.isNotEmpty) ...[
-                      const SizedBox(height: 6),
-                      Text(
-                        lick.description,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: cs.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
-                    const SizedBox(height: 8),
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: cs.surfaceContainerHighest,
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        child: Text(
-                          tabText,
-                          key: ValueKey<String>('lick_tab_${lick.id}'),
-                          style: const TextStyle(
-                            fontFamily: 'Consolas',
-                            fontSize: 12.5,
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Align(
-                      alignment: AlignmentDirectional.centerStart,
-                      child: TextButton.icon(
-                        key: ValueKey<String>('lick_open_scale_${lick.id}'),
-                        onPressed: () => widget.onOpenScale(
-                          parsedKey?.rootPitchClass ?? 0,
-                          lick.scaleId,
-                          parsedKey?.preferFlats ?? activeKey.contains('b'),
-                        ),
-                        icon: const Icon(Icons.piano, size: 16),
-                        label: Text('${l10n.licksOpenScale}: ${scale.name}'),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            );
-          }),
+                      );
+                    })
+                    .toList(growable: false),
+              );
+            },
+          ),
       ],
     );
   }

@@ -15,6 +15,10 @@ class SongTransposeNotifier extends Notifier<int> {
   void resetTranspose() {
     state = 0;
   }
+
+  void setTranspose(int semitones) {
+    state = semitones;
+  }
 }
 
 final songTransposeProvider =

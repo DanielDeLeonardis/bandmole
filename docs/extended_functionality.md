@@ -29,7 +29,7 @@ flowchart LR
 | **Phase 5** | Extended Chords, Inversions, Polychords, Full Names, Searchable Picker & Shorthand Help | `song_charts`, `lyrics_scroller` | None (favorites key includes tuning/inversion cleanly) |
 | **Phase 6** | Music Theory Studio (Scales, Modes, Circle of Fifths) & Guitar Licks *(Implemented)* | `song_charts`, `core`, `data_transfer`, `song_loader` | `bandmole.db` v4 (`guitar_licks`, `favorite_licks`); Backup archive v4 (`data/custom_licks.json`) |
 | **Phase 7** | Online ChordPro Discovery, Preview & Safe Library Import *(Implemented)* | `song_discovery`, `chordpro_editor`, `song_loader`, `preferences`, `data_transfer`, `core` | `bandmole.db` v5 (`discovery_catalog_cache`, `discovery_custom_sources`); Backup archive v5 (`data/discovery_sources.json`) |
-| **Phase 8** | Additional Musician & Stage Enhancements (Capo Helper, Visual Metronome, PDF Export, Foot Pedals, Audio Preview, Song Delete/Auto-Relink) | Cross-feature | Optional preferences in `app_settings` |
+| **Phase 8** | Music Theory Studio Polish, Editor Key Transposition, Trailing-Whitespace Hygiene, Original-Album Metadata & Stage/Practice Enhancements (§9.1 + §9.2 Implemented) | `song_charts`, `song_loader`, `lyrics_scroller`, `song_groups`, `chordpro_editor`, `metadata`, `preferences`, `data_transfer`, `core` | `app_settings` (`stage_pedal_bindings_v1`, included in portable ZIP backups) |
 
 ---
 
@@ -329,21 +329,85 @@ Because most free ChordPro repositories differ in structure (for example, **OzBC
 
 ---
 
-## 9. Phase 8 — Additional Recommended Musician & Stage Enhancements
+## 9. Phase 8 — Music Theory Studio Polish, Editor Key Transposition, Trailing-Whitespace Hygiene, Original-Album Metadata & Stage Enhancements
 
-Beyond the requested features (including Scales, Modes, and Circle of Fifths in Phase 6), the following high-value additions align tightly with BandMole's offline-first rehearsal and live-performance mission:
+### 9.1 Core Phase 8 Deliverables
 
-| Enhancement | Musician Value | Integration Point & Scope |
+#### 1. Rename Charts Tab to `Music Theory Studio`
+- **Problem Statement**: Following Phases 4–6, the Charts tab now houses Chords (12 instruments, 33+ tunings, extended harmony, polychords), Scales & Modes (32 scales), interactive Circle of Fifths, and Guitar Licks (42 curated + custom licks)—making the legacy `"Charts"` label too narrow.
+- **Specification**:
+  - Update localized tab & standalone `/charts` route titles (`chartsTab`, `chartsTitle` in `app_en.arb` + `app_localizations_fallback.dart`) to **`Music Theory Studio`** (ensuring narrow phone tab bars `< 400 px` remain overflow-free via responsive label fitting/ellipsis or compact tab spacing, verified in `responsive_layout_matrix_test.dart`).
+  - Keep existing widget keys (`charts_tab`) and declarative route path (`/charts`) backwards-compatible.
+
+#### 2. Scales & Modes Contextual Help (`ScalesModesHelpDialog`)
+- **Problem Statement**: Musicians exploring `ScalesModesView` may not immediately know what terms such as *Diatonic & Core*, *Modes*, *Synthetic & World*, *Parallel vs. Relative*, *Signature tones*, *Degrees*, or *Position Boxes 1–5* mean.
+- **Specification**:
+  - Add an accessible **`?` Help** button in `ScalesModesView` (matching `ChordShorthandHelpDialog` and `LickTabHelpDialog`) opening a searchable, categorized `ScalesModesHelpDialog` explaining:
+    - **Scale Families**: *Diatonic & Core* (Major, Natural/Harmonic/Melodic Minor, Pentatonic, Blues), *Modes* (the 7 rotations of the Major scale plus Harmonic/Melodic Minor modes), and *Synthetic & World* (altered/symmetrical/international scales like Whole Tone, Diminished, Hirajoshi).
+    - **Parallel vs. Relative Comparison**: *Parallel* shares the same root note (e.g., `D Major` vs. `D Dorian`), while *Relative* shares the same parent key signature/notes (e.g., `D Dorian` is the 2nd mode of `C Major`).
+    - **Display Controls**: *Signature / Characteristic tones* (intervals that give a mode its distinct color, e.g., `#4` in Lydian or `♮6` in Dorian), *Notes vs. Degrees* (`1 b3 4 5 b7`), *Flats (♭)* enharmonic toggle, *Position Boxes 1–5* (ergonomic 4–5 fret neck regions), and the clickable **Diatonic Chords Bar** (triads and 7th chords built natively from the scale).
+
+#### 3. Circle of Fifths Contextual Help (`CircleOfFifthsHelpDialog`)
+- **Problem Statement**: Musicians using `CircleOfFifthsView` benefit from an in-app reference explaining harmonic terminology shown on the wheel and detail card.
+- **Specification**:
+  - Add an accessible **`?` Help** button in `CircleOfFifthsView` opening a searchable, categorized `CircleOfFifthsHelpDialog` explaining:
+    - **Wheel Structure**: Clockwise movement by **perfect fifths** (+1 sharp / −1 flat), counter-clockwise by **perfect fourths** (+1 flat / −1 sharp), outer **Major** ring vs. inner **Relative Minor** ring, and **Enharmonic Keys** (`B/C♭`, `F♯/G♭`, `D♭/C♯`).
+    - **Key Signature & Staff**: How the treble clef sharp/flat count identifies a key's default accidentals.
+    - **Closely Related Keys**: **Dominant** (V — 1 step clockwise, strong tension/resolution), **Subdominant** (IV — 1 step counter-clockwise, warm departure), **Relative Major / Minor** (same key signature, different tonal center), and **Parallel Major / Minor** (same root, contrasting mood).
+    - **Diatonic Chords, Progressions & Sync**: Roman numeral notation (uppercase = major `I IV V`, lowercase = minor `ii iii vi`, `°` = diminished `vii°`), common chord progressions, and **Sync with Open Song** (jumping to the open song's active transposed `{key}`).
+
+#### 4. ChordPro Editor — Change Song Key & Transpose Source (`ChangeKeyDialog`)
+- **Problem Statement**: Performance view supports temporary playback transposition, but authors editing a ChordPro song often want to permanently change the song's written key (e.g., `B♭` → `G`) and rewrite all chords in the file accordingly.
+- **Specification**:
+  - Add a **Change key** toolbar button (and narrow `More actions` overflow item) in `ChordProEditorView` (disabled for read-only `.txt` files until converted).
+  - **Requires `{key: ...}` to be specified**: Reads the active `{key: ...}` directive (scoped to the cursor's song slice in multi-song `{new_song}` files via `ChordProDocument.keyForOffset`). If no `{key}` directive is present or recognized, inform the user clearly that `{key: ...}` must be specified first (with a quick action to insert `{key: ...}` if desired, never guessing a starting key).
+  - **Target Key Picker (`ChangeKeyDialog`)**: Shows **Current Key** (e.g., `Bb` or `Am`), lets the user choose a **Target Key** (preserving Major/Minor quality automatically and offering enharmonic options where applicable, e.g., `Bb` → `G`, showing the calculated semitone shift such as `-3 semitones`), and previews the key change before applying.
+  - **Pure-Dart Source Transposition (`ChordProDocument.transposeToKey`)**:
+    - Updates the `{key: ...}` (or `{meta: key ...}`) directive to the target key.
+    - Transposes all inline `[Chord]` annotations across the active song slice (including slash chords, `6/9`, altered 5ths, and `Upper|Lower` polychords via `SongFormatter.transposeChord`, applying target-key sharp/flat spelling—e.g. `G` prefers sharps, `F`/`Bb`/`Eb` prefers flats).
+    - Transposes `{define: ...}` and `{chord: ...}` directives cleanly while preserving comments, unknown directives, delegated notation blocks (`{start_of_abc}`/`{start_of_ly}`/`{start_of_svg}`), `{start_of_tab}` bodies, whitespace, and original line endings.
+    - Marks the editor dirty without auto-saving so the user can review the live preview and press **Save** (or **Discard** cleanly).
+
+#### 5. Character Hygiene — Trailing Whitespace Removal (Text & ChordPro Files)
+- **Problem Statement**: Plain-text and ChordPro files frequently contain stray trailing spaces or tabs at the end of lines, causing awkward wrapping, noisy diffs, and messy formatting across platforms.
+- **Specification**:
+  - Extend `TextCompatibilityScanner` (`lib/src/features/chordpro_editor/domain/text_compatibility_scanner.dart`) to detect trailing horizontal whitespace (spaces `' '`, tabs `'\t'`, and trailing NBSPs at end-of-line) on **both** `.txt` and ChordPro files as a new `TextCompatibilityIssueType.trailingWhitespace` issue (`isSafeAutoFix: true`).
+  - Surface trailing whitespace clearly in `CharacterCompatibilityDialog` with exact line/column offsets and visible markers (e.g., `[SPACE×3]`, `[TAB]`), included in **Select all safe fixes** and Phase 7 Online Discovery's **Clean portability issues on import** cleanup.
+  - Preserve BandMole's strict **never auto-mutate local files without user confirmation** invariant (and keep `.txt` in-place repair saves + subsequent ChordPro conversion working seamlessly).
+
+#### 6. Metadata Import — Prefer Original Studio Album
+- **Problem Statement**: MusicBrainz recording lookups often return dozens of releases—including greatest-hits compilations, live albums, remasters, singles, or soundtracks—ahead of the original studio album on which the song first appeared.
+- **Specification**:
+  - Extend `MusicBrainzClient` and `MetadataReleaseOption` (`lib/src/features/metadata/`) to parse and store MusicBrainz `release-group` attributes (`primary-type` such as `Album`/`Single`/`EP`, `secondary-types` such as `Compilation`/`Live`/`Soundtrack`/`Remix`/`Demo`, and `first-release-date`) alongside `status` (`Official`), `date`, and `country`.
+  - Upgrade release ranking (`MetadataLookupService` / `MetadataPreferences` `bestOfficialMatch` and default candidate release ordering) so matches **strongly prefer the original studio album**:
+    1. Official (`status == 'Official'`) studio **Album** (`primaryType == 'Album'` with **empty** `secondaryTypes`—ranking clean studio albums ahead of `Compilation`, `Live`, `Soundtrack`, `Remix`, `DJ-mix`, `Mixtape/Street`, `Demo`, `Single`, and `EP`).
+    2. Earliest release date among matching studio albums (preferring the original release year over later reissues/deluxe editions).
+    3. Clean fallback when only a Single/EP, Live album, or Compilation exists, or when `release-group` metadata is absent in cached legacy entries.
+  - Display concise release-type labels (e.g., `Album`, `Compilation`, `Live`, `Single`) in `MetadataReviewView`'s release selector dropdown so musicians can immediately confirm the original album during mandatory review.
+
+### 9.2 Stage & Practice Enhancements (Implemented as Part of Phase 8)
+
+All six stage and practice enhancements below are implemented 100% offline with zero new third-party native dependencies:
+
+| Enhancement | Musician Value | Implemented Modules |
 | --- | --- | --- |
-| **1. Capo Calculator & Transposition Sync** | Shows played chord shapes vs. sounding pitch (e.g., *"Sounding B♭ → Capo 3, play G shapes"*), suggests easiest open-chord capo positions for any song, and syncs `{capo}` with `SongView` and `ChartsPanelView`. | Pure-Dart `CapoAdvisor` + compact popover button beside `KEY` controls in `SongView`. |
-| **2. Silent Visual Stage Metronome (with Optional Click)** | Reads `{tempo}` and `{time}` from the active song to flash a clean, stage-friendly beat pulse (accented beat 1) for band count-ins without needing external metronome apps. | Compact bar in `SongView` header; 100% offline, zero required audio hardware. |
-| **3. PDF Song & Gig Setlist Export / Print** | Exports a single ChordPro song or an entire Gig setlist (with cover page, set dividers, page numbers, and chord diagrams) to a portable `.pdf` for printing or sharing with bandmates. | Pure-Dart PDF layout engine reusing `SongFormatter` + `FretboardDiagramPainter` geometry, exported via `file_picker` / Web Blob download. |
-| **4. Bluetooth Stage Foot-Pedal Support** | Hands-free scroll start/stop, jump-to-next/previous gig song, and page nudging using standard HID Bluetooth pedals (AirTurn, PageFlip, Donner) via configurable keyboard bindings (`PageDown`, `PageUp`, `Space`, `ArrowRight`/`Left`). | Configurable key-binding card in `PreferenceView` (`app_settings`), wired into `SongView` `CallbackShortcuts`. |
-| **5. Offline Audio Preview for Chords, Scales & Licks** | Lets musicians *hear* an unfamiliar altered chord (`G7b5`), polychord (`D|C`), synthetic scale, or blues lick offline using lightweight synthesized plucked-string / piano audio. | Optional "Play" icon on `ChordDiagramWidget`, `ScaleFretboardWidget`, and `LicksPanelView` (gracefully disabled if audio backend unavailable). |
-| **6. Confirmed Song Deletion & Filename-Heuristic Relinking (`TD-02`)** | Closes the last two deferred requirement parity items in [tech_debt.md](tech_debt.md): confirmed deletion of songs from the Songs panel (leaving gig references as broken links) and automatic relink suggestions when files are moved or renamed. | `MainView` context action + `GigLoadValidator` heuristic matcher with explicit user confirmation for ambiguous matches. |
+| **1. Capo Calculator & Transposition Sync** | Shows played chord shapes vs. sounding pitch (e.g., *"Sounding B♭ → Capo 3, play G shapes"*), ranks open-chord capo positions `0..9`, highlights `{capo}` directives, lets users inspect mapped shapes in Charts, and syncs `songTransposeProvider` with one tap. | `CapoAdvisor` (`capo_advisor.dart`), `CapoCalculatorDialog` (`capo_calculator_dialog.dart`), wired into `SongView` (`song_capo_button`) |
+| **2. Silent Visual Stage Metronome (with Optional Click)** | Reads `{tempo}` and `{time}` from the active song to pulse stage-friendly beat LEDs (accented beat 1), with BPM `+/-`, Tap Tempo, Time Signature selector (`2/4`–`6/8`), and optional synthesized click audio (silent by default). | `StageMetronomeConfig` (`stage_metronome.dart`), `StageMetronomeBar` (`stage_metronome_bar.dart`), toggled from `SongView` (`song_metronome_toggle`) |
+| **3. PDF Song & Gig Setlist Export / Print** | Exports any single song (with metadata, vector fretboard/keyboard chord diagrams, aligned chords over lyrics, tabs, and page numbers) or an entire Gig setlist booklet (cover page, TOC with exact page numbers, set dividers, missing-file markers) to portable `.pdf` via pure-Dart PDF 1.4 generation. | `BandMolePdfExporter` (`bandmole_pdf_exporter.dart`), conditional `PdfFileSaver` (`pdf_file_saver*.dart` for Desktop/SAF `file_picker` & Web Blob download), wired into `MainView` (`toolbar_export_pdf_button`) & `GigsPanelView` (`gig_export_pdf_button`) |
+| **4. Bluetooth Stage Foot-Pedal Support** | Hands-free scroll start/stop, 75%-viewport page down/up nudging, and next/previous gig song navigation via HID Bluetooth pedals (AirTurn, PageFlip, Donner) with duplicate-key clearing, quick presets (**AirTurn / PageFlip**, **Setlist Arrows**), and portable ZIP backup persistence. | `PedalBindings` (`pedal_bindings.dart`), `PedalBindingsController` (`pedal_bindings_provider.dart`), `PedalPreferencesCard` (`pedal_preferences_card.dart`), `ScrollCommand.pageDown`/`pageUp` in `AutoScrollableTextWidget`, `CallbackShortcuts` in `SongView` |
+| **5. Offline Audio Preview for Chords, Scales & Licks** | Synthesizes warm plucked-string, keyboard, ascending scale, transposed guitar lick, and metronome click 16-bit PCM WAV audio 100% offline in pure Dart, playing via native OS commands (Windows/macOS/Linux) or Web `Audio`+`Blob` (`dart:js_interop`), gracefully disabled when unavailable. | `OfflineAudioSynth` (`offline_audio_synth.dart`), conditional `OfflineAudioPlayer` (`offline_audio_player*.dart`), wired into `ChartsPanelView`, `ScalesModesView`, `LicksPanelView`, and `StageMetronomeBar` |
+| **6. Confirmed Song Deletion & Filename-Heuristic Relinking (`TD-02` Resolved)** | Adds confirmed deletion of song files from the Songs panel (strict library-root containment check, SAF/Web support, leaving gig references intact as visible broken links) plus deterministic filename-heuristic matching (moved files, converted extensions, similar titles) with confidence scores in `SongRelinkDialog` (never silently auto-mutating ambiguous matches). | `SongFileDeleter` (`song_file_deleter*.dart`), `MainView` delete action + confirmation dialog, `SongRelinkMatcher` (`song_relink_matcher.dart`), upgraded `SongRelinkDialog` |
+| **7. Branded App Icon & Startup Splash Screen (Rockstar Mole Mascot)** | Custom rockstar mole mascot (crimson paisley bandana, dangling bead/feather, vintage sunglasses, leather jacket, butterscotch electric guitar) deployed across all platform launcher icons, native launch screens, Web PWA splash, top AppBar badge, and responsive Flutter startup splash overlay (`BandMoleSplashOverlay`). | `assets/branding/bandmole_{icon,splash}.png`, `tool/generate_brand_assets.ps1`, `BandMoleSplashOverlay`/`BandMoleBrandBadge` (`bandmole_splash_screen.dart`), Windows `.ico`, Android adaptive/v31 splash, iOS/macOS `Assets.xcassets` + `LaunchScreen.storyboard`, Linux icon + `.desktop`, Web favicon/icons/HTML pre-boot splash |
 
-### Success Criteria (Phase 8)
-- [ ] Each selected Phase 8 capability ships behind clean domain/data/presentation boundaries, stays 100% offline-capable, adds generated English localization strings (never localizing song content), respects responsive layouts (`320 px`–`2560 px`), and maintains **≥ 90% branch coverage** across all tracked areas.
+### Success Criteria (Phase 8 — Core §9.1 + Stage & Practice §9.2 + Branding)
+> **Status:** Implemented & verified (`flutter analyze --no-pub`: 0 issues; `flutter test --no-pub --coverage --branch-coverage`: 422/422 tests passing; `tool/check_coverage.dart`: 92.1% overall tracked branch coverage (`6448/7004`) across all 11 areas (`90.0%–100.0%`); `flutter build web --no-pub`: JS + Wasm dry run passing; Windows desktop integration suites passing).
+
+- [x] The Charts tab and `/charts` title are renamed to **Music Theory Studio** across localized English strings and render cleanly without overflow from `320 px` to `2560 px` (including `2.0x` text scale).
+- [x] `ScalesModesView` and `CircleOfFifthsView` each provide an accessible `?` help dialog (`ScalesModesHelpDialog` and `CircleOfFifthsHelpDialog`) clearly explaining all music-theory terms and UI controls, with widget and responsive tests.
+- [x] `ChordProEditorView` provides a **Change key** workflow requiring a valid `{key}` directive, transposing `{key}`, inline `[Chord]` tokens (with target-key sharp/flat spelling), and `{define}`/`{chord}` directives cleanly while preserving comments, unknown directives, delegated blocks, tablature, and line endings—and leaving disk untouched until the user saves.
+- [x] `TextCompatibilityScanner` detects trailing spaces/tabs at line ends across both `.txt` and ChordPro files, displays visible markers in `CharacterCompatibilityDialog`, removes only user-confirmed occurrences (and cleans safely on online discovery import), and achieves idempotent re-scans.
+- [x] `MusicBrainzClient` and `MetadataLookupService` parse `release-group` primary/secondary types and rank official original studio albums ahead of compilations, live albums, remasters, singles, and soundtracks (with release-type context displayed in `MetadataReviewView`), backed by unit and widget tests.
+- [x] All six §9.2 Stage & Practice enhancements (Capo Calculator, Visual Stage Metronome with optional click, Pure-Dart PDF Song & Gig Setlist Export, Bluetooth Stage Foot-Pedal settings/shortcuts, Offline Audio Synthesizer & previews, and Confirmed Song Deletion + Heuristic Relinking closing `TD-02`) plus the rockstar mole mascot icon and multi-platform startup splash screen are implemented offline-first, pass `flutter analyze --no-pub` (0 issues), `flutter build web --no-pub` (JS + Wasm dry run), Windows desktop integration tests, and maintain **≥ 90% branch coverage** across all 11 tracked areas.
 
 ---
 

@@ -336,5 +336,122 @@ void main() {
       final custom = fffdReport.issues.single.withReplacement('!');
       expect(TextCompatibilityScanner.applyFixes(broken, [custom]), 'Hi!');
     });
+
+    test('detects and removes trailing spaces, tabs, and trailing NBSPs in both .txt and ChordPro files (Phase 8)', () {
+      const chordPro = '{title: Demo}   \n[G]Hello world\t\n   \n[C]Last line \t\u00A0';
+      final cpReport = TextCompatibilityScanner.scan(
+        text: chordPro,
+        isChordPro: true,
+      );
+      expect(cpReport.hasBlockingOrSyntaxIssues, isFalse);
+      expect(cpReport.issues, hasLength(4));
+      expect(
+        cpReport.issues.every(
+          (i) =>
+              i.type == TextCompatibilityIssueType.trailingWhitespace &&
+              i.category == TextCompatibilityCategory.lineEndings &&
+              i.severity == TextCompatibilitySeverity.info &&
+              i.isSafeAutoFix &&
+              i.suggestedReplacement.isEmpty,
+        ),
+        isTrue,
+      );
+      expect(cpReport.issues[0].codePoint, 'U+0020');
+      expect(cpReport.issues[1].codePoint, 'U+0009');
+      expect(cpReport.issues[3].codePoint, 'U+0020/U+0009/U+00A0');
+
+      final tokens = cpReport.issues
+          .map(
+            (i) => i.originalSnippet.substring(
+              i.snippetHighlightStart,
+              i.snippetHighlightEnd,
+            ),
+          )
+          .toList();
+      expect(tokens, [
+        '[SPACE×3]',
+        '[TAB]',
+        '[SPACE×3]',
+        '[SPACE][TAB][NBSP]',
+      ]);
+
+      final cleanedCp = TextCompatibilityScanner.applyFixes(
+        chordPro,
+        cpReport.issues,
+      );
+      expect(cleanedCp, '{title: Demo}\n[G]Hello world\n\n[C]Last line');
+      expect(TextCompatibilityScanner.scan(text: cleanedCp).hasIssues, isFalse);
+
+      // Plain-text (.txt) with CRLF + trailing spaces/tabs + mid-line NBSP:
+      // non-overlapping spans preserve line endings while removing trailing whitespace.
+      const plainTxt = 'Verse 1  \r\nHello\u00A0world\t\t\r\n';
+      final txtReport = TextCompatibilityScanner.scan(
+        text: plainTxt,
+        isChordPro: false,
+      );
+      expect(
+        txtReport.issues.map((i) => i.type).toList(),
+        [
+          TextCompatibilityIssueType.trailingWhitespace,
+          TextCompatibilityIssueType.nonBreakingSpace,
+          TextCompatibilityIssueType.trailingWhitespace,
+        ],
+      );
+      final cleanedTxt = TextCompatibilityScanner.applyFixes(
+        plainTxt,
+        txtReport.issues,
+      );
+      expect(cleanedTxt, 'Verse 1\r\nHello world\r\n');
+      expect(
+        TextCompatibilityScanner.scan(text: cleanedTxt, isChordPro: false).hasIssues,
+        isFalse,
+      );
+    });
+
+    test('normalizes compound CR+CRLF (\\r\\r\\n) and inverted LF+CR (\\n\\r) without adding blank lines', () {
+      const doubleCr = 'Line 1  \r\r\nLine 2\r\r\nLine 3';
+      final crReport = TextCompatibilityScanner.scan(text: doubleCr);
+      expect(
+        TextCompatibilityScanner.hasMixedOrLegacyLineEndings(doubleCr),
+        isTrue,
+      );
+      expect(
+        crReport.issues
+            .where(
+              (i) =>
+                  i.type == TextCompatibilityIssueType.legacyOrMixedLineEnding,
+            )
+            .map((i) => i.codePoint),
+        ['CR+CRLF', 'CR+CRLF'],
+      );
+      final crFixed = TextCompatibilityScanner.applyFixes(
+        doubleCr,
+        crReport.issues,
+      );
+      expect(crFixed, 'Line 1\nLine 2\nLine 3');
+      expect(TextCompatibilityScanner.scan(text: crFixed).hasIssues, isFalse);
+
+      const invertedLfCr = 'Verse 1\n\rVerse 2\n\rVerse 3';
+      final invReport = TextCompatibilityScanner.scan(text: invertedLfCr);
+      expect(
+        invReport.issues.map((i) => i.codePoint),
+        ['LF+CR', 'LF+CR'],
+      );
+      final invFixed = TextCompatibilityScanner.applyFixes(
+        invertedLfCr,
+        invReport.issues,
+      );
+      expect(invFixed, 'Verse 1\nVerse 2\nVerse 3');
+      expect(TextCompatibilityScanner.scan(text: invFixed).hasIssues, isFalse);
+
+      // Intentional blank line (\n followed by \r\n) must be preserved, not collapsed.
+      const intentionalBlank = 'Verse 1\n\r\nVerse 2\r\n';
+      final blankReport = TextCompatibilityScanner.scan(text: intentionalBlank);
+      final blankFixed = TextCompatibilityScanner.applyFixes(
+        intentionalBlank,
+        blankReport.issues,
+      );
+      expect(blankFixed, 'Verse 1\r\n\r\nVerse 2\r\n');
+    });
   });
 }

@@ -152,8 +152,8 @@ void main() {
 
     expect(find.text('Song panel'), findsNothing);
     expect(find.text('Sample song lyrics text line 1\nLine 2'), findsOneWidget);
-    expect(find.byIcon(Icons.format_size), findsOneWidget);
-    expect(find.byIcon(Icons.text_fields), findsOneWidget);
+    expect(find.byIcon(Icons.text_increase), findsOneWidget);
+    expect(find.byIcon(Icons.text_decrease), findsOneWidget);
     expect(find.byIcon(Icons.add_circle_outline), findsOneWidget);
     expect(find.byIcon(Icons.remove_circle_outline), findsOneWidget);
     expect(find.byIcon(Icons.restart_alt), findsOneWidget);
@@ -302,24 +302,24 @@ void main() {
       expect(find.text('5', skipOffstage: false), findsOneWidget);
 
       // Tap increase font size multiple times
-      await tester.tap(find.byIcon(Icons.format_size));
+      await tester.tap(find.byIcon(Icons.text_increase));
       await tester.pumpAndSettle();
       expect(find.text('19', skipOffstage: false), findsOneWidget);
 
-      await tester.tap(find.byIcon(Icons.format_size));
+      await tester.tap(find.byIcon(Icons.text_increase));
       await tester.pumpAndSettle();
       expect(find.text('20', skipOffstage: false), findsOneWidget);
 
-      await tester.tap(find.byIcon(Icons.format_size));
+      await tester.tap(find.byIcon(Icons.text_increase));
       await tester.pumpAndSettle();
       expect(find.text('21', skipOffstage: false), findsOneWidget);
 
       // Tap decrease font size multiple times
-      await tester.tap(find.byIcon(Icons.text_fields));
+      await tester.tap(find.byIcon(Icons.text_decrease));
       await tester.pumpAndSettle();
       expect(find.text('20', skipOffstage: false), findsOneWidget);
 
-      await tester.tap(find.byIcon(Icons.text_fields));
+      await tester.tap(find.byIcon(Icons.text_decrease));
       await tester.pumpAndSettle();
       expect(find.text('19', skipOffstage: false), findsOneWidget);
 

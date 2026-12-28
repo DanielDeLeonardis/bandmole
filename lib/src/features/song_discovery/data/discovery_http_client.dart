@@ -40,18 +40,26 @@ class DiscoveryHttpClient {
         'BandMole/$kBandMoleAppVersion (https://github.com/DanielDeLeonardis/bandmole)',
     Future<void> Function(Duration)? retrySleep,
   }) : _client = client ?? http.Client(),
+       _ownsClient = client == null,
        _rateLimiter =
            rateLimiter ??
            RequestRateLimiter(minInterval: const Duration(milliseconds: 1100)),
        _retrySleep = retrySleep ?? Future<void>.delayed;
 
   final http.Client _client;
+  final bool _ownsClient;
   final RequestRateLimiter _rateLimiter;
   final Duration timeout;
   final int maxResponseBytes;
   final bool omitUserAgentHeader;
   final String userAgent;
   final Future<void> Function(Duration) _retrySleep;
+
+  void close() {
+    if (_ownsClient) {
+      _client.close();
+    }
+  }
 
   Future<DiscoveryHttpResponse> get(
     Uri uri, {

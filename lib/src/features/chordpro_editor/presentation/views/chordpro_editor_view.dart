@@ -2,20 +2,25 @@ import 'package:bandmole/l10n/app_localizations_fallback.dart';
 import 'package:bandmole/l10n/generated/app_localizations.dart';
 import 'package:bandmole/src/core/data/bandmole_database.dart';
 import 'package:bandmole/src/core/providers/app_settings_provider.dart';
+import 'package:bandmole/src/core/providers/external_url_launcher_provider.dart';
+import 'package:bandmole/src/core/theme/app_typography.dart';
 import 'package:bandmole/src/features/chordpro_editor/data/sqlite_chordpro_preferences_repository.dart';
 import 'package:bandmole/src/features/chordpro_editor/domain/chordpro_directive_catalog.dart';
 import 'package:bandmole/src/features/chordpro_editor/domain/chordpro_document.dart';
+import 'package:bandmole/src/features/chordpro_editor/domain/chordpro_key_transposer.dart';
 import 'package:bandmole/src/features/chordpro_editor/domain/chordpro_preferences_repository.dart';
 import 'package:bandmole/src/features/chordpro_editor/domain/chordpro_song_store.dart';
 import 'package:bandmole/src/features/chordpro_editor/domain/text_compatibility_scanner.dart';
 import 'package:bandmole/src/features/chordpro_editor/domain/text_to_chordpro_converter.dart';
 import 'package:bandmole/src/features/chordpro_editor/presentation/providers/chordpro_preferences_provider.dart';
 import 'package:bandmole/src/features/chordpro_editor/presentation/providers/chordpro_song_store_provider.dart';
+import 'package:bandmole/src/features/chordpro_editor/presentation/widgets/change_key_dialog.dart';
 import 'package:bandmole/src/features/chordpro_editor/presentation/widgets/character_compatibility_dialog.dart';
 import 'package:bandmole/src/features/chordpro_editor/presentation/widgets/chordpro_editor_dialogs.dart';
 import 'package:bandmole/src/features/chordpro_editor/presentation/widgets/chordpro_outline_panel.dart';
 import 'package:bandmole/src/features/chordpro_editor/presentation/widgets/chordpro_palettes.dart';
 import 'package:bandmole/src/features/chordpro_editor/presentation/widgets/conversion_preview_dialog.dart';
+import 'package:bandmole/src/features/chordpro_editor/presentation/widgets/song_chord_charts_dialog.dart';
 import 'package:bandmole/src/features/lyrics_scroller/data/song_asset_loader.dart';
 import 'package:bandmole/src/features/lyrics_scroller/domain/song_formatting.dart';
 import 'package:bandmole/src/features/lyrics_scroller/presentation/widgets/song_text_renderer.dart';
@@ -77,10 +82,13 @@ class _ChordProEditorViewState extends ConsumerState<ChordProEditorView>
   SongFile? _lastSavedFile;
   bool _converted = true;
   bool _plainTextRepaired = false;
+  bool _sourceHadMixedLineEndings = false;
   bool _saving = false;
   bool _leaving = false;
   bool _hintDismissed = false;
   bool _paletteCollapsed = false;
+  String? _cachedPreviewRoot;
+  SongAssetImageLoader? _cachedPreviewImageLoader;
   List<String> _customNames = <String>[];
   List<String> _chordPalette = List<String>.from(
     BandMoleDatabase.defaultEditorChords,
@@ -118,6 +126,8 @@ class _ChordProEditorViewState extends ConsumerState<ChordProEditorView>
     _workingFile = source?.file;
     _converted = source == null || source.file.isChordPro;
     _savedText = source?.text ?? '';
+    _sourceHadMixedLineEndings =
+        TextCompatibilityScanner.hasMixedOrLegacyLineEndings(_savedText);
     _document = ChordProDocument(_savedText);
     _preferredLineEnding = _document.lineEnding;
     _textController = TextEditingController(text: _savedText)
@@ -216,6 +226,27 @@ class _ChordProEditorViewState extends ConsumerState<ChordProEditorView>
     ScaffoldMessenger.of(context)
       ..clearSnackBars()
       ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  SongAssetImageLoader? _previewImageLoaderFor(String rootDirectory) {
+    final trimmed = rootDirectory.trim();
+    if (trimmed.isEmpty) return null;
+    if (_cachedPreviewRoot != trimmed || _cachedPreviewImageLoader == null) {
+      _cachedPreviewRoot = trimmed;
+      _cachedPreviewImageLoader = (relativePath) => loadSongAssetBytes(
+        rootDirectory: trimmed,
+        relativePath: relativePath,
+      );
+    }
+    return _cachedPreviewImageLoader;
+  }
+
+  Future<void> _openExternalLink(String url) async {
+    final launched = await ref
+        .read(externalUrlLauncherProvider)
+        .openHttpUrl(url);
+    if (launched || !mounted) return;
+    _showMessage(_l10n.songLinkOpenFailed(url));
   }
 
   void _insertTemplate(ChordProInsertTemplate template) {
@@ -332,10 +363,13 @@ class _ChordProEditorViewState extends ConsumerState<ChordProEditorView>
     for (final issue in selected) {
       if (issue.type == TextCompatibilityIssueType.utf16EncodedFile) {
         _preferredLineEnding = ChordProDocument(fixedText).lineEnding;
+        _sourceHadMixedLineEndings =
+            TextCompatibilityScanner.hasMixedOrLegacyLineEndings(fixedText);
         break;
       }
       if (issue.type == TextCompatibilityIssueType.legacyOrMixedLineEnding) {
         _preferredLineEnding = issue.suggestedReplacement;
+        _sourceHadMixedLineEndings = false;
         break;
       }
     }
@@ -469,10 +503,12 @@ class _ChordProEditorViewState extends ConsumerState<ChordProEditorView>
     String? overwriteTarget;
     final saveRepairedPlainText = !_converted && _plainTextRepaired;
     try {
-      final serializedText =
+      final preserveLegacyLineEndings =
+          _sourceHadMixedLineEndings &&
           TextCompatibilityScanner.hasMixedOrLegacyLineEndings(
             _textController.text,
-          )
+          );
+      final serializedText = preserveLegacyLineEndings
           ? _textController.text
           : _document.withLineEnding(_preferredLineEnding);
       final file = await _store.save(
@@ -490,6 +526,7 @@ class _ChordProEditorViewState extends ConsumerState<ChordProEditorView>
         _savedText = _textController.text;
         _savedName = _nameController.text;
         _plainTextRepaired = false;
+        _sourceHadMixedLineEndings = preserveLegacyLineEndings;
       });
       _showMessage(_l10n.editorSongSaved);
       return true;
@@ -644,29 +681,56 @@ class _ChordProEditorViewState extends ConsumerState<ChordProEditorView>
           key: _dropTargetKey,
           onWillAcceptWithDetails: (_) => _converted,
           onAcceptWithDetails: _acceptTemplate,
-          builder: (context, candidates, rejected) => TextField(
-            key: const ValueKey<String>('chordpro_source'),
-            controller: _textController,
-            focusNode: _editorFocus,
-            readOnly: !_converted,
-            expands: !isShort,
-            minLines: isShort ? 6 : null,
-            maxLines: isShort ? 12 : null,
-            textAlignVertical: TextAlignVertical.top,
-            style: const TextStyle(fontFamily: 'monospace'),
-            decoration: InputDecoration(
-              border: const OutlineInputBorder(),
-              labelText: _l10n.editorSource,
-              filled: candidates.isNotEmpty,
-            ),
-          ),
+          builder: (context, candidates, rejected) {
+            final isHoveringDrop = candidates.isNotEmpty;
+            final cs = Theme.of(context).colorScheme;
+            return AnimatedContainer(
+              duration: const Duration(milliseconds: 120),
+              decoration: isHoveringDrop
+                  ? BoxDecoration(
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: cs.primary, width: 2),
+                    )
+                  : null,
+              child: TextField(
+                key: const ValueKey<String>('chordpro_source'),
+                controller: _textController,
+                focusNode: _editorFocus,
+                readOnly: !_converted,
+                expands: !isShort,
+                minLines: isShort ? 6 : null,
+                maxLines: isShort ? 12 : null,
+                textAlignVertical: TextAlignVertical.top,
+                style: AppTypography.monospaceStyle(),
+                decoration: InputDecoration(
+                  border: const OutlineInputBorder(),
+                  labelText: _l10n.editorSource,
+                  filled: isHoveringDrop,
+                  fillColor: isHoveringDrop
+                      ? cs.primaryContainer.withValues(alpha: 0.25)
+                      : null,
+                ),
+              ),
+            );
+          },
+        );
+
+        final statusBar = _buildStatusBar(
+          context: context,
+          cursorOffset: cursorOffset,
+          activeSongKey: activeSongKey,
         );
 
         if (isShort) {
           return SingleChildScrollView(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [...headerWidgets, editorField],
+              children: [
+                ...headerWidgets,
+                editorField,
+                const SizedBox(height: 6),
+                statusBar,
+              ],
             ),
           );
         }
@@ -676,15 +740,62 @@ class _ChordProEditorViewState extends ConsumerState<ChordProEditorView>
           children: [
             ...headerWidgets,
             Expanded(child: editorField),
+            const SizedBox(height: 6),
+            statusBar,
           ],
         );
       },
     );
   }
 
+  Widget _buildStatusBar({
+    required BuildContext context,
+    required int cursorOffset,
+    required String? activeSongKey,
+  }) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final lineIdx = _document.lineForOffset(cursorOffset);
+    final lineStart = _document.offsetForLine(lineIdx);
+    final col = (cursorOffset - lineStart).clamp(0, 100000) + 1;
+    final chordCount = _document.usedChords
+        .where((c) => c.trim().isNotEmpty && !c.trim().startsWith('*'))
+        .length;
+    final eolLabel = _preferredLineEnding == '\r\n' ? 'CRLF' : 'LF';
+    final parts = <String>[
+      _l10n.editorStatusPosition(lineIdx + 1, col),
+      if (activeSongKey != null && activeSongKey.trim().isNotEmpty)
+        '${_l10n.metaKey}: $activeSongKey',
+      _l10n.editorStatusChords(chordCount),
+      eolLabel,
+    ];
+    return Container(
+      key: const ValueKey<String>('editor_status_bar'),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: cs.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.6)),
+      ),
+      child: Text(
+        parts.join('  ·  '),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: AppTypography.monospaceStyle(
+          base: theme.textTheme.labelSmall,
+          color: cs.onSurfaceVariant,
+        ),
+      ),
+    );
+  }
+
   Future<void> _openChartsPicker() async {
     if (!_converted) return;
     final l10n = _l10n;
+    final usedChordsCount = _document.usedChords
+        .where((c) => c.trim().isNotEmpty && !c.trim().startsWith('*'))
+        .length;
+    var triggerBatchScan = false;
     final template = await showDialog<ChordProInsertTemplate>(
       context: context,
       builder: (dialogContext) => Dialog(
@@ -695,13 +806,41 @@ class _ChordProEditorViewState extends ConsumerState<ChordProEditorView>
           child: Column(
             children: [
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 8, 0),
+                padding: const EdgeInsets.fromLTRB(16, 12, 8, 4),
                 child: Row(
                   children: [
                     Expanded(
-                      child: Text(
-                        l10n.chartsTitle,
-                        style: Theme.of(dialogContext).textTheme.titleMedium,
+                      child: Wrap(
+                        spacing: 8,
+                        runSpacing: 6,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Text(
+                            l10n.chartsTitle,
+                            style: Theme.of(dialogContext).textTheme.titleMedium,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          if (usedChordsCount > 0)
+                            FilledButton.tonalIcon(
+                              key: const ValueKey<String>(
+                                'editor_scan_song_chords_button',
+                              ),
+                              style: FilledButton.styleFrom(
+                                visualDensity: VisualDensity.compact,
+                              ),
+                              onPressed: () {
+                                triggerBatchScan = true;
+                                Navigator.of(dialogContext).pop();
+                              },
+                              icon: const Icon(
+                                Icons.playlist_add_check,
+                                size: 18,
+                              ),
+                              label: Text(
+                                l10n.editorScanSongChords(usedChordsCount),
+                              ),
+                            ),
+                        ],
                       ),
                     ),
                     IconButton(
@@ -728,8 +867,47 @@ class _ChordProEditorViewState extends ConsumerState<ChordProEditorView>
         ),
       ),
     );
-    if (!mounted || template == null) return;
+    if (!mounted) return;
+    if (triggerBatchScan) {
+      await _openScanSongChordsDialog();
+      return;
+    }
+    if (template == null) return;
     _insertTemplate(template);
+  }
+
+  Future<void> _openScanSongChordsDialog() async {
+    if (!_converted) return;
+    final l10n = _l10n;
+    final chartsState = ref.read(songChartsControllerProvider);
+    final searchService = ref.read(chordChartSearchServiceProvider);
+    final cursorOffset = _textController.selection.isValid
+        ? _textController.selection.baseOffset
+        : 0;
+    final entries = SongChordChartScanner.scan(
+      document: _document,
+      chartsState: chartsState,
+      searchService: searchService,
+      cursorOffset: cursorOffset,
+    );
+    final selectedDefines = await showDialog<List<String>>(
+      context: context,
+      builder: (_) => SongChordChartsDialog(
+        entries: entries,
+        chartsState: chartsState,
+        l10n: l10n,
+      ),
+    );
+    if (!mounted || selectedDefines == null || selectedDefines.isEmpty) return;
+    final updatedText = SongChordChartScanner.insertDefinesIntoSong(
+      text: _textController.text,
+      defines: selectedDefines,
+      lineEnding: _preferredLineEnding,
+      cursorOffset: cursorOffset,
+    );
+    _textController.text = updatedText;
+    _showMessage(l10n.editorScanChordsAddedMessage(selectedDefines.length));
+    _editorFocus.requestFocus();
   }
 
   Future<void> _openShorthandHelp() async {
@@ -747,6 +925,84 @@ class _ChordProEditorViewState extends ConsumerState<ChordProEditorView>
       return;
     }
     _insertTemplate(ChordProInsertTemplate('[$example]'));
+  }
+
+  Future<void> _openChangeKeyDialog() async {
+    if (!_converted) return;
+    final l10n = _l10n;
+    final cursorOffset = _textController.selection.isValid
+        ? _textController.selection.baseOffset
+        : 0;
+    final currentKey = _document.parsedKeyForOffset(cursorOffset);
+    if (currentKey == null) {
+      final insertDirective = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          key: const ValueKey<String>('editor_change_key_missing_dialog'),
+          title: Text(l10n.editorChangeKeyMissingTitle),
+          content: Text(l10n.editorChangeKeyMissingBody),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: Text(l10n.cancel),
+            ),
+            FilledButton(
+              key: const ValueKey<String>('editor_change_key_insert_directive'),
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: Text(l10n.editorChangeKeyInsertDirective),
+            ),
+          ],
+        ),
+      );
+      if (!mounted || insertDirective != true) return;
+      final insertText = '{key: }$_preferredLineEnding';
+      final sliceStartLine = _activeSongStartLine(cursorOffset);
+      var insertOffset = _document.offsetForLine(sliceStartLine);
+      if (insertOffset == 0 && _textController.text.startsWith('\uFEFF')) {
+        insertOffset = 1;
+      }
+      final updated = _textController.text.replaceRange(
+        insertOffset,
+        insertOffset,
+        insertText,
+      );
+      final caret = insertOffset + '{key: '.length;
+      _textController.value = TextEditingValue(
+        text: updated,
+        selection: TextSelection.collapsed(offset: caret),
+      );
+      _editorFocus.requestFocus();
+      return;
+    }
+
+    final result = await showDialog<ChordProKeyTransposeResult>(
+      context: context,
+      builder: (_) => ChangeKeyDialog(
+        document: _document,
+        currentKey: currentKey,
+        l10n: l10n,
+        cursorOffset: cursorOffset,
+      ),
+    );
+    if (!mounted || result == null) return;
+    final clampedCursor = cursorOffset.clamp(0, result.document.text.length);
+    _textController.value = TextEditingValue(
+      text: result.document.text,
+      selection: TextSelection.collapsed(offset: clampedCursor),
+    );
+    _showMessage(l10n.editorChangeKeySuccess(result.fromKey, result.toKey));
+  }
+
+  int _activeSongStartLine(int cursorOffset) {
+    final slices = _document.songSlices;
+    if (slices.length <= 1) return 0;
+    final line = _document.lineForOffset(cursorOffset);
+    for (final slice in slices) {
+      if (line >= slice.startLine && line <= slice.endLine) {
+        return slice.startLine;
+      }
+    }
+    return 0;
   }
 
   Future<void> _openMetadataImport() async {
@@ -776,40 +1032,78 @@ class _ChordProEditorViewState extends ConsumerState<ChordProEditorView>
 
   Widget _preview() {
     final chartsState = ref.watch(songChartsControllerProvider);
+    final theme = Theme.of(context);
     final previewSong = SongFormatter.parse(
       _document.text,
       activeInstrument: chartsState.instrument.id,
+      activeSelectors: chartsState.instrument.selectorAliases.toSet(),
       resolveTransposedChordDefinition: buildTransposedChordDefinitionResolver(
         chartsState: chartsState,
         searchService: ref.read(chordChartSearchServiceProvider),
       ),
     );
-    return SingleChildScrollView(
-      key: const ValueKey<String>('chordpro_preview'),
-      padding: const EdgeInsets.all(12),
-      child: SongTextRenderer(
-        song: previewSong,
-        fontSize: 18,
-        leftHanded: chartsState.leftHanded,
-        imageLoader: widget.request.rootDirectory.trim().isEmpty
-            ? null
-            : (relativePath) => loadSongAssetBytes(
-                rootDirectory: widget.request.rootDirectory,
-                relativePath: relativePath,
+    return Card(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
+            child: Row(
+              children: [
+                Icon(
+                  Icons.visibility_outlined,
+                  size: 16,
+                  color: theme.colorScheme.primary,
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  _l10n.editorPreviewHeader,
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Divider(
+            height: 1,
+            color: theme.colorScheme.outlineVariant.withValues(alpha: 0.6),
+          ),
+          Expanded(
+            child: SingleChildScrollView(
+              key: const ValueKey<String>('chordpro_preview'),
+              padding: const EdgeInsets.all(12),
+              child: SongTextRenderer(
+                song: previewSong,
+                fontSize: 18,
+                leftHanded: chartsState.leftHanded,
+                onLinkTap: _openExternalLink,
+                imageLoader: _previewImageLoaderFor(
+                  widget.request.rootDirectory,
+                ),
               ),
+            ),
+          ),
+        ],
       ),
     );
   }
 
   Widget _outline() {
-    return ChordProOutlinePanel(
-      sections: _document.sections,
-      directives: _document.directives,
-      songSlices: _document.songSlices,
-      enabled: _converted,
-      l10n: _l10n,
-      onMoveSection: _moveSection,
-      onJumpToLine: _jumpToLine,
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(10),
+        child: ChordProOutlinePanel(
+          sections: _document.sections,
+          directives: _document.directives,
+          songSlices: _document.songSlices,
+          enabled: _converted,
+          l10n: _l10n,
+          onMoveSection: _moveSection,
+          onJumpToLine: _jumpToLine,
+        ),
+      ),
     );
   }
 
@@ -841,15 +1135,78 @@ class _ChordProEditorViewState extends ConsumerState<ChordProEditorView>
           },
           child: Scaffold(
             appBar: AppBar(
-              title: Text(
-                _l10n.editorTitle,
-                overflow: TextOverflow.ellipsis,
-                maxLines: 1,
+              title: LayoutBuilder(
+                builder: (context, titleConstraints) {
+                  final showFullUnsavedPill = titleConstraints.maxWidth >= 150;
+                  return Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Flexible(
+                        child: Text(
+                          _l10n.editorTitle,
+                          overflow: TextOverflow.ellipsis,
+                          maxLines: 1,
+                        ),
+                      ),
+                      if (_dirty) ...[
+                        const SizedBox(width: 6),
+                        if (!showFullUnsavedPill)
+                          Tooltip(
+                            message: _l10n.editorUnsavedBadge,
+                            child: Container(
+                              key: const ValueKey<String>(
+                                'editor_unsaved_badge',
+                              ),
+                              width: 8,
+                              height: 8,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: Theme.of(context).colorScheme.tertiary,
+                              ),
+                            ),
+                          )
+                        else
+                          Container(
+                            key: const ValueKey<String>('editor_unsaved_badge'),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 7,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Theme.of(
+                                context,
+                              ).colorScheme.tertiaryContainer,
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Text(
+                              _l10n.editorUnsavedBadge,
+                              style: Theme.of(context).textTheme.labelSmall
+                                  ?.copyWith(
+                                    color: Theme.of(
+                                      context,
+                                    ).colorScheme.onTertiaryContainer,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                            ),
+                          ),
+                      ],
+                    ],
+                  );
+                },
               ),
               leading: IconButton(
                 tooltip: _l10n.editorClose,
                 icon: const Icon(Icons.arrow_back),
                 onPressed: _requestClose,
+              ),
+              bottom: PreferredSize(
+                preferredSize: const Size.fromHeight(1),
+                child: Divider(
+                  height: 1,
+                  color: Theme.of(
+                    context,
+                  ).colorScheme.outlineVariant.withValues(alpha: 0.6),
+                ),
               ),
               actions: [
                 if (MediaQuery.sizeOf(context).width >= 600) ...[
@@ -859,6 +1216,12 @@ class _ChordProEditorViewState extends ConsumerState<ChordProEditorView>
                       onPressed: _convertPlainText,
                       child: Text(_l10n.editorConvert),
                     ),
+                  IconButton(
+                    key: const ValueKey<String>('editor_change_key'),
+                    tooltip: _l10n.editorChangeKeyAction,
+                    icon: const Icon(Icons.music_note_outlined),
+                    onPressed: _converted ? _openChangeKeyDialog : null,
+                  ),
                   IconButton(
                     key: const ValueKey<String>('editor_check_characters'),
                     tooltip: _l10n.charCheckAction,
@@ -881,7 +1244,9 @@ class _ChordProEditorViewState extends ConsumerState<ChordProEditorView>
                   PopupMenuButton<String>(
                     key: const ValueKey<String>('editor_more_actions'),
                     onSelected: (action) {
-                      if (action == 'check_characters') {
+                      if (action == 'change_key') {
+                        _openChangeKeyDialog();
+                      } else if (action == 'check_characters') {
                         _openCharacterCompatibilityCheck();
                       } else if (action == 'metadata') {
                         _openMetadataImport();
@@ -890,6 +1255,11 @@ class _ChordProEditorViewState extends ConsumerState<ChordProEditorView>
                       }
                     },
                     itemBuilder: (_) => [
+                      PopupMenuItem<String>(
+                        value: 'change_key',
+                        enabled: _converted,
+                        child: Text(_l10n.editorChangeKeyAction),
+                      ),
                       PopupMenuItem<String>(
                         value: 'check_characters',
                         child: Text(_l10n.charCheckAction),
@@ -906,10 +1276,49 @@ class _ChordProEditorViewState extends ConsumerState<ChordProEditorView>
                       ),
                     ],
                   ),
-                TextButton(
-                  key: const ValueKey<String>('chordpro_save'),
-                  onPressed: _saving || !_canSave ? null : _save,
-                  child: Text(_l10n.save),
+                Padding(
+                  padding: const EdgeInsets.only(right: 6),
+                  child: Tooltip(
+                    message: '${_l10n.save} (Ctrl+S)',
+                    child: MediaQuery.sizeOf(context).width < 420
+                        ? FilledButton(
+                            key: const ValueKey<String>('chordpro_save'),
+                            style: FilledButton.styleFrom(
+                              visualDensity: VisualDensity.compact,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                              ),
+                              minimumSize: const Size(0, 34),
+                            ),
+                            onPressed: _saving || !_canSave ? null : _save,
+                            child: _saving
+                                ? const SizedBox(
+                                    width: 14,
+                                    height: 14,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : Text(_l10n.save),
+                          )
+                        : FilledButton.icon(
+                            key: const ValueKey<String>('chordpro_save'),
+                            style: FilledButton.styleFrom(
+                              visualDensity: VisualDensity.compact,
+                            ),
+                            onPressed: _saving || !_canSave ? null : _save,
+                            icon: _saving
+                                ? const SizedBox(
+                                    width: 14,
+                                    height: 14,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : const Icon(Icons.save_outlined, size: 17),
+                            label: Text(_l10n.save),
+                          ),
+                  ),
                 ),
               ],
             ),

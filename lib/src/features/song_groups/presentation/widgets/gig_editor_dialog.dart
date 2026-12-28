@@ -170,7 +170,7 @@ class _GigEditorDialogState extends State<GigEditorDialog> {
           onPressed: () => Navigator.of(context).pop(),
           child: Text(l10n.cancel),
         ),
-        ElevatedButton(
+        FilledButton(
           onPressed: _submit,
           child: Text(l10n.save),
         ),

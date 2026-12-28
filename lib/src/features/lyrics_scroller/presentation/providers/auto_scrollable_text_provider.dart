@@ -111,6 +111,20 @@ class AutoScrollableTextNotifier extends Notifier<AutoScrollableText> {
     );
   }
 
+  void scrollPageDown() {
+    state = state.copyWith(
+      isScrolling: false,
+      pendingCommand: ScrollCommand.pageDown,
+    );
+  }
+
+  void scrollPageUp() {
+    state = state.copyWith(
+      isScrolling: false,
+      pendingCommand: ScrollCommand.pageUp,
+    );
+  }
+
   void clearPendingCommand() {
     if (state.pendingCommand != null) {
       state = state.copyWith(pendingCommand: null);

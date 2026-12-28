@@ -6,12 +6,27 @@ import 'package:bandmole/src/features/metadata/presentation/providers/metadata_c
 import 'package:bandmole/src/features/metadata/presentation/providers/metadata_preferences_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+/// Shared MusicBrainz request rate limiter kept alive across preference reloads
+/// unless the configured rate-limit interval itself changes.
+final Provider<RequestRateLimiter> metadataRateLimiterProvider =
+    Provider<RequestRateLimiter>((ref) {
+      final interval = ref.watch(
+        metadataPreferencesControllerProvider.select(
+          (prefs) => prefs.rateLimitInterval,
+        ),
+      );
+      return RequestRateLimiter(minInterval: interval);
+    });
+
 final Provider<MetadataRemoteSource> metadataRemoteSourceProvider =
     Provider<MetadataRemoteSource>((ref) {
-      final prefs = ref.watch(metadataPreferencesControllerProvider);
+      final baseUrl = ref.watch(
+        metadataPreferencesControllerProvider.select((prefs) => prefs.baseUrl),
+      );
+      final rateLimiter = ref.watch(metadataRateLimiterProvider);
       final client = MusicBrainzClient(
-        baseUrl: prefs.baseUrl,
-        rateLimiter: RequestRateLimiter(minInterval: prefs.rateLimitInterval),
+        baseUrl: baseUrl,
+        rateLimiter: rateLimiter,
       );
       ref.onDispose(client.close);
       return client;
@@ -19,10 +34,12 @@ final Provider<MetadataRemoteSource> metadataRemoteSourceProvider =
 
 final Provider<MetadataLookupService> metadataLookupServiceProvider =
     Provider<MetadataLookupService>((ref) {
-      final prefs = ref.watch(metadataPreferencesControllerProvider);
+      final cacheTtl = ref.watch(
+        metadataPreferencesControllerProvider.select((prefs) => prefs.cacheTtl),
+      );
       return MetadataLookupService(
         remoteSource: ref.watch(metadataRemoteSourceProvider),
         cacheRepository: ref.watch(metadataCacheRepositoryProvider),
-        cacheTtl: prefs.cacheTtl,
+        cacheTtl: cacheTtl,
       );
     });

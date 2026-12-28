@@ -5,6 +5,7 @@ import 'package:bandmole/src/features/lyrics_scroller/presentation/providers/aut
 import 'package:bandmole/src/features/metadata/data/shared_preferences_metadata_preferences_repository.dart';
 import 'package:bandmole/src/features/preferences/data/preference_service.dart';
 import 'package:bandmole/src/features/preferences/domain/app_themes.dart';
+import 'package:bandmole/src/features/preferences/presentation/providers/pedal_bindings_provider.dart';
 import 'package:bandmole/src/features/song_charts/domain/chord_instrument.dart';
 import 'package:bandmole/src/features/song_charts/presentation/providers/song_charts_controller.dart';
 import 'package:bandmole/src/features/song_charts/presentation/widgets/instrument_l10n.dart';
@@ -33,6 +34,8 @@ class DataTransferL10n {
         return l10n.dataTransferSettingPaletteCollapsed;
       case SharedPreferencesMetadataPreferencesRepository.storageKey:
         return l10n.dataTransferSettingMetadataPrefs;
+      case PedalBindingsController.storageKey:
+        return l10n.dataTransferSettingPedalBindings;
       case DataTransferBundle.customEditorChordsSettingKey:
         return l10n.dataTransferSettingEditorChords;
       default:
@@ -79,6 +82,7 @@ class DataTransferL10n {
       case SqliteChordProPreferencesRepository.recentDirectivesPrefsKey:
         return l10n.dataTransferValueCustomConfig;
       case SharedPreferencesMetadataPreferencesRepository.storageKey:
+      case PedalBindingsController.storageKey:
         return l10n.dataTransferValueCustomConfig;
       default:
         return rawValue;

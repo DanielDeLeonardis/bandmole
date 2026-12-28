@@ -209,9 +209,11 @@ class MetadataLookupService {
     List<MetadataCandidate> candidates,
     MetadataReleaseSelectionMode mode,
   ) {
-    return candidates
+    final normalized = candidates
         .map((candidate) => applyReleaseSelection(candidate, mode))
         .toList(growable: false);
+    normalized.sort(MetadataCandidate.compareOriginalPreference);
+    return List<MetadataCandidate>.unmodifiable(normalized);
   }
 
   static MetadataCandidate applyReleaseSelection(
@@ -219,49 +221,52 @@ class MetadataLookupService {
     MetadataReleaseSelectionMode mode,
   ) {
     if (candidate.releases.isEmpty) return candidate;
+    final rankedReleases = candidate.releases.toList(growable: false)
+      ..sort(MetadataReleaseOption.compareOriginalAlbumPreference);
     MetadataReleaseOption chosen;
     switch (mode) {
       case MetadataReleaseSelectionMode.ask:
-        chosen = candidate.selectedRelease ?? candidate.releases.first;
-      case MetadataReleaseSelectionMode.autoEarliest:
-        chosen = _earliestRelease(candidate.releases);
       case MetadataReleaseSelectionMode.autoBestMatch:
-        chosen = _bestRelease(candidate.releases);
+        chosen = rankedReleases.first;
+      case MetadataReleaseSelectionMode.autoEarliest:
+        chosen = _earliestRelease(rankedReleases);
     }
-    return candidate.copyWith(selectedReleaseId: chosen.id);
+    return candidate.copyWith(
+      releases: List<MetadataReleaseOption>.unmodifiable(rankedReleases),
+      selectedReleaseId: chosen.id,
+    );
   }
 
   static MetadataReleaseOption _earliestRelease(
     List<MetadataReleaseOption> releases,
   ) {
-    MetadataReleaseOption? best;
-    int? bestYear;
-    for (final release in releases) {
-      final parsedYear = int.tryParse(release.year ?? '');
-      if (parsedYear == null) continue;
-      if (bestYear == null || parsedYear < bestYear) {
-        bestYear = parsedYear;
-        best = release;
-      }
+    final studioAlbums = releases
+        .where((r) => r.isStudioAlbum && r.sortableDate != null)
+        .toList(growable: false);
+    if (studioAlbums.isNotEmpty) {
+      studioAlbums.sort(MetadataReleaseOption.compareOriginalAlbumPreference);
+      return studioAlbums.first;
     }
-    return best ?? releases.first;
+
+    final dated = releases
+        .where((r) => r.sortableDate != null)
+        .toList(growable: false);
+    if (dated.isNotEmpty) {
+      dated.sort((a, b) {
+        final dateDiff = a.sortableDate!.compareTo(b.sortableDate!);
+        if (dateDiff != 0) return dateDiff;
+        return MetadataReleaseOption.compareOriginalAlbumPreference(a, b);
+      });
+      return dated.first;
+    }
+    return _bestRelease(releases);
   }
 
   static MetadataReleaseOption _bestRelease(
     List<MetadataReleaseOption> releases,
   ) {
-    for (final release in releases) {
-      if (release.status?.toLowerCase() == 'official' &&
-          release.year != null &&
-          release.year!.isNotEmpty) {
-        return release;
-      }
-    }
-    for (final release in releases) {
-      if (release.status?.toLowerCase() == 'official') {
-        return release;
-      }
-    }
-    return releases.first;
+    final ranked = releases.toList(growable: false)
+      ..sort(MetadataReleaseOption.compareOriginalAlbumPreference);
+    return ranked.first;
   }
 }

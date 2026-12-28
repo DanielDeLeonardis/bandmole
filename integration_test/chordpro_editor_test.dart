@@ -318,9 +318,9 @@ void main() {
 
       final dirtyFile = File('${root.path}${sep}legacy.txt');
       final rawBytes = <int>[
-        ...utf8.encode('[Verse]\rG\rIt'),
+        ...utf8.encode('[Verse]  \rG\t\rIt'),
         0x92,
-        ...utf8.encode('s\u200B alive'),
+        ...utf8.encode('s\u200B alive   '),
       ];
       await dirtyFile.writeAsBytes(rawBytes);
 
@@ -417,6 +417,53 @@ void main() {
         await readFileStringWithRetry(choproFile),
         contains("[G]It's alive"),
       );
+
+      // Phase 8: Change Key requires {key} first, then transposes Bb -> G and saves.
+      await tester.tap(
+        find.byKey(const ValueKey<String>('editor_change_key')),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey<String>('editor_change_key_missing_dialog')),
+        findsOneWidget,
+      );
+      await tester.tap(
+        find.byKey(
+          const ValueKey<String>('editor_change_key_insert_directive'),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final srcController = tester
+          .widget<TextField>(
+            find.byKey(const ValueKey<String>('chordpro_source')),
+          )
+          .controller!;
+      srcController.text =
+          '{title: Key Shift}\n{key: Bb}\n[Bb]Hello [Eb]world [F7]now\n';
+      await tester.pumpAndSettle();
+
+      await tester.tap(
+        find.byKey(const ValueKey<String>('editor_change_key')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const ValueKey<String>('change_key_target_dropdown')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('G').last);
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const ValueKey<String>('change_key_apply_button')),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const ValueKey<String>('chordpro_save')));
+      await waitForFinder(tester, find.text('Song saved.'));
+      await tester.pumpAndSettle();
+      final transposedSaved = await readFileStringWithRetry(choproFile);
+      expect(transposedSaved, contains('{key: G}'));
+      expect(transposedSaved, contains('[G]Hello [C]world [D7]now'));
     },
   );
 }

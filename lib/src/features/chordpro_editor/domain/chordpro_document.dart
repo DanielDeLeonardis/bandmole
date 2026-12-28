@@ -1,4 +1,5 @@
 import 'package:bandmole/src/features/chordpro_editor/domain/chordpro_directive_catalog.dart';
+import 'package:bandmole/src/features/chordpro_editor/domain/chordpro_key_transposer.dart';
 import 'package:bandmole/src/features/chordpro_editor/domain/text_to_chordpro_converter.dart';
 import 'package:bandmole/src/features/lyrics_scroller/domain/song_formatting.dart';
 
@@ -75,7 +76,7 @@ class ChordProDocument {
   static Set<String> get builtInDirectiveAliases =>
       ChordProDirectiveCatalog.allAliases;
 
-  static final RegExp _lineBreak = RegExp(r'\r\n|\r|\n');
+  static final RegExp _lineBreak = RegExp(r'\r+\n|\r|\n');
   static final RegExp _directive = RegExp(
     r'^\s*\{([A-Za-z_][\w-]*!?)(?:(?::\s*|\s+)(.*?))?\}\s*$',
   );
@@ -189,13 +190,30 @@ class ChordProDocument {
     return result;
   }
 
+  static String? _extractKeyFromEntry(ChordProEntry entry) {
+    final name = _stripSelector(entry.normalizedName);
+    if (name == 'key') {
+      final value = entry.value?.trim();
+      if (value != null && value.isNotEmpty) return value;
+    }
+    if (name == 'meta') {
+      final raw = entry.value?.trim() ?? '';
+      final metaMatch = RegExp(
+        r'^key(?::\s*|\s+)(.+)$',
+        caseSensitive: false,
+      ).firstMatch(raw);
+      if (metaMatch != null) {
+        final value = metaMatch.group(1)!.trim();
+        if (value.isNotEmpty) return value;
+      }
+    }
+    return null;
+  }
+
   String? get key {
     for (final entry in directives) {
-      final name = _stripSelector(entry.normalizedName);
-      if (name == 'key') {
-        final value = entry.value?.trim();
-        if (value != null && value.isNotEmpty) return value;
-      }
+      final extracted = _extractKeyFromEntry(entry);
+      if (extracted != null) return extracted;
     }
     return null;
   }
@@ -217,15 +235,29 @@ class ChordProDocument {
             entry.line > activeSlice.endLine) {
           continue;
         }
-        final name = _stripSelector(entry.normalizedName);
-        if (name == 'key') {
-          final value = entry.value?.trim();
-          if (value != null && value.isNotEmpty) return value;
-        }
+        final extracted = _extractKeyFromEntry(entry);
+        if (extracted != null) return extracted;
       }
+      return null;
     }
     return key;
   }
+
+  /// Parses the `{key}` directive for the song slice containing [offset]
+  /// (or the single song's `{key}`), returning `null` if absent or invalid.
+  ChordProKeySpec? parsedKeyForOffset(int offset) =>
+      ChordProKeySpec.tryParse(keyForOffset(offset));
+
+  /// Rewrites `{key}` and transposes all inline chords and `{define}`/`{chord}`
+  /// directives in the active song slice to [targetKey].
+  ChordProKeyTransposeResult transposeToKey({
+    required String targetKey,
+    int? cursorOffset,
+  }) => ChordProKeyTransposer.transposeToKey(
+    this,
+    targetKey: targetKey,
+    cursorOffset: cursorOffset,
+  );
 
   List<String> get usedChords {
     final seen = <String>{};

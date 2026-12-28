@@ -1,7 +1,9 @@
 import 'dart:math' as math;
 
 import 'package:bandmole/l10n/generated/app_localizations.dart';
+import 'package:bandmole/src/core/theme/app_typography.dart';
 import 'package:bandmole/src/features/song_charts/domain/circle_of_fifths.dart';
+import 'package:bandmole/src/features/song_charts/presentation/widgets/circle_of_fifths_help_dialog.dart';
 import 'package:flutter/material.dart';
 
 /// Interactive Circle of Fifths wheel with polar hit-testing, keyboard key
@@ -38,6 +40,14 @@ class _CircleOfFifthsViewState extends State<CircleOfFifthsView> {
       _isMinor = resolved.isMinor;
       _useEnharmonic = resolved.useEnharmonic;
     });
+  }
+
+  Future<void> _openHelp() async {
+    final l10n = widget.l10n;
+    await showDialog<void>(
+      context: context,
+      builder: (_) => CircleOfFifthsHelpDialog(l10n: l10n),
+    );
   }
 
   void _handleWheelTap(Offset localPosition, double diameter) {
@@ -143,17 +153,39 @@ class _CircleOfFifthsViewState extends State<CircleOfFifthsView> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (resolvedSongKey != null && widget.activeSongKey != null) ...[
-                  FilledButton.tonalIcon(
-                    key: const ValueKey<String>('circle_sync_song_button'),
-                    onPressed: _syncWithSong,
-                    icon: const Icon(Icons.sync, size: 18),
-                    label: Text(
-                      l10n.circleSyncWithSong(widget.activeSongKey!.trim()),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    if (resolvedSongKey != null && widget.activeSongKey != null)
+                      Expanded(
+                        child: Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: FilledButton.tonalIcon(
+                            key: const ValueKey<String>(
+                              'circle_sync_song_button',
+                            ),
+                            onPressed: _syncWithSong,
+                            icon: const Icon(Icons.sync, size: 18),
+                            label: Text(
+                              l10n.circleSyncWithSong(
+                                widget.activeSongKey!.trim(),
+                              ),
+                              overflow: TextOverflow.ellipsis,
+                              maxLines: 1,
+                            ),
+                          ),
+                        ),
+                      ),
+                    IconButton(
+                      key: const ValueKey<String>('circle_help_button'),
+                      tooltip: l10n.circleHelpTooltip,
+                      icon: const Icon(Icons.help_outline),
+                      visualDensity: VisualDensity.compact,
+                      onPressed: _openHelp,
                     ),
-                  ),
-                  const SizedBox(height: 8),
-                ],
+                  ],
+                ),
+                const SizedBox(height: 4),
                 GestureDetector(
                   key: const ValueKey<String>('circle_wheel_gesture'),
                   onTapUp: (details) =>
@@ -295,8 +327,8 @@ class _CircleOfFifthsViewState extends State<CircleOfFifthsView> {
                               key: const ValueKey<String>(
                                 'circle_accidentals_text',
                               ),
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                fontFamily: 'Consolas',
+                              style: AppTypography.monospaceStyle(
+                                base: theme.textTheme.bodySmall,
                                 color: cs.onSurfaceVariant,
                               ),
                             ),
@@ -388,7 +420,7 @@ class _CircleOfFifthsViewState extends State<CircleOfFifthsView> {
                 const SizedBox(height: 6),
                 for (final prog in detail.progressions)
                   Padding(
-                    padding: const EdgeInsets.only(bottom: 6),
+                    padding: const EdgeInsets.only(bottom: 8),
                     child: Wrap(
                       spacing: 6,
                       runSpacing: 4,
@@ -401,13 +433,33 @@ class _CircleOfFifthsViewState extends State<CircleOfFifthsView> {
                             fontWeight: FontWeight.w600,
                           ),
                         ),
-                        Text(
-                          prog.chords.join('  →  '),
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            fontFamily: 'Consolas',
-                            fontWeight: FontWeight.w700,
+                        for (var i = 0; i < prog.chords.length; i++) ...[
+                          if (i > 0)
+                            Text(
+                              '→',
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: cs.onSurfaceVariant,
+                              ),
+                            ),
+                          ActionChip(
+                            key: ValueKey<String>(
+                              'circle_prog_${prog.id.name}_${i}_${prog.chords[i]}',
+                            ),
+                            visualDensity: VisualDensity.compact,
+                            materialTapTargetSize:
+                                MaterialTapTargetSize.shrinkWrap,
+                            padding: const EdgeInsets.symmetric(horizontal: 4),
+                            label: Text(
+                              prog.chords[i],
+                              style: AppTypography.monospaceStyle(
+                                base: theme.textTheme.labelSmall,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            onPressed: () =>
+                                widget.onOpenChord(prog.chords[i]),
                           ),
-                        ),
+                        ],
                       ],
                     ),
                   ),

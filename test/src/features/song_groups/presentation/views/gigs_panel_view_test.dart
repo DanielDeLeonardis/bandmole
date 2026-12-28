@@ -392,7 +392,9 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('2026-10-02 • 19:30 • The Hall'), findsOneWidget);
+      expect(find.text('2026-10-02'), findsOneWidget);
+      expect(find.text('19:30'), findsOneWidget);
+      expect(find.text('The Hall'), findsOneWidget);
       expect(find.text('Doors at seven'), findsOneWidget);
 
       await tester.tap(find.byKey(const ValueKey<String>('edit_gig_button')));
