@@ -12,6 +12,7 @@ import 'package:bandmole/src/features/data_transfer/domain/data_transfer_models.
 import 'package:bandmole/src/features/lyrics_scroller/presentation/providers/auto_scrollable_text_provider.dart';
 import 'package:bandmole/src/features/metadata/data/shared_preferences_metadata_preferences_repository.dart';
 import 'package:bandmole/src/features/preferences/data/preference_service.dart';
+import 'package:bandmole/src/features/preferences/presentation/providers/pedal_bindings_provider.dart';
 import 'package:bandmole/src/features/song_charts/data/sqlite_guitar_lick_repository.dart';
 import 'package:bandmole/src/features/song_charts/data/sqlite_instrument_tuning_repository.dart';
 import 'package:bandmole/src/features/song_charts/domain/chord_chart.dart';
@@ -48,6 +49,7 @@ class DataTransferService {
     SqliteChordProPreferencesRepository.recentDirectivesPrefsKey,
     SqliteChordProPreferencesRepository.paletteCollapsedPrefsKey,
     SharedPreferencesMetadataPreferencesRepository.storageKey,
+    PedalBindingsController.storageKey,
   ];
 
   DataTransferService({
@@ -571,9 +573,16 @@ class DataTransferService {
       }
     }
 
-    // 4. Resolve settings conflicts (key: settings key) & custom editor chords.
+    // 4. Resolve settings conflicts (strictly allowlisted to portable keys) & custom editor chords.
     for (final entry in bundle.settings.entries) {
       if (!selection.settingKeys.contains(entry.key)) continue;
+      if (!portableSettingKeys.contains(entry.key)) {
+        warnings.add(
+          'Skipped non-portable setting "${entry.key}" during import.',
+        );
+        skippedCount++;
+        continue;
+      }
       final existingValue = existingSettings[entry.key];
       if (existingValue != null) {
         if (existingValue == entry.value) {
@@ -1080,6 +1089,9 @@ class DataTransferService {
       }
       for (final source in existingDiscoverySources) {
         await _discoveryCacheRepository.saveCustomSource(source);
+      }
+      for (final chord in editorChordsToWrite) {
+        await _chordProPreferencesRepository.removeChordFromPalette(chord);
       }
       for (final key in settingsToWrite.keys) {
         final previous = existingSettings[key];

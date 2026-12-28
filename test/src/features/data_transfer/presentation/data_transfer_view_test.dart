@@ -852,7 +852,6 @@ void main() {
       final exportBtn = find.byKey(
         const ValueKey<String>('data_transfer_export_button'),
       );
-      await tester.ensureVisible(exportBtn);
       await tester.tap(exportBtn);
       await tester.pump();
       expect(
@@ -958,8 +957,6 @@ void main() {
       final importButton = find.byKey(
         const ValueKey<String>('data_transfer_import_button'),
       );
-      await tester.ensureVisible(importButton);
-      await tester.pumpAndSettle();
       await tester.tap(importButton);
       await tester.pumpAndSettle();
       final summaryFinder = find.byKey(
@@ -976,8 +973,6 @@ void main() {
       // Failing stageSongWrites surfaces import error card.
       importGateway.songs.clear();
       importGateway.throwOnStage = true;
-      await tester.ensureVisible(importButton);
-      await tester.pumpAndSettle();
       await tester.tap(importButton);
       await tester.pumpAndSettle();
       expect(find.textContaining('stage failed'), findsOneWidget);

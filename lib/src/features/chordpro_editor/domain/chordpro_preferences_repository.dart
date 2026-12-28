@@ -4,6 +4,7 @@ abstract interface class ChordProPreferencesRepository {
   Future<void> removeGlobalCustomDirective(String name);
   Future<List<String>> loadChordPalette();
   Future<void> addChordToPalette(String chord);
+  Future<void> removeChordFromPalette(String chord);
   Future<bool> isHintDismissed();
   Future<void> setHintDismissed(bool dismissed);
 }

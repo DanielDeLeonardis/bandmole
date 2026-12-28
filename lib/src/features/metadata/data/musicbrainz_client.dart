@@ -21,7 +21,7 @@ class MusicBrainzClient implements MetadataRemoteSource {
     this.omitUserAgentHeader = kIsWeb,
     this.requestTimeout = const Duration(seconds: 10),
     this.baseUrl = 'https://musicbrainz.org/ws/2',
-    this.maxRateLimitRetries = 1,
+    this.maxRateLimitRetries = 3,
     this.defaultRetryDelay = const Duration(milliseconds: 1500),
     Future<void> Function(Duration duration)? retrySleep,
   }) : _httpClient = httpClient ?? http.Client(),
@@ -95,18 +95,22 @@ class MusicBrainzClient implements MetadataRemoteSource {
     );
 
     for (final workId in workIds.take(2)) {
-      final workUri = Uri.parse('$baseUrl/work/$workId').replace(
-        queryParameters: const <String, String>{
-          'inc': 'artist-rels',
-          'fmt': 'json',
-        },
-      );
-      final workPayload = await _getJson(workUri);
-      _extractRelations(
-        workPayload['relations'] as List<Object?>? ?? const <Object?>[],
-        composers: composers,
-        lyricists: lyricists,
-      );
+      try {
+        final workUri = Uri.parse('$baseUrl/work/$workId').replace(
+          queryParameters: const <String, String>{
+            'inc': 'artist-rels',
+            'fmt': 'json',
+          },
+        );
+        final workPayload = await _getJson(workUri);
+        _extractRelations(
+          workPayload['relations'] as List<Object?>? ?? const <Object?>[],
+          composers: composers,
+          lyricists: lyricists,
+        );
+      } catch (_) {
+        // Preserve any credits already extracted from the recording or earlier works.
+      }
     }
 
     return (
@@ -134,11 +138,13 @@ class MusicBrainzClient implements MetadataRemoteSource {
         if (response.statusCode == 503 || response.statusCode == 429) {
           if (attempt < maxRateLimitRetries) {
             attempt++;
-            await _retrySleep(_parseRetryAfter(response.headers['retry-after']));
+            await _retrySleep(
+              _retryDelayForAttempt(response.headers['retry-after'], attempt),
+            );
             continue;
           }
           throw MetadataRemoteException(
-            'MusicBrainz rate limit reached. Please retry shortly.',
+            _busyOrRateLimitMessage(response),
             statusCode: response.statusCode,
           );
         }
@@ -161,6 +167,22 @@ class MusicBrainzClient implements MetadataRemoteSource {
         throw MetadataRemoteException(error.toString());
       }
     }
+  }
+
+  Duration _retryDelayForAttempt(String? header, int attempt) {
+    final base = _parseRetryAfter(header);
+    if (attempt <= 1) return base;
+    final backoffMs = base.inMilliseconds + (attempt - 1) * 1000;
+    return Duration(milliseconds: backoffMs.clamp(1000, 6000));
+  }
+
+  static String _busyOrRateLimitMessage(http.Response response) {
+    final zone = response.headers['x-ratelimit-zone']?.trim().toLowerCase();
+    final bodyLower = response.body.toLowerCase();
+    if (zone == 'global' || bodyLower.contains('currently busy')) {
+      return 'MusicBrainz servers are currently busy. Please retry shortly.';
+    }
+    return 'MusicBrainz rate limit reached. Please retry shortly.';
   }
 
   Duration _parseRetryAfter(String? header) {
@@ -215,6 +237,7 @@ class MusicBrainzClient implements MetadataRemoteSource {
 
       final score = (map['score'] as num?)?.toInt() ?? 0;
       final lengthMs = (map['length'] as num?)?.toInt();
+      final disambiguation = (map['disambiguation'] as String?)?.trim();
       final artist = _parseArtistCredit(map['artist-credit'] as List<Object?>?);
       final releases = _parseReleases(map['releases'] as List<Object?>?);
       final firstReleaseDate = _extractYear(
@@ -237,10 +260,14 @@ class MusicBrainzClient implements MetadataRemoteSource {
           metadata: metadata,
           releases: releases,
           selectedReleaseId: primaryRelease?.id,
+          disambiguation: disambiguation?.isEmpty == true
+              ? null
+              : disambiguation,
         ),
       );
     }
 
+    candidates.sort(MetadataCandidate.compareOriginalPreference);
     return List<MetadataCandidate>.unmodifiable(candidates);
   }
 
@@ -275,25 +302,53 @@ class MusicBrainzClient implements MetadataRemoteSource {
       final id = (map['id'] as String? ?? '').trim();
       final title = (map['title'] as String? ?? '').trim();
       if (id.isEmpty || title.isEmpty) continue;
-      final year = _extractYear(map['date'] as String?);
+      final rawDate = (map['date'] as String?)?.trim();
+      final year = _extractYear(rawDate);
       final country = (map['country'] as String?)?.trim();
       final status = (map['status'] as String?)?.trim();
+      final releaseArtist = _parseArtistCredit(
+        map['artist-credit'] as List<Object?>?,
+      );
+      final releaseGroup = map['release-group'] as Map<Object?, Object?>?;
+      final primaryType = (releaseGroup?['primary-type'] as String?)?.trim();
+      final rawSecondary =
+          releaseGroup?['secondary-types'] as List<Object?>? ??
+          const <Object?>[];
+      final secondaryTypes = rawSecondary
+          .whereType<String>()
+          .map((t) => t.trim())
+          .where((t) => t.isNotEmpty)
+          .toList(growable: false);
+      final rawFirstReleaseDate =
+          (releaseGroup?['first-release-date'] as String?)?.trim();
+      final firstReleaseDate = _extractYear(rawFirstReleaseDate);
 
       final dedupeKey =
-          '${title.toLowerCase()}|${year ?? ''}|${country ?? ''}|${status ?? ''}';
+          '${title.toLowerCase()}|${rawDate ?? ''}|${country ?? ''}|${status ?? ''}|'
+          '${primaryType?.toLowerCase() ?? ''}|'
+          '${secondaryTypes.map((t) => t.toLowerCase()).join(',')}|'
+          '${releaseArtist?.toLowerCase() ?? ''}';
       if (!seenKeys.add(dedupeKey)) continue;
 
       options.add(
         MetadataReleaseOption(
           id: id,
           title: title,
-          year: year,
+          year: year ?? firstReleaseDate,
+          releaseDate: rawDate?.isEmpty == true ? null : rawDate,
           country: country?.isEmpty == true ? null : country,
           status: status?.isEmpty == true ? null : status,
+          primaryType: primaryType?.isEmpty == true ? null : primaryType,
+          secondaryTypes: secondaryTypes,
+          firstReleaseDate: rawFirstReleaseDate?.isEmpty == true
+              ? null
+              : rawFirstReleaseDate,
+          artistCredit: releaseArtist,
         ),
       );
     }
 
+    options.sort(MetadataReleaseOption.compareOriginalAlbumPreference);
     return List<MetadataReleaseOption>.unmodifiable(options);
   }
 

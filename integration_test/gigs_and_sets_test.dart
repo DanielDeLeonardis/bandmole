@@ -351,7 +351,7 @@ void main() {
     await tester.enterText(find.byType(TextFormField).first, 'Keyboard Show');
     await _tabUntilFocused(
       tester,
-      find.widgetWithText(ElevatedButton, 'Save'),
+      find.widgetWithText(FilledButton, 'Save'),
     );
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pumpAndSettle();
@@ -365,7 +365,7 @@ void main() {
     await tester.enterText(find.byType(TextFormField).first, 'Keyboard Encore');
     await _tabUntilFocused(
       tester,
-      find.widgetWithText(ElevatedButton, 'Save'),
+      find.widgetWithText(FilledButton, 'Save'),
     );
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pumpAndSettle();

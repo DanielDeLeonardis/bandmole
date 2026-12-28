@@ -127,7 +127,7 @@ void main() {
       );
       expect(
         tester
-            .widget<TextButton>(
+            .widget<FilledButton>(
               find.byKey(const ValueKey<String>('chordpro_save')),
             )
             .onPressed,

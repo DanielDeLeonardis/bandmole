@@ -271,7 +271,7 @@ void main() {
     expect(sourceField.controller!.text, dirtyTxt);
     expect(
       tester
-          .widget<TextButton>(find.byKey(const ValueKey<String>('chordpro_save')))
+          .widget<FilledButton>(find.byKey(const ValueKey<String>('chordpro_save')))
           .onPressed,
       isNull,
     );

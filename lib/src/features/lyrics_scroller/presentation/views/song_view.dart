@@ -1,12 +1,24 @@
 import 'package:bandmole/l10n/app_localizations_fallback.dart';
 import 'package:bandmole/l10n/generated/app_localizations.dart';
+import 'package:bandmole/src/core/theme/app_typography.dart';
+import 'package:bandmole/src/features/lyrics_scroller/domain/capo_advisor.dart';
+import 'package:bandmole/src/features/lyrics_scroller/domain/song_formatting.dart';
+import 'package:bandmole/src/features/lyrics_scroller/domain/stage_metronome.dart';
 import 'package:bandmole/src/features/lyrics_scroller/presentation/providers/auto_scrollable_text_provider.dart';
 import 'package:bandmole/src/features/lyrics_scroller/presentation/providers/song_transpose_provider.dart';
 import 'package:bandmole/src/features/lyrics_scroller/presentation/widgets/auto_scrollable_text_widget.dart';
+import 'package:bandmole/src/features/lyrics_scroller/presentation/widgets/capo_calculator_dialog.dart';
+import 'package:bandmole/src/features/lyrics_scroller/presentation/widgets/stage_metronome_bar.dart';
+import 'package:bandmole/src/features/preferences/domain/pedal_bindings.dart';
+import 'package:bandmole/src/features/preferences/presentation/providers/pedal_bindings_provider.dart';
+import 'package:bandmole/src/features/song_charts/domain/chord_name_formatter.dart';
+import 'package:bandmole/src/features/song_charts/presentation/providers/song_charts_controller.dart';
+import 'package:bandmole/src/features/song_charts/presentation/widgets/chord_diagram_widget.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-class SongView extends ConsumerWidget {
+class SongView extends ConsumerStatefulWidget {
   final String text;
   final String? rootDirectory;
   final bool canTranspose;
@@ -17,6 +29,8 @@ class SongView extends ConsumerWidget {
   final bool canGoPrevious;
   final String? gigInfo;
   final bool showGigNavigation;
+  final int? gigSongPosition;
+  final int? gigSongTotal;
 
   const SongView({
     super.key,
@@ -30,20 +44,196 @@ class SongView extends ConsumerWidget {
     this.canGoPrevious = false,
     this.gigInfo,
     this.showGigNavigation = false,
+    this.gigSongPosition,
+    this.gigSongTotal,
   });
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<SongView> createState() => _SongViewState();
+}
+
+class _SongViewState extends ConsumerState<SongView> {
+  bool _showMetronome = false;
+  String? _cachedHeaderText;
+  late StageMetronomeConfig _cachedMetronomeConfig;
+  int? _cachedSongCapo;
+
+  @override
+  void initState() {
+    super.initState();
+    _ensureParsedHeader(widget.text);
+    HardwareKeyboard.instance.addHandler(_handleHardwareKey);
+  }
+
+  @override
+  void dispose() {
+    HardwareKeyboard.instance.removeHandler(_handleHardwareKey);
+    super.dispose();
+  }
+
+  bool _handleHardwareKey(KeyEvent event) {
+    if (!mounted || event is! KeyDownEvent) return false;
+    final pedalBindings = ref.read(pedalBindingsProvider);
+    if (!pedalBindings.enabled) return false;
+    final route = ModalRoute.of(context);
+    if (route != null && !route.isCurrent) return false;
+    final primaryContext = FocusManager.instance.primaryFocus?.context;
+    if (primaryContext != null &&
+        primaryContext.findAncestorWidgetOfExactType<EditableText>() != null) {
+      return false;
+    }
+
+    final logicalKey = event.logicalKey;
+    if (pedalBindings.keyFor(PedalAction.toggleScroll).logicalKey ==
+        logicalKey) {
+      final model = ref.read(autoScrollableTextProvider);
+      if (!model.isAtEnd || model.isScrolling) {
+        ref.read(autoScrollableTextProvider.notifier).toggleIsScrolling();
+      }
+      return true;
+    }
+    if (pedalBindings.keyFor(PedalAction.scrollPageDown).logicalKey ==
+        logicalKey) {
+      ref.read(autoScrollableTextProvider.notifier).scrollPageDown();
+      return true;
+    }
+    if (pedalBindings.keyFor(PedalAction.scrollPageUp).logicalKey ==
+        logicalKey) {
+      ref.read(autoScrollableTextProvider.notifier).scrollPageUp();
+      return true;
+    }
+    if (pedalBindings.keyFor(PedalAction.nextSong).logicalKey == logicalKey &&
+        widget.canGoNext &&
+        widget.onNextSong != null) {
+      widget.onNextSong!();
+      return true;
+    }
+    if (pedalBindings.keyFor(PedalAction.previousSong).logicalKey ==
+            logicalKey &&
+        widget.canGoPrevious &&
+        widget.onPreviousSong != null) {
+      widget.onPreviousSong!();
+      return true;
+    }
+    return false;
+  }
+
+  @override
+  void didUpdateWidget(covariant SongView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.text != widget.text) {
+      _ensureParsedHeader(widget.text);
+    }
+  }
+
+  void _ensureParsedHeader(String text) {
+    if (_cachedHeaderText == text) return;
+    _cachedHeaderText = text;
+    final parsed = SongFormatter.parse(text);
+    _cachedMetronomeConfig = StageMetronomeConfig.fromSong(parsed);
+    _cachedSongCapo = parsed.capo;
+  }
+
+  void _showChordQuickPreview(String chordName, AppLocalizations l10n) {
+    final chartsState = ref.read(songChartsControllerProvider);
+    final favorite = chartsState.favoriteForChord(
+      chordName,
+      chartsState.instrument,
+      tuningId: chartsState.activeTuning.id,
+    );
+    final result = ref
+        .read(chordChartSearchServiceProvider)
+        .search(
+          query: chordName,
+          instrument: chartsState.instrument,
+          tuning: chartsState.activeTuning,
+          maxResults: 1,
+        );
+    final chart =
+        favorite ?? (result.charts.isNotEmpty ? result.charts.first : null);
+    if (chart == null) return;
+    final fullName = ChordNameFormatter.fullNameForSymbol(chart.chordName);
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        key: const ValueKey<String>('capo_chord_preview_dialog'),
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(chart.chordName),
+            if (fullName.isNotEmpty)
+              Text(
+                fullName,
+                style: Theme.of(dialogContext).textTheme.bodySmall?.copyWith(
+                  color: Theme.of(dialogContext).colorScheme.primary,
+                ),
+              ),
+          ],
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ChordDiagramWidget(chart: chart, leftHanded: chartsState.leftHanded),
+            const SizedBox(height: 8),
+            Text(
+              '${l10n.chartsVoicingNotes}: ${chart.notes.join(' ')}',
+              style: AppTypography.monospaceStyle(),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: Text(l10n.chartsClose),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _openCapoCalculator(
+    AppLocalizations l10n,
+    int transposeSemitones,
+  ) async {
+    final analysis = CapoAdvisor.analyze(
+      rawText: widget.text,
+      transposeSemitones: transposeSemitones,
+    );
+    final newTranspose = await showDialog<int>(
+      context: context,
+      builder: (_) => CapoCalculatorDialog(
+        analysis: analysis,
+        currentTransposeSemitones: transposeSemitones,
+        l10n: l10n,
+        onInspectChord: (chordName) {
+          ref.read(songChartsControllerProvider.notifier).setQuery(chordName);
+          _showChordQuickPreview(chordName, l10n);
+        },
+      ),
+    );
+    if (!mounted || newTranspose == null) return;
+    ref.read(songTransposeProvider.notifier).setTranspose(newTranspose);
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final l10n =
         Localizations.of<AppLocalizations>(context, AppLocalizations) ??
         EnglishAppLocalizations();
     final model = ref.watch(autoScrollableTextProvider);
     final transposeSemitones = ref.watch(songTransposeProvider);
+    final pedalBindings = ref.watch(pedalBindingsProvider);
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+    _ensureParsedHeader(widget.text);
+    final metronomeConfig = _cachedMetronomeConfig;
+    final songCapo = _cachedSongCapo;
 
     void toggleScrolling() {
-      ref.read(autoScrollableTextProvider.notifier).toggleIsScrolling();
+      if (!model.isAtEnd || model.isScrolling) {
+        ref.read(autoScrollableTextProvider.notifier).toggleIsScrolling();
+      }
     }
 
     void increaseTextFontSize() {
@@ -83,15 +273,22 @@ class SongView extends ConsumerWidget {
     }
 
     final hasGigNavigation =
-        showGigNavigation ||
-        gigInfo != null ||
-        onNextSong != null ||
-        onPreviousSong != null;
+        widget.showGigNavigation ||
+        widget.gigInfo != null ||
+        widget.onNextSong != null ||
+        widget.onPreviousSong != null;
+
+    final hasGigProgress =
+        widget.gigSongPosition != null &&
+        widget.gigSongTotal != null &&
+        widget.gigSongTotal! > 0;
+    final gigProgressValue = hasGigProgress
+        ? (widget.gigSongPosition! / widget.gigSongTotal!).clamp(0.0, 1.0)
+        : null;
 
     final gigBanner = hasGigNavigation
         ? Container(
             margin: const EdgeInsets.fromLTRB(4, 6, 4, 4),
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
             decoration: BoxDecoration(
               color: colorScheme.surfaceContainerHigh,
               borderRadius: BorderRadius.circular(10),
@@ -99,30 +296,76 @@ class SongView extends ConsumerWidget {
                 color: colorScheme.outlineVariant.withValues(alpha: 0.7),
               ),
             ),
-            child: Row(
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                IconButton(
-                  key: const ValueKey<String>('gig_prev_song_button'),
-                  icon: const Icon(Icons.arrow_back),
-                  tooltip: l10n.previousSong,
-                  onPressed: canGoPrevious ? onPreviousSong : null,
-                ),
-                Expanded(
-                  child: Text(
-                    gigInfo ?? '',
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.labelLarge?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
-                    overflow: TextOverflow.ellipsis,
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 2,
+                  ),
+                  child: Row(
+                    children: [
+                      IconButton(
+                        key: const ValueKey<String>('gig_prev_song_button'),
+                        icon: const Icon(Icons.arrow_back),
+                        tooltip: l10n.previousSong,
+                        onPressed: widget.canGoPrevious
+                            ? widget.onPreviousSong
+                            : null,
+                      ),
+                      Expanded(
+                        child: Text(
+                          widget.gigInfo ?? '',
+                          textAlign: TextAlign.center,
+                          style: theme.textTheme.labelLarge?.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      if (hasGigProgress)
+                        Padding(
+                          padding: const EdgeInsets.only(right: 4),
+                          child: Container(
+                            key: const ValueKey<String>('gig_progress_pill'),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: colorScheme.primaryContainer,
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Text(
+                              l10n.gigProgressLabel(
+                                widget.gigSongPosition!,
+                                widget.gigSongTotal!,
+                              ),
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: colorScheme.onPrimaryContainer,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ),
+                      IconButton(
+                        key: const ValueKey<String>('gig_next_song_button'),
+                        icon: const Icon(Icons.arrow_forward),
+                        tooltip: l10n.nextSong,
+                        onPressed: widget.canGoNext ? widget.onNextSong : null,
+                      ),
+                    ],
                   ),
                 ),
-                IconButton(
-                  key: const ValueKey<String>('gig_next_song_button'),
-                  icon: const Icon(Icons.arrow_forward),
-                  tooltip: l10n.nextSong,
-                  onPressed: canGoNext ? onNextSong : null,
-                ),
+                if (gigProgressValue != null)
+                  LinearProgressIndicator(
+                    key: const ValueKey<String>('gig_progress_bar'),
+                    value: gigProgressValue,
+                    minHeight: 3,
+                    backgroundColor: colorScheme.surfaceContainerHighest,
+                  ),
               ],
             ),
           )
@@ -132,10 +375,17 @@ class SongView extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         ?gigBanner,
+        if (_showMetronome)
+          StageMetronomeBar(
+            initialConfig: metronomeConfig,
+            songIdentity: widget.text,
+            l10n: l10n,
+            onClose: () => setState(() => _showMetronome = false),
+          ),
         Expanded(
           child: AutoScrollableTextWidget(
-            text: text,
-            rootDirectory: rootDirectory,
+            text: widget.text,
+            rootDirectory: widget.rootDirectory,
           ),
         ),
       ],
@@ -151,17 +401,24 @@ class SongView extends ConsumerWidget {
               _SongControlsBar(
                 textFontSize: model.textFontSize.toInt(),
                 transposeSemitones: transposeSemitones,
-                canTranspose: canTranspose,
+                canTranspose: widget.canTranspose,
                 scrollSpeed: model.scrollSpeed,
                 isAtEnd: model.isAtEnd,
                 isAtStart: model.isAtStart,
                 isScrolling: model.isScrolling,
                 canAdjustScrollSpeed: !(model.isAtStart && model.isAtEnd),
+                songCapo: songCapo,
+                showMetronome: _showMetronome,
+                pedalEnabled: pedalBindings.enabled,
                 onIncreaseTextFontSize: increaseTextFontSize,
                 onDecreaseTextFontSize: decreaseTextFontSize,
                 onTransposeDown: transposeDown,
                 onTransposeUp: transposeUp,
                 onResetTranspose: resetTranspose,
+                onOpenCapoCalculator: () =>
+                    _openCapoCalculator(l10n, transposeSemitones),
+                onToggleMetronome: () =>
+                    setState(() => _showMetronome = !_showMetronome),
                 onScrollToEnd: scrollToEnd,
                 onToggleScrolling: toggleScrolling,
                 onScrollToStart: scrollToStart,
@@ -183,17 +440,24 @@ class SongView extends ConsumerWidget {
                 child: _SongControlsRail(
                   textFontSize: model.textFontSize.toInt(),
                   transposeSemitones: transposeSemitones,
-                  canTranspose: canTranspose,
+                  canTranspose: widget.canTranspose,
                   scrollSpeed: model.scrollSpeed,
                   isAtEnd: model.isAtEnd,
                   isAtStart: model.isAtStart,
                   isScrolling: model.isScrolling,
                   canAdjustScrollSpeed: !(model.isAtStart && model.isAtEnd),
+                  songCapo: songCapo,
+                  showMetronome: _showMetronome,
+                  pedalEnabled: pedalBindings.enabled,
                   onIncreaseTextFontSize: increaseTextFontSize,
                   onDecreaseTextFontSize: decreaseTextFontSize,
                   onTransposeDown: transposeDown,
                   onTransposeUp: transposeUp,
                   onResetTranspose: resetTranspose,
+                  onOpenCapoCalculator: () =>
+                      _openCapoCalculator(l10n, transposeSemitones),
+                  onToggleMetronome: () =>
+                      setState(() => _showMetronome = !_showMetronome),
                   onScrollToEnd: scrollToEnd,
                   onToggleScrolling: toggleScrolling,
                   onScrollToStart: scrollToStart,
@@ -208,13 +472,15 @@ class SongView extends ConsumerWidget {
       },
     );
 
-    if (embedded) {
-      return songBody;
+    final Widget interactiveBody = songBody;
+
+    if (widget.embedded) {
+      return interactiveBody;
     }
 
     return Scaffold(
       appBar: AppBar(),
-      body: SafeArea(top: false, child: songBody),
+      body: SafeArea(top: false, child: interactiveBody),
     );
   }
 }
@@ -256,11 +522,22 @@ Widget _buildControlValue({
   required String value,
   required String tip,
   double width = 42,
+  bool highlighted = false,
 }) {
+  final cs = Theme.of(context).colorScheme;
   return Tooltip(
     message: tip,
-    child: SizedBox(
+    child: Container(
       width: width,
+      padding: highlighted
+          ? const EdgeInsets.symmetric(horizontal: 4, vertical: 2)
+          : EdgeInsets.zero,
+      decoration: highlighted
+          ? BoxDecoration(
+              color: cs.tertiaryContainer,
+              borderRadius: BorderRadius.circular(6),
+            )
+          : null,
       child: FittedBox(
         fit: BoxFit.scaleDown,
         child: Text(
@@ -268,9 +545,10 @@ Widget _buildControlValue({
           maxLines: 1,
           softWrap: false,
           textAlign: TextAlign.center,
-          style: Theme.of(
-            context,
-          ).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w600),
+          style: Theme.of(context).textTheme.labelLarge?.copyWith(
+            fontWeight: FontWeight.w700,
+            color: highlighted ? cs.onTertiaryContainer : null,
+          ),
         ),
       ),
     ),
@@ -290,11 +568,16 @@ class _SongControlsRail extends StatelessWidget {
     required this.isAtStart,
     required this.isScrolling,
     required this.canAdjustScrollSpeed,
+    required this.songCapo,
+    required this.showMetronome,
+    this.pedalEnabled = false,
     required this.onIncreaseTextFontSize,
     required this.onDecreaseTextFontSize,
     required this.onTransposeDown,
     required this.onTransposeUp,
     required this.onResetTranspose,
+    required this.onOpenCapoCalculator,
+    required this.onToggleMetronome,
     required this.onScrollToEnd,
     required this.onToggleScrolling,
     required this.onScrollToStart,
@@ -311,11 +594,16 @@ class _SongControlsRail extends StatelessWidget {
   final bool isAtStart;
   final bool isScrolling;
   final bool canAdjustScrollSpeed;
+  final int? songCapo;
+  final bool showMetronome;
+  final bool pedalEnabled;
   final VoidCallback onIncreaseTextFontSize;
   final VoidCallback onDecreaseTextFontSize;
   final VoidCallback onTransposeDown;
   final VoidCallback onTransposeUp;
   final VoidCallback onResetTranspose;
+  final VoidCallback onOpenCapoCalculator;
+  final VoidCallback onToggleMetronome;
   final VoidCallback onScrollToEnd;
   final VoidCallback onToggleScrolling;
   final VoidCallback onScrollToStart;
@@ -365,7 +653,7 @@ class _SongControlsRail extends StatelessWidget {
                       _buildControlButton(
                         context: context,
                         tip: l10n.decreaseTextFontSize,
-                        icon: Icons.text_fields,
+                        icon: Icons.text_decrease,
                         onPressed: onDecreaseTextFontSize,
                       ),
                       _buildControlValue(
@@ -376,7 +664,7 @@ class _SongControlsRail extends StatelessWidget {
                       _buildControlButton(
                         context: context,
                         tip: l10n.increaseTextFontSize,
-                        icon: Icons.format_size,
+                        icon: Icons.text_increase,
                         onPressed: onIncreaseTextFontSize,
                       ),
                     ],
@@ -403,6 +691,7 @@ class _SongControlsRail extends StatelessWidget {
                             context: context,
                             value: _formatTranspose(transposeSemitones),
                             tip: l10n.transposeSemitones,
+                            highlighted: transposeSemitones != 0,
                           ),
                           const SizedBox(height: 2),
                           _buildControlButton(
@@ -421,6 +710,59 @@ class _SongControlsRail extends StatelessWidget {
                         tip: l10n.transposeUp,
                         icon: Icons.add_circle_outline,
                         onPressed: canTranspose ? onTransposeUp : null,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                    children: [
+                      Flexible(
+                        child: Tooltip(
+                          message: l10n.capoButtonTooltip,
+                          child: OutlinedButton(
+                            key: const ValueKey<String>('song_capo_button'),
+                            style: OutlinedButton.styleFrom(
+                              visualDensity: VisualDensity.compact,
+                              padding: const EdgeInsets.symmetric(horizontal: 6),
+                              minimumSize: const Size(48, 34),
+                            ),
+                            onPressed: canTranspose ? onOpenCapoCalculator : null,
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                songCapo != null && songCapo! > 0
+                                    ? l10n.capoBadge(songCapo!)
+                                    : 'Capo',
+                                maxLines: 1,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      Tooltip(
+                        message: l10n.metronomeToggleTooltip,
+                        child: FilledButton(
+                          key: const ValueKey<String>('song_metronome_toggle'),
+                          style: FilledButton.styleFrom(
+                            backgroundColor: showMetronome
+                                ? colorScheme.primary
+                                : colorScheme.secondaryContainer,
+                            foregroundColor: showMetronome
+                                ? colorScheme.onPrimary
+                                : colorScheme.onSecondaryContainer,
+                            minimumSize: const Size(38, 34),
+                            maximumSize: const Size(38, 34),
+                            padding: EdgeInsets.zero,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          ),
+                          onPressed: onToggleMetronome,
+                          child: const Icon(Icons.av_timer, size: 18),
+                        ),
                       ),
                     ],
                   ),
@@ -490,10 +832,40 @@ class _SongControlsRail extends StatelessWidget {
                   ),
                 ],
               ),
+              if (pedalEnabled)
+                Container(
+                  key: const ValueKey<String>('song_pedal_active_badge'),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: colorScheme.tertiaryContainer,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.settings_remote_outlined,
+                        size: 13,
+                        color: colorScheme.onTertiaryContainer,
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        l10n.pedalActiveBadge,
+                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                          color: colorScheme.onTertiaryContainer,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
             ],
           );
 
-          if (constraints.maxHeight < 360) {
+          if (constraints.maxHeight < 420) {
             return SingleChildScrollView(child: controls);
           }
 
@@ -514,11 +886,16 @@ class _SongControlsBar extends StatelessWidget {
     required this.isAtStart,
     required this.isScrolling,
     required this.canAdjustScrollSpeed,
+    required this.songCapo,
+    required this.showMetronome,
+    this.pedalEnabled = false,
     required this.onIncreaseTextFontSize,
     required this.onDecreaseTextFontSize,
     required this.onTransposeDown,
     required this.onTransposeUp,
     required this.onResetTranspose,
+    required this.onOpenCapoCalculator,
+    required this.onToggleMetronome,
     required this.onScrollToEnd,
     required this.onToggleScrolling,
     required this.onScrollToStart,
@@ -535,11 +912,16 @@ class _SongControlsBar extends StatelessWidget {
   final bool isAtStart;
   final bool isScrolling;
   final bool canAdjustScrollSpeed;
+  final int? songCapo;
+  final bool showMetronome;
+  final bool pedalEnabled;
   final VoidCallback onIncreaseTextFontSize;
   final VoidCallback onDecreaseTextFontSize;
   final VoidCallback onTransposeDown;
   final VoidCallback onTransposeUp;
   final VoidCallback onResetTranspose;
+  final VoidCallback onOpenCapoCalculator;
+  final VoidCallback onToggleMetronome;
   final VoidCallback onScrollToEnd;
   final VoidCallback onToggleScrolling;
   final VoidCallback onScrollToStart;
@@ -644,7 +1026,7 @@ class _SongControlsBar extends StatelessWidget {
                   _buildControlButton(
                     context: context,
                     tip: l10n.decreaseTextFontSize,
-                    icon: Icons.text_fields,
+                    icon: Icons.text_decrease,
                     size: 38,
                     onPressed: onDecreaseTextFontSize,
                   ),
@@ -659,7 +1041,7 @@ class _SongControlsBar extends StatelessWidget {
                   _buildControlButton(
                     context: context,
                     tip: l10n.increaseTextFontSize,
-                    icon: Icons.format_size,
+                    icon: Icons.text_increase,
                     size: 38,
                     onPressed: onIncreaseTextFontSize,
                   ),
@@ -681,6 +1063,7 @@ class _SongControlsBar extends StatelessWidget {
                     value: _formatTranspose(transposeSemitones),
                     tip: l10n.transposeSemitones,
                     width: 30,
+                    highlighted: transposeSemitones != 0,
                   ),
                   const SizedBox(width: 4),
                   _buildControlButton(
@@ -699,6 +1082,60 @@ class _SongControlsBar extends StatelessWidget {
                     icon: Icons.add_circle_outline,
                     size: 38,
                     onPressed: canTranspose ? onTransposeUp : null,
+                  ),
+                  const SizedBox(width: 4),
+                  Tooltip(
+                    message: l10n.capoButtonTooltip,
+                    child: FilledButton(
+                      key: const ValueKey<String>('song_capo_button'),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: songCapo != null && songCapo! > 0
+                            ? colorScheme.tertiaryContainer
+                            : colorScheme.secondaryContainer,
+                        foregroundColor: songCapo != null && songCapo! > 0
+                            ? colorScheme.onTertiaryContainer
+                            : colorScheme.onSecondaryContainer,
+                        minimumSize: const Size(38, 38),
+                        maximumSize: const Size(52, 38),
+                        padding: const EdgeInsets.symmetric(horizontal: 6),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      onPressed: canTranspose ? onOpenCapoCalculator : null,
+                      child: songCapo != null && songCapo! > 0
+                          ? Text(
+                              'C$songCapo',
+                              style: Theme.of(context).textTheme.labelMedium
+                                  ?.copyWith(fontWeight: FontWeight.w800),
+                            )
+                          : const Icon(Icons.straighten, size: 18),
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  Tooltip(
+                    message: l10n.metronomeToggleTooltip,
+                    child: FilledButton(
+                      key: const ValueKey<String>('song_metronome_toggle'),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: showMetronome
+                            ? colorScheme.primary
+                            : colorScheme.secondaryContainer,
+                        foregroundColor: showMetronome
+                            ? colorScheme.onPrimary
+                            : colorScheme.onSecondaryContainer,
+                        minimumSize: const Size(38, 38),
+                        maximumSize: const Size(38, 38),
+                        padding: EdgeInsets.zero,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      onPressed: onToggleMetronome,
+                      child: const Icon(Icons.av_timer, size: 18),
+                    ),
                   ),
                 ],
               ),

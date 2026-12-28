@@ -84,6 +84,7 @@ void main() {
         await tester.tap(searchField);
         await tester.pumpAndSettle();
         await tester.enterText(searchField, query);
+        await tester.testTextInput.receiveAction(TextInputAction.done);
         await tester.pump(const Duration(milliseconds: 180));
         await tester.pumpAndSettle();
       }
@@ -131,6 +132,7 @@ void main() {
       await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
       await tester.sendKeyEvent(LogicalKeyboardKey.digit3);
       await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
+      await waitForFinder(tester, find.text('Tuning: G C E A'));
       await tester.pumpAndSettle();
       expect(find.text('Tuning: G C E A'), findsOneWidget);
 
@@ -256,6 +258,7 @@ void main() {
       await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
       await tester.sendKeyEvent(LogicalKeyboardKey.digit1);
       await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
+      await waitForFinder(tester, find.text('Tuning: E A D G B E'));
       await tester.pumpAndSettle();
       expect(find.text('Tuning: E A D G B E'), findsOneWidget);
 
@@ -279,21 +282,44 @@ void main() {
       await tester.tap(
         find.byKey(const ValueKey<String>('custom_tuning_save_button')),
       );
-      await waitForFinder(tester, find.byIcon(Icons.delete_outline));
+      await waitForFinder(
+        tester,
+        find.descendant(
+          of: find.byType(Dialog),
+          matching: find.byIcon(Icons.delete_outline),
+        ),
+      );
       await tester.pumpAndSettle();
       await tester.tap(find.text('Close'));
       await tester.pumpAndSettle();
 
-      // Phase 6: Switch to Scales & Modes, Circle of Fifths (Sync with Open Song D),
-      // and Licks (create a custom lick persisted in SQLite v4).
+      // Phase 6 & 8: Verify renamed Music Theory Studio tab, Scales & Modes + help,
+      // Circle of Fifths (Sync with Open Song D) + help, and Licks custom persistence.
+      expect(find.text('Music Theory Studio'), findsWidgets);
       await tester.tap(find.byKey(const ValueKey<String>('charts_mode_scales')));
       await tester.pumpAndSettle();
       expect(
         find.byKey(const ValueKey<String>('scales_modes_view')),
         findsOneWidget,
       );
+      await tester.tap(find.byKey(const ValueKey<String>('scales_help_button')));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey<String>('scales_modes_help_dialog')),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(const ValueKey<String>('scales_help_done')));
+      await tester.pumpAndSettle();
 
       await tester.tap(find.byKey(const ValueKey<String>('charts_mode_circle')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey<String>('circle_help_button')));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey<String>('circle_of_fifths_help_dialog')),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(const ValueKey<String>('circle_help_done')));
       await tester.pumpAndSettle();
       await tester.tap(
         find.byKey(const ValueKey<String>('circle_sync_song_button')),

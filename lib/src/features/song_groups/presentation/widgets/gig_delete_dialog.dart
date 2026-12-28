@@ -26,9 +26,9 @@ class GigDeleteDialog extends StatelessWidget {
           onPressed: () => Navigator.of(context).pop(false),
           child: Text(l10n.cancel),
         ),
-        ElevatedButton(
+        FilledButton(
           key: const ValueKey<String>('confirm_delete_gig_button'),
-          style: ElevatedButton.styleFrom(
+          style: FilledButton.styleFrom(
             backgroundColor: Theme.of(context).colorScheme.error,
             foregroundColor: Theme.of(context).colorScheme.onError,
           ),

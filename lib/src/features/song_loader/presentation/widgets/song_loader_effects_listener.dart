@@ -1,18 +1,27 @@
+import 'package:bandmole/l10n/app_localizations_fallback.dart';
+import 'package:bandmole/l10n/generated/app_localizations.dart';
 import 'package:bandmole/src/features/lyrics_scroller/presentation/providers/song_transpose_provider.dart';
 import 'package:bandmole/src/features/song_loader/domain/song.dart';
 import 'package:bandmole/src/features/song_loader/presentation/providers/song_loader_controller.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:bandmole/l10n/generated/app_localizations.dart';
-import 'package:bandmole/l10n/app_localizations_fallback.dart';
 
-class SongLoaderEffectsListener extends ConsumerWidget {
+class SongLoaderEffectsListener extends ConsumerStatefulWidget {
   const SongLoaderEffectsListener({super.key, required this.onSongLoaded});
 
   final ValueChanged<Song> onSongLoaded;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<SongLoaderEffectsListener> createState() =>
+      _SongLoaderEffectsListenerState();
+}
+
+class _SongLoaderEffectsListenerState
+    extends ConsumerState<SongLoaderEffectsListener> {
+  String? _lastLoadedSongPath;
+
+  @override
+  Widget build(BuildContext context) {
     ref.listen<AsyncValue<Song?>>(songLoaderControllerProvider, (
       previous,
       next,
@@ -54,7 +63,11 @@ class SongLoaderEffectsListener extends ConsumerWidget {
         return;
       }
 
-      if (!song.canTranspose) {
+      final nextPath = song.file.path;
+      final switchedSong =
+          _lastLoadedSongPath != null && _lastLoadedSongPath != nextPath;
+      _lastLoadedSongPath = nextPath;
+      if (!song.canTranspose || switchedSong) {
         ref.read(songTransposeProvider.notifier).resetTranspose();
       }
 
@@ -66,7 +79,7 @@ class SongLoaderEffectsListener extends ConsumerWidget {
       }
 
       _schedulePostFrame(context, () {
-        onSongLoaded(song);
+        widget.onSongLoaded(song);
       });
     });
 

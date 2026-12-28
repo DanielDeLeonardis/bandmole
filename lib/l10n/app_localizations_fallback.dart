@@ -297,9 +297,9 @@ class EnglishAppLocalizations extends AppLocalizations {
   @override
   String get sectionGrid => 'Grid';
   @override
-  String get chartsTab => 'Charts';
+  String get chartsTab => 'Music Theory Studio';
   @override
-  String get chartsTitle => 'Chord Charts';
+  String get chartsTitle => 'Music Theory Studio';
   @override
   String get chartsSearchHint => 'Search chord (e.g. C, F#m7, D/F#, G7#9)';
   @override
@@ -1425,4 +1425,420 @@ class EnglishAppLocalizations extends AppLocalizations {
       'Online file exceeded the maximum safe download size.';
   @override
   String get dataTransferCategoryDiscoverySources => 'Online Discovery Sources';
+  @override
+  String get charCheckDescTrailingWhitespace =>
+      'Trailing whitespace at end of line';
+  @override
+  String get editorChangeKeyAction => 'Change key';
+  @override
+  String get editorChangeKeyTitle => 'Change Song Key';
+  @override
+  String editorChangeKeyCurrentLabel(String key) => 'Current key: $key';
+  @override
+  String get editorChangeKeyTargetLabel => 'New key';
+  @override
+  String editorChangeKeySemitoneShift(String shift) =>
+      'Transposition: $shift semitone(s)';
+  @override
+  String get editorChangeKeyNoShiftHint =>
+      'Same pitch — only enharmonic spelling will be updated if changed.';
+  @override
+  String editorChangeKeyPreviewSummary(
+    String targetKey,
+    int chordCount,
+    int defineCount,
+  ) =>
+      'Updates key to $targetKey, transposing $chordCount inline chord(s) and $defineCount chord definition(s).';
+  @override
+  String get editorChangeKeyApply => 'Change Key';
+  @override
+  String get editorChangeKeyMissingTitle => 'Song Key Required';
+  @override
+  String get editorChangeKeyMissingBody =>
+      'Specify a valid key directive (for example, key: Bb or key: Am) before changing the song key.';
+  @override
+  String get editorChangeKeyInsertDirective => 'Insert key directive';
+  @override
+  String editorChangeKeySuccess(String fromKey, String toKey) =>
+      'Changed key from $fromKey to $toKey.';
+  @override
+  String get scalesHelpTooltip => 'Scales & Modes help';
+  @override
+  String get scalesHelpTitle => 'Scales & Modes Guide';
+  @override
+  String get scalesHelpFilterHint =>
+      'Filter topics (e.g. diatonic, modes, relative, box)...';
+  @override
+  String get scalesHelpNoMatches => 'No guide topics match your filter.';
+  @override
+  String get scalesHelpCategoryAll => 'All';
+  @override
+  String get scalesHelpCategoryFamilies => 'Scale Families';
+  @override
+  String get scalesHelpCategoryRelationships => 'Relationships';
+  @override
+  String get scalesHelpCategoryDiagram => 'Fretboard & Chords';
+  @override
+  String get scalesHelpDiatonicTitle => 'Diatonic & Core';
+  @override
+  String get scalesHelpDiatonicDesc =>
+      'Foundational Western scales including Major (Ionian), Natural, Harmonic, and Melodic Minor, Major & Minor Pentatonic, and the Blues scale.';
+  @override
+  String get scalesHelpModesTitle => 'Modes';
+  @override
+  String get scalesHelpModesDesc =>
+      'The seven church modes (Ionian, Dorian, Phrygian, Lydian, Mixolydian, Aeolian, Locrian) formed by starting a major scale on different scale degrees, each giving a distinct harmonic color.';
+  @override
+  String get scalesHelpSyntheticTitle => 'Synthetic & World';
+  @override
+  String get scalesHelpSyntheticDesc =>
+      'Symmetrical, altered, and traditional world scales (Whole Tone, Diminished, Altered, Hijaz / Phrygian Dominant, Double Harmonic, Hungarian Minor, Japanese Hirajoshi & In-Sen) for jazz tension and global styles.';
+  @override
+  String get scalesHelpParallelTitle => 'Parallel Comparison';
+  @override
+  String get scalesHelpParallelDesc =>
+      'Compares scales that share the same root note (e.g., C Major vs. C Dorian). Keeping the tonic fixed highlights how changed intervals alter the mood.';
+  @override
+  String get scalesHelpRelativeTitle => 'Relative Comparison & Parent Key';
+  @override
+  String get scalesHelpRelativeDesc =>
+      'Shows the parent Major key that shares the exact same notes and key signature as a mode (e.g., D Dorian uses the exact same notes as C Major).';
+  @override
+  String get scalesHelpCharacteristicTitle => 'Characteristic Intervals';
+  @override
+  String get scalesHelpCharacteristicDesc =>
+      'Signature scale degrees (such as ♮6 in Dorian, #4 in Lydian, or b7 in Mixolydian) that distinguish a mode or synthetic scale from standard Major or Minor.';
+  @override
+  String get scalesHelpNotesDegreesTitle => 'Notes vs. Degrees';
+  @override
+  String get scalesHelpNotesDegreesDesc =>
+      'Switch diagram markers between pitch names (C, D, E) and scale degrees (1, 2, b3, 5) to learn movable patterns across any key.';
+  @override
+  String get scalesHelpPositionBoxesTitle =>
+      'Position Boxes (1–5) & Full Neck';
+  @override
+  String get scalesHelpPositionBoxesDesc =>
+      'Focus on one of five CAGED-style fret-range boxes for practicing fingerings, or view the Full Neck across every fret (synchronized with your active instrument and tuning).';
+  @override
+  String get scalesHelpPreferFlatsTitle => 'Flats (♭) Spelling';
+  @override
+  String get scalesHelpPreferFlatsDesc =>
+      'Switches enharmonic note labels between sharp spellings (F#, C#) and flat spellings (Gb, Db) to match your song or key signature.';
+  @override
+  String get scalesHelpDiatonicChordsTitle =>
+      'Diatonic Chords (Triads & 7ths)';
+  @override
+  String get scalesHelpDiatonicChordsDesc =>
+      'Lists the chords built naturally from each degree of the active scale. Toggle 7th chords and tap any chord chip to jump straight to its voicings in Chords mode.';
+  @override
+  String get circleHelpTooltip => 'Circle of Fifths help';
+  @override
+  String get circleHelpTitle => 'Circle of Fifths Guide';
+  @override
+  String get circleHelpFilterHint =>
+      'Filter topics (e.g. dominant, relative minor, enharmonic)...';
+  @override
+  String get circleHelpNoMatches => 'No guide topics match your filter.';
+  @override
+  String get circleHelpCategoryAll => 'All';
+  @override
+  String get circleHelpCategoryWheel => 'Wheel & Signatures';
+  @override
+  String get circleHelpCategoryRelationships => 'Key Relationships';
+  @override
+  String get circleHelpCategoryWorkflow => 'Chords & Workflow';
+  @override
+  String get circleHelpWheelTitle =>
+      'Circle of Fifths (Clockwise & Counter-Clockwise)';
+  @override
+  String get circleHelpWheelDesc =>
+      'Moving clockwise ascends by a perfect fifth, adding one sharp (or removing one flat): C → G → D → A. Moving counter-clockwise ascends by a perfect fourth, adding one flat: C → F → Bb → Eb.';
+  @override
+  String get circleHelpKeySignatureTitle => 'Key Signatures & Treble Staff';
+  @override
+  String get circleHelpKeySignatureDesc =>
+      'Displays the exact sharps (F#, C#, G#, D#, A#, E#, B#) or flats (Bb, Eb, Ab, Db, Gb, Cb, Fb) in the selected key on a treble staff.';
+  @override
+  String get circleHelpRingsTitle =>
+      'Major (Outer Ring) & Relative Minor (Inner Ring)';
+  @override
+  String get circleHelpRingsDesc =>
+      'The outer ring shows Major keys and the inner ring shows their Relative Minor keys, which share the exact same key signature and set of notes (for example, C Major and A Minor).';
+  @override
+  String get circleHelpDominantTitle => 'Dominant (V — +1 Clockwise)';
+  @override
+  String get circleHelpDominantDesc =>
+      'The key one step clockwise (a perfect fifth above the tonic). Dominant harmony builds tension that pulls strongly back toward the home key (e.g., G is the dominant of C).';
+  @override
+  String get circleHelpSubdominantTitle =>
+      'Subdominant (IV — −1 Counter-Clockwise)';
+  @override
+  String get circleHelpSubdominantDesc =>
+      'The key one step counter-clockwise (a perfect fourth above the tonic). Subdominant harmony opens the progression away from home before moving to the dominant or returning to the tonic (e.g., F in C Major).';
+  @override
+  String get circleHelpRelativeTitle => 'Relative Major & Relative Minor';
+  @override
+  String get circleHelpRelativeDesc =>
+      'Pairs a Major key and Minor key that share the exact same notes and key signature (3 semitones apart, e.g., C Major ↔ A Minor), enabling smooth mood shifts.';
+  @override
+  String get circleHelpParallelTitle => 'Parallel Major & Parallel Minor';
+  @override
+  String get circleHelpParallelDesc =>
+      'Pairs a Major key and Minor key sharing the same tonic note (3 steps apart on the wheel, e.g., C Major ↔ C Minor), useful for modal interchange and borrowed chords.';
+  @override
+  String get circleHelpEnharmonicTitle =>
+      'Enharmonic Keys (B/Cb, F#/Gb, Db/C#)';
+  @override
+  String get circleHelpEnharmonicDesc =>
+      'Three positions at the bottom of the wheel can be written using either sharps or flats for the same pitches (e.g., F# Major = Gb Major). Tap the enharmonic chip to switch spellings.';
+  @override
+  String get circleHelpDiatonicTitle => 'Diatonic Chords & Roman Numerals';
+  @override
+  String get circleHelpDiatonicDesc =>
+      'Shows the seven chords native to the active key. Uppercase numerals (I, IV, V) are major, lowercase (ii, iii, vi) are minor, and ° (vii° or ii°) marks diminished chords. Tap any chord to view its chart.';
+  @override
+  String get circleHelpProgressionsTitle => 'Common Progressions';
+  @override
+  String get circleHelpProgressionsDesc =>
+      'Lists genre-standard chord progressions realized in the active key (such as Pop Axis I–V–vi–IV or Jazz Turnaround ii–V–I) for songwriting, ear training, and transposition.';
+  @override
+  String get circleHelpSyncSongTitle => 'Sync with Open Song';
+  @override
+  String get circleHelpSyncSongDesc =>
+      'When the currently open ChordPro song specifies a key directive, tap Sync with Open Song to jump the wheel directly to the song\'s active (transposed) key.';
+  @override
+  String get capoButtonTooltip => 'Capo calculator';
+  @override
+  String capoBadge(int fret) => 'Capo $fret';
+  @override
+  String get capoDialogTitle => 'Capo Calculator';
+  @override
+  String capoSoundingSummary(String soundingKey, int capo, String playedKey) =>
+      'Sounding $soundingKey → Capo $capo, play $playedKey shapes';
+  @override
+  String capoOpenSummary(String soundingKey) =>
+      'Sounding $soundingKey — No capo (open position)';
+  @override
+  String get capoFretLabel => 'Capo fret';
+  @override
+  String get capoNoCapoOption => 'No capo (0)';
+  @override
+  String capoFretOption(int fret) => 'Fret $fret';
+  @override
+  String get capoSuggestedHeading => 'Best open-chord capo positions';
+  @override
+  String capoSuggestedOpenRatio(int openCount, int totalCount) =>
+      '$openCount/$totalCount open';
+  @override
+  String get capoMappingHeading => 'Chord shapes (Sounding → Played)';
+  @override
+  String get capoApplyPlayedShapes => 'Display played shapes';
+  @override
+  String get capoResetSounding => 'Reset to sounding pitch';
+  @override
+  String get capoNoChordsHint =>
+      'Open a ChordPro song with chords to calculate capo shapes.';
+  @override
+  String capoDirectiveHint(int fret) => 'Song specifies capo $fret.';
+  @override
+  String get metronomeToggleTooltip => 'Stage metronome';
+  @override
+  String get metronomeStart => 'Start metronome';
+  @override
+  String get metronomeStop => 'Stop metronome';
+  @override
+  String metronomeBpmLabel(int bpm) => '$bpm BPM';
+  @override
+  String get metronomeTapTempo => 'Tap';
+  @override
+  String get metronomeClickOn => 'Click on';
+  @override
+  String get metronomeClickSilent => 'Silent';
+  @override
+  String get metronomeClickUnavailable =>
+      'Audio click unavailable on this device';
+  @override
+  String get metronomeDecreaseBpm => 'Decrease BPM';
+  @override
+  String get metronomeIncreaseBpm => 'Increase BPM';
+  @override
+  String get metronomeTimeSignature => 'Time signature';
+  @override
+  String get pedalPrefsHeading => 'Bluetooth Stage Foot-Pedal';
+  @override
+  String get pedalPrefsEnableTitle => 'Enable foot-pedal shortcuts';
+  @override
+  String get pedalPrefsEnableSubtitle =>
+      'Use HID Bluetooth pedals (AirTurn, PageFlip, Donner) for hands-free scrolling and setlist navigation.';
+  @override
+  String get pedalPrefsPresetsLabel => 'Quick presets';
+  @override
+  String get pedalPresetAirTurn => 'AirTurn / PageFlip';
+  @override
+  String get pedalPresetSetlistArrows => 'Setlist Arrows';
+  @override
+  String get pedalPresetReset => 'Reset';
+  @override
+  String get pedalActionToggleScroll => 'Start / stop scrolling';
+  @override
+  String get pedalActionNextSong => 'Next gig song';
+  @override
+  String get pedalActionPreviousSong => 'Previous gig song';
+  @override
+  String get pedalActionPageDown => 'Scroll page down';
+  @override
+  String get pedalActionPageUp => 'Scroll page up';
+  @override
+  String get pedalKeyNone => 'Unassigned';
+  @override
+  String get dataTransferSettingPedalBindings => 'Stage foot-pedal bindings';
+  @override
+  String get audioPlayChordTooltip => 'Play chord preview';
+  @override
+  String get audioPlayScaleTooltip => 'Play scale preview';
+  @override
+  String get audioPlayLickTooltip => 'Play lick preview';
+  @override
+  String get audioUnavailableTooltip =>
+      'Offline audio playback is unavailable on this platform';
+  @override
+  String get audioStopTooltip => 'Stop audio preview';
+  @override
+  String get pdfExportSongAction => 'Export song PDF';
+  @override
+  String get pdfExportGigAction => 'Export setlist PDF';
+  @override
+  String pdfExportSuccess(String path) => 'Exported PDF to $path.';
+  @override
+  String pdfExportWebSuccess(String filename) => 'Downloaded $filename.';
+  @override
+  String pdfExportFailed(String error) => 'PDF export failed: $error';
+  @override
+  String get pdfExportNoSongsInGig =>
+      'Add at least one available song before exporting a setlist PDF.';
+  @override
+  String get songDeleteTooltip => 'Delete song';
+  @override
+  String get songDeleteDialogTitle => 'Delete song file?';
+  @override
+  String songDeleteDialogMessage(String name) =>
+      'Permanently delete "$name" from your song library? Any gigs referencing this song will keep it visible as a broken link for manual relinking.';
+  @override
+  String get songDeleteConfirmAction => 'Delete file';
+  @override
+  String songDeletedMessage(String name) => 'Deleted "$name".';
+  @override
+  String songDeleteFailed(String error) => 'Unable to delete song: $error';
+  @override
+  String get relinkSuggestedHeading => 'Suggested matches';
+  @override
+  String get relinkAllLibraryHeading => 'All library songs';
+  @override
+  String relinkMatchScore(int percent) => '$percent% match';
+  @override
+  String get relinkReasonMoved => 'Same filename in another folder';
+  @override
+  String get relinkReasonConverted => 'Matching title with different extension';
+  @override
+  String get relinkReasonSimilar => 'Similar filename';
+  @override
+  String get splashTagline => 'Song Library · Setlists · Theory Studio';
+  @override
+  String get splashSkipHint => 'Tap or press any key to continue';
+  @override
+  String editorScanSongChords(int count) => 'Scan song chords ($count)';
+  @override
+  String get editorScanChordsDialogTitle => 'Add Chord Charts from Song';
+  @override
+  String editorScanChordsSubtitle(
+    int count,
+    String instrument,
+    String tuning,
+  ) =>
+      'Scanned $count unique chords for $instrument ($tuning). Select the chord charts to insert as ChordPro definitions.';
+  @override
+  String get editorScanChordsEmpty =>
+      'No inline [Chord] tokens were found in this song yet.';
+  @override
+  String get editorScanChordsSelectMissing => 'Select missing';
+  @override
+  String get editorScanChordsSelectAll => 'Select all';
+  @override
+  String get editorScanChordsClearSelection => 'Clear';
+  @override
+  String get editorScanChordsAlreadyDefined => 'Already defined';
+  @override
+  String get editorScanChordsNoChartFound => 'No chart available for this token';
+  @override
+  String editorScanChordsAddSelected(int count) => 'Add $count chord charts';
+  @override
+  String editorScanChordsAddedMessage(int count) =>
+      'Added $count chord charts to the song.';
+  @override
+  String get editorScanChordsPrevVoicing => 'Previous voicing';
+  @override
+  String get editorScanChordsNextVoicing => 'Next voicing';
+  @override
+  String songLinkOpenFailed(String url) => 'Unable to open link: $url';
+  @override
+  String get aboutBandMoleHeading => 'About';
+  @override
+  String aboutBandMoleVersion(String version) => 'Version $version';
+  @override
+  String get aboutBandMoleSummary =>
+      'Offline-first song library, setlist manager, ChordPro editor, and Music Theory Studio for musicians.';
+  @override
+  String get aboutBandMoleLicense =>
+      'License: GNU AGPL-3.0-or-later — Copyright (C) 2026 Daniel De Leonardis';
+  @override
+  String get aboutBandMoleLegalese =>
+      'Copyright (C) 2026 Daniel De Leonardis\nLicensed under the GNU Affero General Public License v3.0 or later (AGPL-3.0-or-later).';
+  @override
+  String get aboutBandMoleAttribution =>
+      'Metadata lookup powered by MusicBrainz. Supports ChordPro 6.101 directives.';
+  @override
+  String get aboutBandMoleLicenses => 'Open-source licenses';
+  @override
+  String capoOpenChoice(String key) => 'Open ($key)';
+  @override
+  String get capoLegendOpen => 'Open-friendly';
+  @override
+  String get capoLegendBarre => 'Barre / moved';
+  @override
+  String get pedalActiveBadge => 'Pedal';
+  @override
+  String gigProgressLabel(int current, int total) => 'Song $current of $total';
+  @override
+  String get editorUnsavedBadge => 'Unsaved';
+  @override
+  String editorStatusPosition(int line, int column) => 'Ln $line, Col $column';
+  @override
+  String editorStatusChords(int count) => '$count chords';
+  @override
+  String get editorPreviewHeader => 'Live Preview';
+  @override
+  String get gigsEmptyTitle => 'No gigs yet';
+  @override
+  String get gigsEmptySubtitle =>
+      'Create a gig to organize sets, reorder songs, and perform hands-free.';
+  @override
+  String licksShowingCount(int shown, int total) =>
+      'Showing $shown of $total licks';
+  @override
+  String get licksResetFilters => 'Reset filters';
+  @override
+  String get chartsEmptyHint =>
+      'Try another chord symbol, inversion filter, or browse the chord catalog.';
+  @override
+  String get relinkSearchLibraryHint => 'Filter library songs...';
+  @override
+  String get dataTransferImportHeroTitle => 'Restore from a BandMole backup';
+  @override
+  String get dataTransferImportHeroSubtitle =>
+      'Choose a .zip archive exported from BandMole to preview and restore gigs, charts, tunings, licks, settings, and songs.';
+  @override
+  String dataTransferSelectedSummary(int count) => '$count items selected';
+  @override
+  String get metadataLoadingStatus =>
+      'Querying MusicBrainz for recordings and credits...';
 }

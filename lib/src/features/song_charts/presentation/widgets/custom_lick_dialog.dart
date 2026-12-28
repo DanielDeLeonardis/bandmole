@@ -53,7 +53,7 @@ class _CustomLickDialogState extends State<CustomLickDialog> {
     );
     _style = existing?.style ?? LickStyle.rock;
     _difficulty = existing?.difficulty ?? LickDifficulty.intermediate;
-    _scaleId = existing?.scaleId ?? 'minor_pentatonic';
+    _scaleId = ScaleLibrary.byId(existing?.scaleId ?? 'minor_pentatonic').id;
   }
 
   @override

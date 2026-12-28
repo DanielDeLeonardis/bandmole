@@ -94,7 +94,7 @@ void main() {
         contains('Opening line 1'),
       );
 
-      await tester.tap(find.byIcon(Icons.format_size));
+      await tester.tap(find.byIcon(Icons.text_increase));
       await tester.pumpAndSettle();
       expect(find.text('19', skipOffstage: false), findsOneWidget);
 

@@ -2,6 +2,8 @@ import 'dart:math';
 
 import 'package:bandmole/l10n/app_localizations_fallback.dart';
 import 'package:bandmole/l10n/generated/app_localizations.dart';
+import 'package:bandmole/src/core/providers/external_url_launcher_provider.dart';
+import 'package:bandmole/src/core/theme/app_typography.dart';
 import 'package:bandmole/src/features/lyrics_scroller/data/song_asset_loader.dart';
 import 'package:bandmole/src/features/lyrics_scroller/domain/auto_scrollable_text.dart';
 import 'package:bandmole/src/features/lyrics_scroller/domain/song_formatting.dart';
@@ -41,6 +43,37 @@ class _AutoScrollableTextWidgetState
   late final AutoScrollableTextNotifier _textNotifier;
   ProviderSubscription<AutoScrollableText>? _autoScrollableTextSubscription;
   bool _tuningBannerDismissed = false;
+  String? _cachedImageRoot;
+  SongAssetImageLoader? _cachedImageLoader;
+
+  SongAssetImageLoader? _imageLoaderFor(String? rootDirectory) {
+    if (rootDirectory == null) {
+      _cachedImageRoot = null;
+      _cachedImageLoader = null;
+      return null;
+    }
+    if (_cachedImageRoot != rootDirectory || _cachedImageLoader == null) {
+      _cachedImageRoot = rootDirectory;
+      _cachedImageLoader = (relativePath) => loadSongAssetBytes(
+        rootDirectory: rootDirectory,
+        relativePath: relativePath,
+      );
+    }
+    return _cachedImageLoader;
+  }
+
+  Future<void> _openExternalLink(String url) async {
+    final launched = await ref
+        .read(externalUrlLauncherProvider)
+        .openHttpUrl(url);
+    if (launched || !mounted) return;
+    final l10n =
+        Localizations.of<AppLocalizations>(context, AppLocalizations) ??
+        EnglishAppLocalizations();
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(SnackBar(content: Text(l10n.songLinkOpenFailed(url))));
+  }
 
   @override
   void initState() {
@@ -64,6 +97,12 @@ class _AutoScrollableTextWidgetState
                 break;
               case ScrollCommand.jumpToEnd:
                 _scrollToEnd();
+                break;
+              case ScrollCommand.pageDown:
+                _scrollByPage(1);
+                break;
+              case ScrollCommand.pageUp:
+                _scrollByPage(-1);
                 break;
             }
           });
@@ -193,6 +232,22 @@ class _AutoScrollableTextWidgetState
     }
   }
 
+  void _scrollByPage(int direction) {
+    if (!_scrollController.hasClients) return;
+    _textNotifier.setIsScrolling(false);
+    final viewport = _scrollController.position.viewportDimension;
+    final step = max(120.0, viewport * 0.75) * direction;
+    final target = (_scrollController.offset + step).clamp(
+      _scrollController.position.minScrollExtent,
+      _scrollController.position.maxScrollExtent,
+    );
+    _scrollController.animateTo(
+      target,
+      duration: const Duration(milliseconds: 260),
+      curve: Curves.easeOut,
+    );
+  }
+
   void _stopScroll() {
     if (!_scrollController.hasClients) return;
     _scrollController.jumpTo(_scrollController.offset);
@@ -294,21 +349,21 @@ class _AutoScrollableTextWidgetState
                     chart.polychordLowerLabel != null) ...[
                   Text(
                     '${l10n.chartsPolychordUpperLabel}: ${chart.polychordUpperLabel}',
-                    style: const TextStyle(fontFamily: 'Consolas'),
+                    style: AppTypography.monospaceStyle(),
                   ),
                   Text(
                     '${l10n.chartsPolychordLowerLabel}: ${chart.polychordLowerLabel}',
-                    style: const TextStyle(fontFamily: 'Consolas'),
+                    style: AppTypography.monospaceStyle(),
                   ),
                 ],
                 Text(
                   '${l10n.chartsVoicingNotes}: ${chart.notes.join(' ')}',
-                  style: const TextStyle(fontFamily: 'Consolas'),
+                  style: AppTypography.monospaceStyle(),
                 ),
                 if (!chart.isKeyboard)
                   Text(
                     '${l10n.chartsFretsLabel}: ${chart.fretDisplayString}',
-                    style: const TextStyle(fontFamily: 'Consolas'),
+                    style: AppTypography.monospaceStyle(),
                   ),
               ],
             ),
@@ -477,12 +532,8 @@ class _AutoScrollableTextWidgetState
                 allowMultiColumnLayout: false,
                 leftHanded: chartsState.leftHanded,
                 onChordTap: model.isScrolling ? null : _showChordPopover,
-                imageLoader: widget.rootDirectory == null
-                    ? null
-                    : (relativePath) => loadSongAssetBytes(
-                        rootDirectory: widget.rootDirectory!,
-                        relativePath: relativePath,
-                      ),
+                onLinkTap: _openExternalLink,
+                imageLoader: _imageLoaderFor(widget.rootDirectory),
               ),
             ],
           ),

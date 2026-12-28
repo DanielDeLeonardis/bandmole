@@ -1,3 +1,4 @@
+import 'package:bandmole/src/core/platform/external_url_launcher.dart';
 import 'package:bandmole/src/features/lyrics_scroller/domain/song_formatting.dart';
 
 class SongMarkupRun {
@@ -9,6 +10,7 @@ class SongMarkupRun {
     this.strikethrough = false,
     this.colourArgb,
     this.fontSize,
+    this.href,
   });
 
   final String text;
@@ -18,6 +20,7 @@ class SongMarkupRun {
   final bool strikethrough;
   final int? colourArgb;
   final SongFontSizeSpec? fontSize;
+  final String? href;
 }
 
 class _MarkupFrame {
@@ -29,6 +32,7 @@ class _MarkupFrame {
     required this.strikethrough,
     this.colourArgb,
     this.fontSize,
+    this.href,
   });
 
   final String tag;
@@ -38,14 +42,16 @@ class _MarkupFrame {
   final bool strikethrough;
   final int? colourArgb;
   final SongFontSizeSpec? fontSize;
+  final String? href;
 }
 
 /// Parses safe ChordPro/Pango inline markup (`<b>`, `<i>`, `<u>`, `<s>`,
-/// `<span color="..." size="...">`) into flat styled runs, degrading gracefully
-/// to plain text if tags are absent or malformed.
+/// `<a href="...">`, `<span color="..." size="..." href="...">`) into flat
+/// styled runs, degrading gracefully to plain text if tags are absent or
+/// malformed.
 abstract final class SongInlineMarkupParser {
   static final RegExp _tagRegExp = RegExp(
-    r'<(/?)(b|i|u|s|span)(\s+[^>]*)?>',
+    r'<(/?)(b|i|u|s|a|span)(\s+[^>]*)?>',
     caseSensitive: false,
   );
   static final RegExp _attrRegExp = RegExp(
@@ -112,6 +118,7 @@ abstract final class SongInlineMarkupParser {
             strikethrough: top.strikethrough,
             colourArgb: top.colourArgb,
             fontSize: top.fontSize,
+            href: top.href,
           ),
         );
       }
@@ -131,7 +138,8 @@ abstract final class SongInlineMarkupParser {
         final top = stack.last;
         int? nextColour = top.colourArgb;
         SongFontSizeSpec? nextSize = top.fontSize;
-        if (tag == 'span' && attrsRaw.isNotEmpty) {
+        String? nextHref = top.href;
+        if ((tag == 'span' || tag == 'a') && attrsRaw.isNotEmpty) {
           for (final attr in _attrRegExp.allMatches(attrsRaw)) {
             final name = attr.group(1)!.toLowerCase();
             final value = attr.group(2) ?? attr.group(3) ?? '';
@@ -139,6 +147,11 @@ abstract final class SongInlineMarkupParser {
               nextColour = SongFormatter.parseColourValue(value) ?? nextColour;
             } else if (name == 'size') {
               nextSize = SongFormatter.parseFontSizeValue(value) ?? nextSize;
+            } else if (name == 'href') {
+              final safe = ExternalUrlLauncher.sanitizeHttpUrl(
+                _decodeEntities(value),
+              );
+              if (safe != null) nextHref = safe;
             }
           }
         }
@@ -147,10 +160,11 @@ abstract final class SongInlineMarkupParser {
             tag: tag,
             bold: top.bold || tag == 'b',
             italic: top.italic || tag == 'i',
-            underline: top.underline || tag == 'u',
+            underline: top.underline || tag == 'u' || nextHref != null,
             strikethrough: top.strikethrough || tag == 's',
             colourArgb: nextColour,
             fontSize: nextSize,
+            href: nextHref,
           ),
         );
       }
@@ -168,6 +182,7 @@ abstract final class SongInlineMarkupParser {
           strikethrough: top.strikethrough,
           colourArgb: top.colourArgb,
           fontSize: top.fontSize,
+          href: top.href,
         ),
       );
     }

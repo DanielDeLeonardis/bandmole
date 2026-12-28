@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:bandmole/l10n/app_localizations_fallback.dart';
 import 'package:bandmole/l10n/generated/app_localizations.dart';
+import 'package:bandmole/src/core/theme/app_typography.dart';
 import 'package:bandmole/src/core/widgets/fretboard_diagram_painter.dart';
 import 'package:bandmole/src/core/widgets/keyboard_diagram_painter.dart';
 import 'package:bandmole/src/features/lyrics_scroller/domain/song_formatting.dart';
@@ -23,6 +24,7 @@ class SongTextRenderer extends StatelessWidget {
     this.allowMultiColumnLayout = true,
     this.leftHanded = false,
     this.onChordTap,
+    this.onLinkTap,
     this.imageLoader,
   });
 
@@ -31,6 +33,7 @@ class SongTextRenderer extends StatelessWidget {
   final bool allowMultiColumnLayout;
   final bool leftHanded;
   final ValueChanged<String>? onChordTap;
+  final ValueChanged<String>? onLinkTap;
   final SongAssetImageLoader? imageLoader;
 
   @override
@@ -43,6 +46,7 @@ class SongTextRenderer extends StatelessWidget {
         allowMultiColumnLayout: allowMultiColumnLayout,
         leftHanded: leftHanded,
         onChordTap: onChordTap,
+        onLinkTap: onLinkTap,
         imageLoader: imageLoader,
       );
     }
@@ -65,6 +69,7 @@ class SongTextRenderer extends StatelessWidget {
             allowMultiColumnLayout: allowMultiColumnLayout,
             leftHanded: leftHanded,
             onChordTap: onChordTap,
+            onLinkTap: onLinkTap,
             imageLoader: imageLoader,
           ),
         ],
@@ -81,6 +86,7 @@ class _SingleSongDocument extends StatelessWidget {
     required this.allowMultiColumnLayout,
     required this.leftHanded,
     this.onChordTap,
+    this.onLinkTap,
     this.imageLoader,
   });
 
@@ -89,18 +95,17 @@ class _SingleSongDocument extends StatelessWidget {
   final bool allowMultiColumnLayout;
   final bool leftHanded;
   final ValueChanged<String>? onChordTap;
+  final ValueChanged<String>? onLinkTap;
   final SongAssetImageLoader? imageLoader;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final baseBodyStyle =
-        theme.textTheme.bodyMedium?.copyWith(
-          fontFamily: 'Consolas',
-          fontSize: fontSize,
-          height: 1.45,
-        ) ??
-        const TextStyle(fontFamily: 'Consolas', fontSize: 18.0, height: 1.45);
+    final baseBodyStyle = AppTypography.monospaceStyle(
+      base: theme.textTheme.bodyMedium,
+      fontSize: fontSize,
+      height: 1.45,
+    );
     final bodyStyle = baseBodyStyle.copyWith(
       fontFamily: song.textFont ?? baseBodyStyle.fontFamily,
       fontSize: song.textSize?.resolve(fontSize) ?? fontSize,
@@ -195,6 +200,7 @@ class _SingleSongDocument extends StatelessWidget {
                 columnCount: columnCount,
                 leftHanded: leftHanded,
                 onChordTap: onChordTap,
+                onLinkTap: onLinkTap,
                 imageLoader: imageLoader,
               )
             : _NarrowSongLayout(
@@ -207,6 +213,7 @@ class _SingleSongDocument extends StatelessWidget {
                 gridStyle: gridStyle,
                 leftHanded: leftHanded,
                 onChordTap: onChordTap,
+                onLinkTap: onLinkTap,
                 imageLoader: imageLoader,
               );
         return Center(
@@ -222,6 +229,7 @@ class _SingleSongDocument extends StatelessWidget {
                     titleStyle: titleStyle,
                     bodyStyle: bodyStyle,
                     leftHanded: leftHanded,
+                    onLinkTap: onLinkTap,
                     topDiagrams:
                         song.diagramsPlacement == SongDiagramsPlacement.top
                         ? summaryDiagrams
@@ -284,6 +292,7 @@ class _SongHeader extends StatelessWidget {
     required this.bodyStyle,
     required this.topDiagrams,
     this.leftHanded = false,
+    this.onLinkTap,
   });
 
   final SongFormattingResult song;
@@ -291,6 +300,7 @@ class _SongHeader extends StatelessWidget {
   final TextStyle bodyStyle;
   final List<SongChordDefinition> topDiagrams;
   final bool leftHanded;
+  final ValueChanged<String>? onLinkTap;
 
   @override
   Widget build(BuildContext context) {
@@ -298,14 +308,18 @@ class _SongHeader extends StatelessWidget {
         Localizations.of<AppLocalizations>(context, AppLocalizations) ??
         EnglishAppLocalizations();
     final metadata = <Widget>[];
-    void addChip(String label, String? value) {
+    void addChip(String label, String? value, {bool emphasized = false}) {
       if (value != null && value.trim().isNotEmpty) {
-        metadata.add(_MetadataChip(label: label, value: value));
+        metadata.add(
+          _MetadataChip(label: label, value: value, emphasized: emphasized),
+        );
       }
     }
 
-    addChip(l10n.metaKey, song.key);
-    addChip(l10n.metaCapo, song.capo?.toString());
+    addChip(l10n.metaKey, song.key, emphasized: true);
+    addChip(l10n.metaCapo, song.capo?.toString(), emphasized: true);
+    addChip(l10n.metaTempo, song.tempo, emphasized: true);
+    addChip(l10n.metaTime, song.time, emphasized: true);
     addChip(
       l10n.metaArtist,
       song.artists.isNotEmpty ? song.artists.join(', ') : song.artist,
@@ -324,8 +338,6 @@ class _SongHeader extends StatelessWidget {
       l10n.metaArranger,
       song.arrangers.isNotEmpty ? song.arrangers.join(', ') : null,
     );
-    addChip(l10n.metaTempo, song.tempo);
-    addChip(l10n.metaTime, song.time);
     addChip(l10n.metaDuration, song.duration);
 
     final subtitlesToShow = song.subtitles.isNotEmpty
@@ -358,20 +370,22 @@ class _SongHeader extends StatelessWidget {
           Text(song.title!, style: titleStyle, textAlign: textAlign),
         for (final subtitle in subtitlesToShow) ...[
           const SizedBox(height: 4),
-          Text(
+          _buildStyledText(
+            context,
             subtitle,
-            textAlign: textAlign,
-            style: bodyStyle.copyWith(
+            bodyStyle.copyWith(
               color: Theme.of(context).colorScheme.onSurfaceVariant,
             ),
+            textAlign: textAlign,
+            onLinkTap: onLinkTap,
           ),
         ],
         if (metadata.isNotEmpty) ...[
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
           Wrap(
             alignment: wrapAlign,
-            spacing: 8,
-            runSpacing: 8,
+            spacing: 6,
+            runSpacing: 6,
             children: metadata,
           ),
         ],
@@ -419,21 +433,45 @@ class _ChordDiagramWrap extends StatelessWidget {
 }
 
 class _MetadataChip extends StatelessWidget {
-  const _MetadataChip({required this.label, required this.value});
+  const _MetadataChip({
+    required this.label,
+    required this.value,
+    this.emphasized = false,
+  });
 
   final String label;
   final String value;
+  final bool emphasized;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Chip(
-      label: Text('$label: $value'),
-      labelStyle:
-          theme.textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w600) ??
-          const TextStyle(fontWeight: FontWeight.w600),
-      backgroundColor: theme.colorScheme.surfaceContainerHighest,
-      side: BorderSide(color: theme.colorScheme.outlineVariant),
+    final cs = theme.colorScheme;
+    final bg = emphasized ? cs.secondaryContainer : cs.surfaceContainerHigh;
+    final border = emphasized
+        ? cs.primary.withValues(alpha: 0.35)
+        : cs.outlineVariant.withValues(alpha: 0.7);
+    final fg = emphasized ? cs.onSecondaryContainer : cs.onSurface;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: border),
+      ),
+      child: Text(
+        '$label: $value',
+        style:
+            theme.textTheme.labelSmall?.copyWith(
+              fontWeight: emphasized ? FontWeight.w700 : FontWeight.w600,
+              color: fg,
+            ) ??
+            TextStyle(
+              fontSize: 12,
+              fontWeight: emphasized ? FontWeight.w700 : FontWeight.w600,
+              color: fg,
+            ),
+      ),
     );
   }
 }
@@ -518,7 +556,7 @@ class _ChordDiagramCard extends StatelessWidget {
                       showFingers: true,
                       lineColor: theme.colorScheme.outline,
                       noteColor: theme.colorScheme.primary,
-                      onNoteColor: Colors.white,
+                      onNoteColor: theme.colorScheme.onPrimary,
                       mutedTextColor: theme.colorScheme.onSurfaceVariant,
                     ),
             ),
@@ -540,6 +578,7 @@ class _NarrowSongLayout extends StatelessWidget {
     required this.gridStyle,
     this.leftHanded = false,
     this.onChordTap,
+    this.onLinkTap,
     this.imageLoader,
   });
 
@@ -551,30 +590,37 @@ class _NarrowSongLayout extends StatelessWidget {
   final TextStyle gridStyle;
   final bool leftHanded;
   final ValueChanged<String>? onChordTap;
+  final ValueChanged<String>? onLinkTap;
   final SongAssetImageLoader? imageLoader;
 
   @override
   Widget build(BuildContext context) {
+    final sectionSpacing = ((bodyStyle.fontSize ?? 18.0) * 1.9).clamp(
+      30.0,
+      48.0,
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: song.sections
-          .map(
-            (section) => Padding(
-              padding: const EdgeInsets.only(bottom: 20),
-              child: _SongSectionView(
-                section: section,
-                bodyStyle: bodyStyle,
-                chordStyle: chordStyle,
-                sectionStyle: sectionStyle,
-                tabStyle: tabStyle,
-                gridStyle: gridStyle,
-                leftHanded: leftHanded,
-                onChordTap: onChordTap,
-                imageLoader: imageLoader,
-              ),
+      children: [
+        for (var i = 0; i < song.sections.length; i++)
+          Padding(
+            padding: EdgeInsets.only(
+              bottom: i == song.sections.length - 1 ? 12.0 : sectionSpacing,
             ),
-          )
-          .toList(growable: false),
+            child: _SongSectionView(
+              section: song.sections[i],
+              bodyStyle: bodyStyle,
+              chordStyle: chordStyle,
+              sectionStyle: sectionStyle,
+              tabStyle: tabStyle,
+              gridStyle: gridStyle,
+              leftHanded: leftHanded,
+              onChordTap: onChordTap,
+              onLinkTap: onLinkTap,
+              imageLoader: imageLoader,
+            ),
+          ),
+      ],
     );
   }
 }
@@ -591,6 +637,7 @@ class _WideSongLayout extends StatelessWidget {
     required this.columnCount,
     this.leftHanded = false,
     this.onChordTap,
+    this.onLinkTap,
     this.imageLoader,
   });
 
@@ -603,6 +650,7 @@ class _WideSongLayout extends StatelessWidget {
   final int columnCount;
   final bool leftHanded;
   final ValueChanged<String>? onChordTap;
+  final ValueChanged<String>? onLinkTap;
   final SongAssetImageLoader? imageLoader;
 
   @override
@@ -627,6 +675,7 @@ class _WideSongLayout extends StatelessWidget {
                 gridStyle: gridStyle,
                 leftHanded: leftHanded,
                 onChordTap: onChordTap,
+                onLinkTap: onLinkTap,
                 imageLoader: imageLoader,
               ),
             ),
@@ -646,6 +695,7 @@ class _WideSongLayout extends StatelessWidget {
         gridStyle: gridStyle,
         leftHanded: leftHanded,
         onChordTap: onChordTap,
+        onLinkTap: onLinkTap,
         imageLoader: imageLoader,
       );
     }
@@ -663,6 +713,7 @@ class _WideSongLayout extends StatelessWidget {
         gridStyle: gridStyle,
         leftHanded: leftHanded,
         onChordTap: onChordTap,
+        onLinkTap: onLinkTap,
         imageLoader: imageLoader,
       );
     }
@@ -684,6 +735,7 @@ class _WideSongLayout extends StatelessWidget {
               gridStyle: gridStyle,
               leftHanded: leftHanded,
               onChordTap: onChordTap,
+              onLinkTap: onLinkTap,
               imageLoader: imageLoader,
             ),
           ),
@@ -782,6 +834,7 @@ class _SectionColumn extends StatelessWidget {
     required this.gridStyle,
     this.leftHanded = false,
     this.onChordTap,
+    this.onLinkTap,
     this.imageLoader,
   });
 
@@ -793,30 +846,37 @@ class _SectionColumn extends StatelessWidget {
   final TextStyle gridStyle;
   final bool leftHanded;
   final ValueChanged<String>? onChordTap;
+  final ValueChanged<String>? onLinkTap;
   final SongAssetImageLoader? imageLoader;
 
   @override
   Widget build(BuildContext context) {
+    final sectionSpacing = ((bodyStyle.fontSize ?? 18.0) * 1.9).clamp(
+      30.0,
+      48.0,
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: sections
-          .map(
-            (section) => Padding(
-              padding: const EdgeInsets.only(bottom: 20),
-              child: _SongSectionView(
-                section: section,
-                bodyStyle: bodyStyle,
-                chordStyle: chordStyle,
-                sectionStyle: sectionStyle,
-                tabStyle: tabStyle,
-                gridStyle: gridStyle,
-                leftHanded: leftHanded,
-                onChordTap: onChordTap,
-                imageLoader: imageLoader,
-              ),
+      children: [
+        for (var i = 0; i < sections.length; i++)
+          Padding(
+            padding: EdgeInsets.only(
+              bottom: i == sections.length - 1 ? 12.0 : sectionSpacing,
             ),
-          )
-          .toList(growable: false),
+            child: _SongSectionView(
+              section: sections[i],
+              bodyStyle: bodyStyle,
+              chordStyle: chordStyle,
+              sectionStyle: sectionStyle,
+              tabStyle: tabStyle,
+              gridStyle: gridStyle,
+              leftHanded: leftHanded,
+              onChordTap: onChordTap,
+              onLinkTap: onLinkTap,
+              imageLoader: imageLoader,
+            ),
+          ),
+      ],
     );
   }
 }
@@ -831,6 +891,7 @@ class _SongSectionView extends StatelessWidget {
     required this.gridStyle,
     this.leftHanded = false,
     this.onChordTap,
+    this.onLinkTap,
     this.imageLoader,
   });
 
@@ -842,6 +903,7 @@ class _SongSectionView extends StatelessWidget {
   final TextStyle gridStyle;
   final bool leftHanded;
   final ValueChanged<String>? onChordTap;
+  final ValueChanged<String>? onLinkTap;
   final SongAssetImageLoader? imageLoader;
 
   String? _resolvedSectionLabel(AppLocalizations l10n) {
@@ -931,10 +993,44 @@ class _SongSectionView extends StatelessWidget {
 
     final children = <Widget>[];
     if (heading != null) {
+      final isChorus = section.type == SongSectionType.chorus;
+      final isBridgeOrPart =
+          section.type == SongSectionType.bridge ||
+          section.type == SongSectionType.part;
+      final pillBg = isChorus
+          ? theme.colorScheme.primaryContainer
+          : isBridgeOrPart
+          ? theme.colorScheme.tertiaryContainer
+          : theme.colorScheme.surfaceContainerHighest;
+      final pillFg = isChorus
+          ? theme.colorScheme.onPrimaryContainer
+          : isBridgeOrPart
+          ? theme.colorScheme.onTertiaryContainer
+          : theme.colorScheme.onSurfaceVariant;
+      final pillBorder = isChorus
+          ? theme.colorScheme.primary.withValues(alpha: 0.4)
+          : isBridgeOrPart
+          ? theme.colorScheme.tertiary.withValues(alpha: 0.45)
+          : theme.colorScheme.outlineVariant.withValues(alpha: 0.7);
       children.add(
         Padding(
-          padding: const EdgeInsets.only(bottom: 8),
-          child: Text(heading, style: sectionStyle),
+          padding: const EdgeInsets.only(top: 2, bottom: 10),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+            decoration: BoxDecoration(
+              color: pillBg,
+              borderRadius: BorderRadius.circular(6),
+              border: Border.all(color: pillBorder),
+            ),
+            child: Text(
+              heading,
+              style: sectionStyle.copyWith(
+                fontSize: 12,
+                letterSpacing: 0.8,
+                color: pillFg,
+              ),
+            ),
+          ),
         ),
       );
     }
@@ -949,6 +1045,7 @@ class _SongSectionView extends StatelessWidget {
             chordStyle: chordStyle,
             leftHanded: leftHanded,
             onChordTap: onChordTap,
+            onLinkTap: onLinkTap,
             imageLoader: imageLoader,
           ),
         ),
@@ -963,14 +1060,33 @@ class _SongSectionView extends StatelessWidget {
     if (section.type == SongSectionType.chorus) {
       return Container(
         decoration: BoxDecoration(
+          color: theme.colorScheme.primary.withValues(alpha: 0.06),
+          borderRadius: const BorderRadius.only(
+            topRight: Radius.circular(8),
+            bottomRight: Radius.circular(8),
+          ),
           border: Border(
-            left: BorderSide(
-              color: theme.colorScheme.primary,
-              width: 3,
-            ),
+            left: BorderSide(color: theme.colorScheme.primary, width: 3),
           ),
         ),
-        padding: const EdgeInsets.only(left: 12),
+        padding: const EdgeInsets.fromLTRB(12, 8, 10, 4),
+        child: content,
+      );
+    }
+
+    if (section.type == SongSectionType.bridge) {
+      return Container(
+        decoration: BoxDecoration(
+          color: theme.colorScheme.tertiary.withValues(alpha: 0.06),
+          borderRadius: const BorderRadius.only(
+            topRight: Radius.circular(8),
+            bottomRight: Radius.circular(8),
+          ),
+          border: Border(
+            left: BorderSide(color: theme.colorScheme.tertiary, width: 3),
+          ),
+        ),
+        padding: const EdgeInsets.fromLTRB(12, 8, 10, 4),
         child: content,
       );
     }
@@ -1038,38 +1154,88 @@ class _SimpleSvgPainter extends CustomPainter {
       oldDelegate.document != document;
 }
 
-Widget _buildStyledText(String text, TextStyle baseStyle) {
+Widget _buildStyledText(
+  BuildContext context,
+  String text,
+  TextStyle baseStyle, {
+  TextAlign? textAlign,
+  ValueChanged<String>? onLinkTap,
+}) {
   if (!SongInlineMarkupParser.hasMarkup(text)) {
-    return Text(text, style: baseStyle);
+    return Text(text, style: baseStyle, textAlign: textAlign);
   }
   final runs = SongInlineMarkupParser.parse(text);
   final baseFontSize = baseStyle.fontSize ?? 18.0;
+  final linkAccent = Theme.of(context).colorScheme.primary;
   return Text.rich(
     TextSpan(
       style: baseStyle,
       children: runs
-          .map((run) {
+          .map<InlineSpan>((run) {
             final decorations = <TextDecoration>[
-              if (run.underline) TextDecoration.underline,
+              if (run.underline || run.href != null) TextDecoration.underline,
               if (run.strikethrough) TextDecoration.lineThrough,
             ];
-            return TextSpan(
-              text: run.text,
-              style: baseStyle.copyWith(
-                fontWeight: run.bold ? FontWeight.w700 : baseStyle.fontWeight,
-                fontStyle: run.italic ? FontStyle.italic : baseStyle.fontStyle,
-                decoration: decorations.isEmpty
-                    ? baseStyle.decoration
-                    : TextDecoration.combine(decorations),
-                color: run.colourArgb != null
-                    ? Color(run.colourArgb!)
-                    : baseStyle.color,
-                fontSize: run.fontSize?.resolve(baseFontSize) ?? baseStyle.fontSize,
-              ),
+            final effectiveSize =
+                run.fontSize?.resolve(baseFontSize) ?? baseStyle.fontSize;
+            final runColor = run.colourArgb != null
+                ? Color(run.colourArgb!)
+                : (run.href != null ? linkAccent : baseStyle.color);
+            final runStyle = baseStyle.copyWith(
+              fontWeight: run.bold ? FontWeight.w700 : baseStyle.fontWeight,
+              fontStyle: run.italic ? FontStyle.italic : baseStyle.fontStyle,
+              decoration: decorations.isEmpty
+                  ? baseStyle.decoration
+                  : TextDecoration.combine(decorations),
+              decorationColor: run.href != null ? runColor : null,
+              color: runColor,
+              fontSize: effectiveSize,
             );
+            final href = run.href;
+            if (href != null) {
+              final iconSize = ((effectiveSize ?? baseFontSize) * 0.78).clamp(
+                12.0,
+                18.0,
+              );
+              return WidgetSpan(
+                alignment: PlaceholderAlignment.baseline,
+                baseline: TextBaseline.alphabetic,
+                child: Tooltip(
+                  message: href,
+                  child: InkWell(
+                    key: ValueKey<String>('song_inline_link_$href'),
+                    borderRadius: BorderRadius.circular(4),
+                    onTap: onLinkTap == null ? null : () => onLinkTap(href),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 2),
+                      child: Text.rich(
+                        TextSpan(
+                          children: [
+                            TextSpan(text: run.text, style: runStyle),
+                            WidgetSpan(
+                              alignment: PlaceholderAlignment.middle,
+                              child: Padding(
+                                padding: const EdgeInsets.only(left: 3),
+                                child: Icon(
+                                  Icons.open_in_new,
+                                  size: iconSize,
+                                  color: runColor,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            }
+            return TextSpan(text: run.text, style: runStyle);
           })
           .toList(growable: false),
     ),
+    textAlign: textAlign,
   );
 }
 
@@ -1080,6 +1246,7 @@ class _SongLineView extends StatelessWidget {
     required this.chordStyle,
     this.leftHanded = false,
     this.onChordTap,
+    this.onLinkTap,
     this.imageLoader,
   });
 
@@ -1088,6 +1255,7 @@ class _SongLineView extends StatelessWidget {
   final TextStyle chordStyle;
   final bool leftHanded;
   final ValueChanged<String>? onChordTap;
+  final ValueChanged<String>? onLinkTap;
   final SongAssetImageLoader? imageLoader;
 
   @override
@@ -1139,7 +1307,12 @@ class _SongLineView extends StatelessWidget {
             border: Border.all(color: Theme.of(context).colorScheme.outline),
             borderRadius: BorderRadius.circular(4),
           ),
-          child: _buildStyledText(line.plainText, effectiveBodyStyle),
+          child: _buildStyledText(
+            context,
+            line.plainText,
+            effectiveBodyStyle,
+            onLinkTap: onLinkTap,
+          ),
         );
       }
       if (line.style == SongLineStyle.highlight) {
@@ -1152,18 +1325,22 @@ class _SongLineView extends StatelessWidget {
             borderRadius: BorderRadius.circular(6),
           ),
           child: _buildStyledText(
+            context,
             line.plainText,
             effectiveBodyStyle.copyWith(
               color: cs.onPrimaryContainer,
               fontWeight: FontWeight.w600,
             ),
+            onLinkTap: onLinkTap,
           ),
         );
       }
       if (line.style == SongLineStyle.commentItalic) {
         return _buildStyledText(
+          context,
           line.plainText,
           effectiveBodyStyle.copyWith(fontStyle: FontStyle.italic),
+          onLinkTap: onLinkTap,
         );
       }
       if (line.style == SongLineStyle.comment) {
@@ -1173,10 +1350,20 @@ class _SongLineView extends StatelessWidget {
             color: Theme.of(context).colorScheme.surfaceContainerHighest,
             borderRadius: BorderRadius.circular(4),
           ),
-          child: _buildStyledText(line.plainText, effectiveBodyStyle),
+          child: _buildStyledText(
+            context,
+            line.plainText,
+            effectiveBodyStyle,
+            onLinkTap: onLinkTap,
+          ),
         );
       }
-      return _buildStyledText(line.plainText, effectiveBodyStyle);
+      return _buildStyledText(
+        context,
+        line.plainText,
+        effectiveBodyStyle,
+        onLinkTap: onLinkTap,
+      );
     }
 
     final effectiveChordStyle = chordStyle.copyWith(
@@ -1205,6 +1392,7 @@ class _SongLineView extends StatelessWidget {
               chordStyle: effectiveChordStyle,
               chordOnlyLine: !hasLyrics,
               onChordTap: onChordTap,
+              onLinkTap: onLinkTap,
             ),
           )
           .toList(growable: false),
@@ -1219,6 +1407,7 @@ class _ChordLyricSegment extends StatelessWidget {
     required this.chordStyle,
     required this.chordOnlyLine,
     this.onChordTap,
+    this.onLinkTap,
   });
 
   final SongLineSegment segment;
@@ -1226,6 +1415,7 @@ class _ChordLyricSegment extends StatelessWidget {
   final TextStyle chordStyle;
   final bool chordOnlyLine;
   final ValueChanged<String>? onChordTap;
+  final ValueChanged<String>? onLinkTap;
 
   Widget _buildChordLabel(String chord) {
     final text = Text(chord, style: chordStyle);
@@ -1234,14 +1424,22 @@ class _ChordLyricSegment extends StatelessWidget {
     return InkWell(
       borderRadius: BorderRadius.circular(4),
       onTap: () => callback(chord),
-      child: text,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 1),
+        child: text,
+      ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
     if (segment.chord == null || segment.chord!.isEmpty) {
-      return _buildStyledText(segment.lyric, bodyStyle);
+      return _buildStyledText(
+        context,
+        segment.lyric,
+        bodyStyle,
+        onLinkTap: onLinkTap,
+      );
     }
 
     if (chordOnlyLine && segment.lyric.trim().isEmpty) {
@@ -1259,7 +1457,12 @@ class _ChordLyricSegment extends StatelessWidget {
           padding: const EdgeInsets.only(right: 6),
           child: _buildChordLabel(segment.chord!),
         ),
-        _buildStyledText(segment.lyric, bodyStyle),
+        _buildStyledText(
+          context,
+          segment.lyric,
+          bodyStyle,
+          onLinkTap: onLinkTap,
+        ),
       ],
     );
   }

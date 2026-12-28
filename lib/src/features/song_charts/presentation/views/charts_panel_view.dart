@@ -2,6 +2,10 @@ import 'dart:async';
 
 import 'package:bandmole/l10n/app_localizations_fallback.dart';
 import 'package:bandmole/l10n/generated/app_localizations.dart';
+import 'package:bandmole/src/core/audio/offline_audio_player.dart';
+import 'package:bandmole/src/core/audio/offline_audio_synth.dart';
+import 'package:bandmole/src/core/providers/offline_audio_player_provider.dart';
+import 'package:bandmole/src/core/theme/app_typography.dart';
 import 'package:bandmole/src/features/song_charts/domain/chord_catalog.dart';
 import 'package:bandmole/src/features/song_charts/domain/chord_chart.dart';
 import 'package:bandmole/src/features/song_charts/domain/chord_chart_favorites_repository.dart';
@@ -60,6 +64,9 @@ class _ChartsPanelViewState extends ConsumerState<ChartsPanelView> {
   int _scaleRootPitchClass = 0;
   String _scaleId = 'major';
   bool _scalePreferFlats = false;
+  late final OfflineAudioPlayer _audioPlayer;
+  String? _playingChartId;
+  int _playSeq = 0;
 
   AppLocalizations get _l10n =>
       Localizations.of<AppLocalizations>(context, AppLocalizations) ??
@@ -68,6 +75,7 @@ class _ChartsPanelViewState extends ConsumerState<ChartsPanelView> {
   @override
   void initState() {
     super.initState();
+    _audioPlayer = ref.read(offlineAudioPlayerProvider);
     _searchController = TextEditingController(
       text: ref.read(songChartsControllerProvider).query,
     );
@@ -85,6 +93,7 @@ class _ChartsPanelViewState extends ConsumerState<ChartsPanelView> {
   @override
   void dispose() {
     _debounceTimer?.cancel();
+    unawaited(_audioPlayer.stop());
     _searchController.dispose();
     _searchFocusNode.dispose();
     _scaleSearchFocusNode.dispose();
@@ -241,6 +250,40 @@ class _ChartsPanelViewState extends ConsumerState<ChartsPanelView> {
       ..showSnackBar(SnackBar(content: Text(_l10n.chartsCopiedChordPro)));
   }
 
+  Future<void> _playChordPreview(ChordChart chart, SongChartsState state) async {
+    final player = ref.read(offlineAudioPlayerProvider);
+    if (!player.isAvailable) return;
+    if (_playingChartId == chart.id) {
+      _playSeq++;
+      setState(() => _playingChartId = null);
+      await player.stop();
+      return;
+    }
+    final tuning = BuiltInInstrumentCatalog.findTuning(
+      chart.instrument,
+      chart.tuningId,
+      customTunings: state.customTunings,
+    );
+    final midiNotes = OfflineAudioSynth.midiNotesForChordChart(
+      chart,
+      tuning: tuning,
+    );
+    if (midiNotes.isEmpty) return;
+    final seq = ++_playSeq;
+    setState(() => _playingChartId = chart.id);
+    final wav = OfflineAudioSynth.synthesizeChordWav(
+      midiNotes,
+      isKeyboard: chart.isKeyboard,
+    );
+    try {
+      await player.playWav(wav);
+    } finally {
+      if (mounted && _playSeq == seq) {
+        setState(() => _playingChartId = null);
+      }
+    }
+  }
+
   Future<void> _openInstrumentPicker(SongChartsState state) async {
     final l10n = _l10n;
     final picked = await showDialog<ChordInstrument>(
@@ -321,6 +364,19 @@ class _ChartsPanelViewState extends ConsumerState<ChartsPanelView> {
         _licksSearchFocusNode.requestFocus();
       case _ChartsStudioMode.circle:
         break;
+    }
+  }
+
+  IconData _modeIcon(_ChartsStudioMode mode) {
+    switch (mode) {
+      case _ChartsStudioMode.chords:
+        return Icons.grid_view_rounded;
+      case _ChartsStudioMode.scales:
+        return Icons.stairs_outlined;
+      case _ChartsStudioMode.circle:
+        return Icons.donut_large_outlined;
+      case _ChartsStudioMode.licks:
+        return Icons.music_note_outlined;
     }
   }
 
@@ -405,10 +461,18 @@ class _ChartsPanelViewState extends ConsumerState<ChartsPanelView> {
                   for (final mode in _ChartsStudioMode.values)
                     ChoiceChip(
                       key: ValueKey<String>('charts_mode_${mode.name}'),
+                      avatar: Icon(_modeIcon(mode), size: 16),
                       label: Text(_modeLabel(l10n, mode)),
                       selected: activeMode == mode,
                       visualDensity: VisualDensity.compact,
-                      onSelected: (_) => setState(() => _mode = mode),
+                      onSelected: (_) {
+                        if (_mode != mode) {
+                          _playSeq++;
+                          _playingChartId = null;
+                          unawaited(_audioPlayer.stop());
+                        }
+                        setState(() => _mode = mode);
+                      },
                     ),
                 ],
               ),
@@ -721,14 +785,31 @@ class _ChartsPanelViewState extends ConsumerState<ChartsPanelView> {
     required SongChartsController notifier,
   }) {
     if (state.showFavoritesOnly && visibleCharts.isEmpty) {
-      return Center(
-        child: Text(
-          l10n.chartsNoFavorites(
-            state.showAllInstrumentsFavorites
-                ? l10n.chartsAllInstruments
-                : instrumentName,
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 16),
+        child: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.star_border_rounded,
+                size: 40,
+                color: Theme.of(
+                  context,
+                ).colorScheme.onSurfaceVariant.withValues(alpha: 0.65),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                l10n.chartsNoFavorites(
+                  state.showAllInstrumentsFavorites
+                      ? l10n.chartsAllInstruments
+                      : instrumentName,
+                ),
+                key: const ValueKey<String>('charts_empty_favorites'),
+                textAlign: TextAlign.center,
+              ),
+            ],
           ),
-          key: const ValueKey<String>('charts_empty_favorites'),
         ),
       );
     }
@@ -739,29 +820,80 @@ class _ChartsPanelViewState extends ConsumerState<ChartsPanelView> {
         limit: 1,
       ).isNotEmpty;
       if (hasCatalogSuggestions) {
-        return Center(
-          child: Text(
-            l10n.chartsSelectCatalogSuggestion,
-            key: const ValueKey<String>('charts_catalog_suggestion_prompt'),
-            textAlign: TextAlign.center,
+        return Padding(
+          padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
+          child: Center(
+            child: Text(
+              l10n.chartsSelectCatalogSuggestion,
+              key: const ValueKey<String>('charts_catalog_suggestion_prompt'),
+              textAlign: TextAlign.center,
+            ),
           ),
         );
       }
-      return Center(
-        child: Text(
-          l10n.chartsInvalidQuery,
-          key: const ValueKey<String>('charts_invalid_query'),
-          textAlign: TextAlign.center,
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 16),
+        child: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.search_off_outlined,
+                size: 38,
+                color: Theme.of(
+                  context,
+                ).colorScheme.error.withValues(alpha: 0.75),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                l10n.chartsInvalidQuery,
+                key: const ValueKey<String>('charts_invalid_query'),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 6),
+              Text(
+                l10n.chartsEmptyHint,
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
         ),
       );
     }
 
     if (visibleCharts.isEmpty) {
-      return Center(
-        child: Text(
-          l10n.chartsNoResults(state.query, instrumentName),
-          key: const ValueKey<String>('charts_no_results'),
-          textAlign: TextAlign.center,
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 16),
+        child: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.music_off_outlined,
+                size: 38,
+                color: Theme.of(
+                  context,
+                ).colorScheme.onSurfaceVariant.withValues(alpha: 0.65),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                l10n.chartsNoResults(state.query, instrumentName),
+                key: const ValueKey<String>('charts_no_results'),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 6),
+              Text(
+                l10n.chartsEmptyHint,
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
         ),
       );
     }
@@ -810,6 +942,11 @@ class _ChartsPanelViewState extends ConsumerState<ChartsPanelView> {
                       chart,
                       repository: widget.favoritesRepository,
                     ),
+                    isPlaying: _playingChartId == chart.id,
+                    onPlayPreview:
+                        ref.watch(offlineAudioPlayerProvider).isAvailable
+                        ? () => _playChordPreview(chart, state)
+                        : null,
                     onCopyDefine: () => _copyDefine(chart),
                     onInsertInline: widget.onInsertChordInline == null
                         ? null
@@ -849,6 +986,8 @@ class _ChordChartCard extends StatelessWidget {
     required this.onToggleFavorite,
     required this.onCopyDefine,
     required this.onShowAllVoicings,
+    this.isPlaying = false,
+    this.onPlayPreview,
     this.instrumentBadge,
     this.tuningBadge,
     this.onInsertInline,
@@ -866,6 +1005,8 @@ class _ChordChartCard extends StatelessWidget {
   final String voicingLabel;
   final String difficultyLabel;
   final VoidCallback onToggleFavorite;
+  final bool isPlaying;
+  final VoidCallback? onPlayPreview;
   final VoidCallback onCopyDefine;
   final VoidCallback? onInsertInline;
   final VoidCallback? onInsertDefine;
@@ -935,6 +1076,22 @@ class _ChordChartCard extends StatelessWidget {
                     onPressed: onInsertDefine,
                   ),
                 IconButton(
+                  key: ValueKey<String>('chart_play_${chart.id}'),
+                  tooltip: onPlayPreview != null
+                      ? (isPlaying
+                            ? l10n.audioStopTooltip
+                            : l10n.audioPlayChordTooltip)
+                      : l10n.audioUnavailableTooltip,
+                  icon: Icon(
+                    isPlaying
+                        ? Icons.stop_circle_outlined
+                        : Icons.volume_up_outlined,
+                    size: 18,
+                    color: isPlaying ? theme.colorScheme.primary : null,
+                  ),
+                  onPressed: onPlayPreview,
+                ),
+                IconButton(
                   key: ValueKey<String>('chart_copy_${chart.id}'),
                   tooltip: l10n.chartsCopyChordPro,
                   icon: const Icon(Icons.copy, size: 18),
@@ -999,15 +1156,15 @@ class _ChordChartCard extends StatelessWidget {
                     children: [
                       Text(
                         '${l10n.chartsPolychordUpperLabel}: ${chart.polychordUpperLabel}',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          fontFamily: 'Consolas',
+                        style: AppTypography.monospaceStyle(
+                          base: theme.textTheme.bodySmall,
                           color: theme.colorScheme.primary,
                         ),
                       ),
                       Text(
                         '${l10n.chartsPolychordLowerLabel}: ${chart.polychordLowerLabel}',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          fontFamily: 'Consolas',
+                        style: AppTypography.monospaceStyle(
+                          base: theme.textTheme.bodySmall,
                           color: theme.colorScheme.secondary,
                         ),
                       ),
@@ -1017,14 +1174,14 @@ class _ChordChartCard extends StatelessWidget {
               Text(
                 '${l10n.chartsVoicingNotes}: ${chart.notes.join(' ')}',
                 key: ValueKey<String>('chart_voicing_${chart.id}'),
-                style: theme.textTheme.bodySmall?.copyWith(
-                  fontFamily: 'Consolas',
+                style: AppTypography.monospaceStyle(
+                  base: theme.textTheme.bodySmall,
                 ),
               ),
               Text(
                 '${l10n.chartsVoicingIntervals}: ${chart.intervals.join(' ')}',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  fontFamily: 'Consolas',
+                style: AppTypography.monospaceStyle(
+                  base: theme.textTheme.bodySmall,
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
               ),
@@ -1035,22 +1192,22 @@ class _ChordChartCard extends StatelessWidget {
                 Text(
                   '${l10n.chartsKeysLabel}: ${chart.notes.join(' ')}',
                   key: ValueKey<String>('chart_fingering_${chart.id}'),
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    fontFamily: 'Consolas',
+                  style: AppTypography.monospaceStyle(
+                    base: theme.textTheme.bodySmall,
                   ),
                 )
               else ...[
                 Text(
                   '${l10n.chartsFretsLabel}: ${chart.fretDisplayString}',
                   key: ValueKey<String>('chart_fingering_${chart.id}'),
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    fontFamily: 'Consolas',
+                  style: AppTypography.monospaceStyle(
+                    base: theme.textTheme.bodySmall,
                   ),
                 ),
                 Text(
                   '${l10n.chartsFingersLabel}: ${chart.fingerDisplayString} (${l10n.chartsFretSpanLabel(chart.fretSpan)})',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    fontFamily: 'Consolas',
+                  style: AppTypography.monospaceStyle(
+                    base: theme.textTheme.bodySmall,
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
                 ),

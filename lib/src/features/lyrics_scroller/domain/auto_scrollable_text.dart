@@ -5,6 +5,8 @@ part 'auto_scrollable_text.freezed.dart';
 enum ScrollCommand {
   jumpToStart,
   jumpToEnd,
+  pageDown,
+  pageUp,
 }
 
 @freezed

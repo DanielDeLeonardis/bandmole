@@ -267,6 +267,13 @@ class _MetadataReviewViewState extends ConsumerState<MetadataReviewView>
         if (_controller.searching || _controller.enrichingCredits) ...[
           const SizedBox(height: 12),
           const LinearProgressIndicator(),
+          const SizedBox(height: 6),
+          Text(
+            l10n.metadataLoadingStatus,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
         ],
         if (result != null) ...[
           const SizedBox(height: 12),
@@ -369,8 +376,30 @@ class _MetadataReviewViewState extends ConsumerState<MetadataReviewView>
                   subtitle: subtitleParts.isEmpty
                       ? null
                       : Text(subtitleParts.join(' · ')),
-                  trailing: Chip(
-                    label: Text(l10n.metadataMatchScore(candidate.score)),
+                  trailing: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: candidate.score >= prefs.confidentScoreThreshold
+                          ? theme.colorScheme.primaryContainer
+                          : candidate.score >= 50
+                          ? theme.colorScheme.tertiaryContainer
+                          : theme.colorScheme.surfaceContainerHighest,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      l10n.metadataMatchScore(candidate.score),
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: candidate.score >= prefs.confidentScoreThreshold
+                            ? theme.colorScheme.onPrimaryContainer
+                            : candidate.score >= 50
+                            ? theme.colorScheme.onTertiaryContainer
+                            : theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
                   ),
                   onTap: () => _controller.selectCandidate(index, prefs),
                 ),
@@ -380,29 +409,42 @@ class _MetadataReviewViewState extends ConsumerState<MetadataReviewView>
           if (selectedCandidate != null &&
               selectedCandidate.releases.length > 1) ...[
             const SizedBox(height: 10),
-            DropdownButtonFormField<String>(
-              key: const ValueKey<String>('metadata_release_selector'),
-              initialValue: selectedCandidate.selectedRelease?.id,
-              isExpanded: true,
+            InputDecorator(
               decoration: InputDecoration(
                 labelText: l10n.metadataReleaseLabel,
                 border: const OutlineInputBorder(),
                 isDense: true,
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 4,
+                ),
               ),
-              items: selectedCandidate.releases
-                  .map(
-                    (release) => DropdownMenuItem<String>(
-                      value: release.id,
-                      child: Text(
-                        release.displayLabel,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  )
-                  .toList(growable: false),
-              onChanged: (value) {
-                if (value != null) _controller.selectRelease(value);
-              },
+              child: DropdownButtonHideUnderline(
+                child: DropdownButton<String>(
+                  key: const ValueKey<String>('metadata_release_selector'),
+                  value: selectedCandidate.releases.any(
+                        (r) => r.id == selectedCandidate.selectedRelease?.id,
+                      )
+                      ? selectedCandidate.selectedRelease?.id
+                      : selectedCandidate.releases.first.id,
+                  isExpanded: true,
+                  isDense: true,
+                  items: selectedCandidate.releases
+                      .map(
+                        (release) => DropdownMenuItem<String>(
+                          value: release.id,
+                          child: Text(
+                            release.displayLabel,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      )
+                      .toList(growable: false),
+                  onChanged: (value) {
+                    if (value != null) _controller.selectRelease(value);
+                  },
+                ),
+              ),
             ),
           ],
           if (result.candidates.isNotEmpty || _controller.usedMusicBrainz) ...[
@@ -642,7 +684,18 @@ class _MetadataReviewViewState extends ConsumerState<MetadataReviewView>
       child: Focus(
         autofocus: true,
         child: Scaffold(
-          appBar: AppBar(title: Text(l10n.metadataTitle)),
+          appBar: AppBar(
+            title: Text(l10n.metadataTitle),
+            bottom: PreferredSize(
+              preferredSize: const Size.fromHeight(1),
+              child: Divider(
+                height: 1,
+                color: Theme.of(
+                  context,
+                ).colorScheme.outlineVariant.withValues(alpha: 0.6),
+              ),
+            ),
+          ),
           body: SafeArea(
             top: false,
             child: LayoutBuilder(

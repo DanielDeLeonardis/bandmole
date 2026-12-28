@@ -476,6 +476,13 @@ Future<String?> _pickWithWebkitDirectoryInput(
         } catch (e) {
           if (!completer.isCompleted) {
             try {
+              globalContext.callMethod<JSAny?>(
+                'removeEventListener'.toJS,
+                'focus'.toJS,
+                focusListener,
+              );
+            } catch (_) {}
+            try {
               input.callMethod<JSAny?>('remove'.toJS);
             } catch (_) {}
             completer.completeError(e);

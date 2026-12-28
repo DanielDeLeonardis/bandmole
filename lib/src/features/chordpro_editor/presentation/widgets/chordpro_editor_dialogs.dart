@@ -37,7 +37,7 @@ class _CustomChordDialogState extends State<CustomChordDialog> {
           onPressed: () => Navigator.pop(context),
           child: Text(widget.l10n.cancel),
         ),
-        TextButton(
+        FilledButton(
           key: const ValueKey<String>('custom_chord_add'),
           onPressed: () => Navigator.pop(context, _controller.text.trim()),
           child: Text(widget.l10n.editorAdd),
@@ -117,7 +117,7 @@ class _CustomDirectiveDialogState extends State<CustomDirectiveDialog> {
           onPressed: () => Navigator.pop(context),
           child: Text(widget.l10n.cancel),
         ),
-        TextButton(
+        FilledButton(
           key: const ValueKey<String>('custom_directive_add'),
           onPressed: () => Navigator.pop(
             context,

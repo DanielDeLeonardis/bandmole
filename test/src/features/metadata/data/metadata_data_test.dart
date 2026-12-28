@@ -306,6 +306,67 @@ void main() {
       expect(recovered.single.metadata.title, 'Recovered');
       expect(retrySleeps, [const Duration(seconds: 2)]);
 
+      // Retries up to 3 times with backoff on transient global 503 load shedding.
+      var multiCalls = 0;
+      final multiSleeps = <Duration>[];
+      final backoffClient = MusicBrainzClient(
+        httpClient: MockClient((_) async {
+          multiCalls++;
+          if (multiCalls <= 3) {
+            return http.Response(
+              '{"error":"The MusicBrainz web server is currently busy."}',
+              503,
+              headers: const {
+                'retry-after': '1',
+                'x-ratelimit-zone': 'global',
+              },
+            );
+          }
+          return http.Response(
+            jsonEncode({
+              'recordings': [
+                {'id': 'rec-ok', 'score': 95, 'title': 'Survived Busy Burst'},
+              ],
+            }),
+            200,
+          );
+        }),
+        rateLimiter: RequestRateLimiter(minInterval: Duration.zero),
+        retrySleep: (duration) async => multiSleeps.add(duration),
+      );
+      final survived = await backoffClient.searchRecordings(
+        const MetadataQuery(title: 'Survived Busy Burst'),
+      );
+      expect(survived.single.metadata.title, 'Survived Busy Burst');
+      expect(multiSleeps, const [
+        Duration(seconds: 1),
+        Duration(seconds: 2),
+        Duration(seconds: 3),
+      ]);
+
+      // Exhausted global 503 surfaces a clear server-busy message (distinct from per-client 429).
+      final globalBusyClient = MusicBrainzClient(
+        httpClient: MockClient(
+          (_) async => http.Response(
+            '{"error":"The MusicBrainz web server is currently busy."}',
+            503,
+            headers: const {'x-ratelimit-zone': 'global'},
+          ),
+        ),
+        rateLimiter: RequestRateLimiter(minInterval: Duration.zero),
+        retrySleep: (_) async {},
+      );
+      await expectLater(
+        globalBusyClient.searchRecordings(const MetadataQuery(title: 'Busy')),
+        throwsA(
+          isA<MetadataRemoteException>().having(
+            (e) => e.message,
+            'message',
+            contains('servers are currently busy'),
+          ),
+        ),
+      );
+
       final offlineClient = MusicBrainzClient(
         httpClient: MockClient((_) async => throw http.ClientException('offline')),
         rateLimiter: RequestRateLimiter(minInterval: Duration.zero),
@@ -760,6 +821,340 @@ void main() {
       );
       expect(await spCache.get('expired_ok'), isNull);
       expect(await spCache.getWorkCredits('rec-sp'), isNull);
+    });
+
+    test('prefers original official studio album over compilations, live albums, singles, bootlegs, and later reissues (Phase 8)', () async {
+      final mockHttp = MockClient((request) async {
+        return http.Response(
+          jsonEncode({
+            'recordings': [
+              {
+                'id': 'rec-hotel',
+                'score': 99,
+                'title': 'Hotel California',
+                'length': 391000,
+                'artist-credit': [
+                  {'name': 'Eagles', 'joinphrase': ''},
+                ],
+                'releases': [
+                  {
+                    'id': 'rel-comp',
+                    'title': 'The Very Best of Eagles',
+                    'date': '2003-10-21',
+                    'country': 'US',
+                    'status': 'Official',
+                    'release-group': {
+                      'primary-type': 'Album',
+                      'secondary-types': ['Compilation'],
+                      'first-release-date': '2003-10-21',
+                    },
+                  },
+                  {
+                    'id': 'rel-live',
+                    'title': 'Hell Freezes Over',
+                    'date': '1994-11-08',
+                    'country': 'US',
+                    'status': 'Official',
+                    'release-group': {
+                      'primary-type': 'Album',
+                      'secondary-types': ['Live'],
+                    },
+                  },
+                  {
+                    'id': 'rel-single',
+                    'title': 'Hotel California (Single)',
+                    'date': '1977-02-22',
+                    'country': 'US',
+                    'status': 'Official',
+                    'release-group': {
+                      'primary-type': 'Single',
+                      'secondary-types': <String>[],
+                    },
+                  },
+                  {
+                    'id': 'rel-remaster',
+                    'title': 'Hotel California (40th Anniversary Deluxe)',
+                    'date': '2017-11-24',
+                    'country': 'US',
+                    'status': 'Official',
+                    'release-group': {
+                      'primary-type': 'Album',
+                      'secondary-types': <String>[],
+                    },
+                  },
+                  {
+                    'id': 'rel-bootleg',
+                    'title': 'LA Forum 1976',
+                    'date': '1976-10-20',
+                    'country': 'US',
+                    'status': 'Bootleg',
+                    'release-group': {
+                      'primary-type': 'Album',
+                      'secondary-types': <String>[],
+                    },
+                  },
+                  {
+                    'id': 'rel-studio-orig',
+                    'title': 'Hotel California',
+                    'date': '1976-12-08',
+                    'country': 'US',
+                    'status': 'Official',
+                    'release-group': {
+                      'primary-type': 'Album',
+                      'secondary-types': <String>[],
+                      'first-release-date': '1976-12-08',
+                    },
+                  },
+                ],
+              },
+            ],
+          }),
+          200,
+        );
+      });
+
+      final client = MusicBrainzClient(
+        httpClient: mockHttp,
+        rateLimiter: RequestRateLimiter(minInterval: Duration.zero),
+      );
+      final candidates = await client.searchRecordings(
+        const MetadataQuery(title: 'Hotel California', artist: 'Eagles'),
+      );
+      expect(candidates, hasLength(1));
+      final candidate = candidates.single;
+
+      // Ranked releases put Official original studio album (1976) first, ahead of 2017 reissue, Live, Single, Compilation, Bootleg.
+      expect(candidate.releases.map((r) => r.id).toList(), [
+        'rel-studio-orig',
+        'rel-remaster',
+        'rel-live',
+        'rel-single',
+        'rel-comp',
+        'rel-bootleg',
+      ]);
+      expect(candidate.selectedReleaseId, 'rel-studio-orig');
+      expect(candidate.metadata.album, 'Hotel California');
+      expect(candidate.metadata.year, '1976');
+      expect(
+        candidate.releases.first.displayLabel,
+        'Hotel California (1976 · Album · US · Official)',
+      );
+      expect(
+        candidate.releases[4].displayLabel,
+        'The Very Best of Eagles (2003 · Compilation · US · Official)',
+      );
+
+      // All release selection modes choose the original studio album even when
+      // input releases are in unsorted order.
+      final unsorted = candidate.copyWith(
+        releases: candidate.releases.reversed.toList(growable: false),
+        clearSelectedRelease: true,
+      );
+      expect(
+        MetadataLookupService.applyReleaseSelection(
+          unsorted,
+          MetadataReleaseSelectionMode.autoBestMatch,
+        ).selectedReleaseId,
+        'rel-studio-orig',
+      );
+      expect(
+        MetadataLookupService.applyReleaseSelection(
+          unsorted,
+          MetadataReleaseSelectionMode.autoEarliest,
+        ).selectedReleaseId,
+        'rel-studio-orig',
+      );
+
+      // JSON round-trip preserves release-group metadata and handles legacy JSON without it.
+      final roundTrip = MetadataReleaseOption.fromJson(
+        candidate.releases.first.toJson(),
+      );
+      expect(roundTrip, candidate.releases.first);
+      expect(roundTrip.hashCode, candidate.releases.first.hashCode);
+
+      final legacy = MetadataReleaseOption.fromJson(const {
+        'id': 'legacy-1',
+        'title': 'Legacy Album',
+        'year': '1970',
+        'status': 'Official',
+      });
+      expect(legacy.primaryType, isNull);
+      expect(legacy.secondaryTypes, isEmpty);
+      expect(legacy.displayLabel, 'Legacy Album (1970 · Official)');
+
+      // Non-album fallback ordering: dated non-album uses earliest year with tier tie-break,
+      // and undated releases fall back to bestRelease.
+      const fallbackCandidate = MetadataCandidate(
+        recordingId: 'rec-fallback',
+        score: 85,
+        metadata: SongMetadata(title: 'Single Track'),
+        releases: [
+          MetadataReleaseOption(
+            id: 'comp-1980',
+            title: 'Hits 1980',
+            year: '1980',
+            status: 'Official',
+            primaryType: 'Album',
+            secondaryTypes: ['Compilation'],
+          ),
+          MetadataReleaseOption(
+            id: 'single-1980',
+            title: 'Single 1980',
+            year: '1980',
+            status: 'Official',
+            primaryType: 'Single',
+          ),
+        ],
+      );
+      expect(
+        MetadataLookupService.applyReleaseSelection(
+          fallbackCandidate,
+          MetadataReleaseSelectionMode.autoEarliest,
+        ).selectedReleaseId,
+        'single-1980',
+      );
+
+      const undatedCandidate = MetadataCandidate(
+        recordingId: 'rec-undated',
+        score: 80,
+        metadata: SongMetadata(title: 'Undated Track'),
+        releases: [
+          MetadataReleaseOption(
+            id: 'boot-u',
+            title: 'Bootleg',
+            status: 'Bootleg',
+            primaryType: 'Album',
+          ),
+          MetadataReleaseOption(
+            id: 'studio-u',
+            title: 'Studio LP',
+            primaryType: 'Album',
+          ),
+        ],
+      );
+      expect(
+        MetadataLookupService.applyReleaseSelection(
+          undatedCandidate,
+          MetadataReleaseSelectionMode.autoEarliest,
+        ).selectedReleaseId,
+        'studio-u',
+      );
+    });
+
+    test('ranks earliest original studio album by the artist first across tied recordings, Various Artists, and cached entries', () async {
+      final payload = <String, Object?>{
+        'recordings': [
+          // Recording 0: score 100, Live recording returned first by MusicBrainz
+          {
+            'id': 'rec-live',
+            'score': 100,
+            'title': 'Brown Sugar',
+            'disambiguation': 'live at Madison Square Garden',
+            'artist-credit': [
+              {'name': 'The Rolling Stones', 'joinphrase': ''},
+            ],
+            'releases': [
+              {
+                'id': 'rel-live',
+                'title': 'Get Yer Ya-Ya\'s Out!',
+                'date': '1970-09-04',
+                'status': 'Official',
+                'release-group': {
+                  'primary-type': 'Album',
+                  'secondary-types': ['Live'],
+                },
+              },
+            ],
+          },
+          // Recording 1: score 100, Compilation / Various Artists / untagged Greatest Hits
+          {
+            'id': 'rec-comp',
+            'score': 100,
+            'title': 'Brown Sugar',
+            'artist-credit': [
+              {'name': 'The Rolling Stones', 'joinphrase': ''},
+            ],
+            'releases': [
+              {
+                'id': 'rel-va',
+                'title': 'Classic Rock 1971',
+                'date': '1971-01-01',
+                'status': 'Official',
+                'artist-credit': [
+                  {'name': 'Various Artists', 'joinphrase': ''},
+                ],
+                'release-group': {'primary-type': 'Album'},
+              },
+              {
+                'id': 'rel-hits',
+                'title': 'Greatest Hits',
+                'date': '1971-02-01',
+                'status': 'Official',
+                'release-group': {'primary-type': 'Album'},
+              },
+            ],
+          },
+          // Recording 2: score 99, Original 1971 studio album by the artist (with later US reissue)
+          {
+            'id': 'rec-orig',
+            'score': 99,
+            'title': 'Brown Sugar',
+            'artist-credit': [
+              {'name': 'The Rolling Stones', 'joinphrase': ''},
+            ],
+            'releases': [
+              {
+                'id': 'rel-reissue',
+                'title': 'Sticky Fingers',
+                'date': '1971-11-15',
+                'country': 'US',
+                'status': 'Official',
+                'release-group': {'primary-type': 'Album'},
+              },
+              {
+                'id': 'rel-original',
+                'title': 'Sticky Fingers',
+                'date': '1971-04-23',
+                'country': 'GB',
+                'status': 'Official',
+                'release-group': {'primary-type': 'Album'},
+              },
+            ],
+          },
+        ],
+      };
+
+      final parsed = MusicBrainzClient.parseRecordingSearchResponse(payload);
+      expect(parsed.first.recordingId, 'rec-orig');
+      expect(parsed.first.selectedReleaseId, 'rel-original');
+      expect(parsed.first.metadata.album, 'Sticky Fingers');
+      expect(parsed.first.metadata.year, '1971');
+
+      // Re-ranking also repairs stale cached candidates even in default `ask` mode.
+      final cache = _InMemoryCache();
+      final remote = _FakeRemoteSource();
+      const query = MetadataQuery(
+        title: 'Brown Sugar',
+        artist: 'The Rolling Stones',
+      );
+      await cache.put(
+        query.cacheKey,
+        [
+          parsed[1].copyWith(selectedReleaseId: 'rel-va'),
+          parsed[0].copyWith(selectedReleaseId: 'rel-reissue'),
+        ],
+      );
+      final service = MetadataLookupService(
+        remoteSource: remote,
+        cacheRepository: cache,
+      );
+      final res = await service.lookup(
+        query,
+        releaseSelectionMode: MetadataReleaseSelectionMode.ask,
+      );
+      expect(res.fromCache, isTrue);
+      expect(res.candidates.first.recordingId, 'rec-orig');
+      expect(res.candidates.first.selectedReleaseId, 'rel-original');
     });
   });
 }

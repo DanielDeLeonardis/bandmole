@@ -931,13 +931,13 @@ abstract class AppLocalizations {
   /// No description provided for @chartsTab.
   ///
   /// In en, this message translates to:
-  /// **'Charts'**
+  /// **'Music Theory Studio'**
   String get chartsTab;
 
   /// No description provided for @chartsTitle.
   ///
   /// In en, this message translates to:
-  /// **'Chord Charts'**
+  /// **'Music Theory Studio'**
   String get chartsTitle;
 
   /// No description provided for @chartsSearchHint.
@@ -3957,6 +3957,1066 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Online Discovery Sources'**
   String get dataTransferCategoryDiscoverySources;
+
+  /// No description provided for @charCheckDescTrailingWhitespace.
+  ///
+  /// In en, this message translates to:
+  /// **'Trailing whitespace at end of line'**
+  String get charCheckDescTrailingWhitespace;
+
+  /// No description provided for @editorChangeKeyAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Change key'**
+  String get editorChangeKeyAction;
+
+  /// No description provided for @editorChangeKeyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Change Song Key'**
+  String get editorChangeKeyTitle;
+
+  /// No description provided for @editorChangeKeyCurrentLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Current key: {key}'**
+  String editorChangeKeyCurrentLabel(String key);
+
+  /// No description provided for @editorChangeKeyTargetLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'New key'**
+  String get editorChangeKeyTargetLabel;
+
+  /// No description provided for @editorChangeKeySemitoneShift.
+  ///
+  /// In en, this message translates to:
+  /// **'Transposition: {shift} semitone(s)'**
+  String editorChangeKeySemitoneShift(String shift);
+
+  /// No description provided for @editorChangeKeyNoShiftHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Same pitch — only enharmonic spelling will be updated if changed.'**
+  String get editorChangeKeyNoShiftHint;
+
+  /// No description provided for @editorChangeKeyPreviewSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Updates key to {targetKey}, transposing {chordCount} inline chord(s) and {defineCount} chord definition(s).'**
+  String editorChangeKeyPreviewSummary(
+    String targetKey,
+    int chordCount,
+    int defineCount,
+  );
+
+  /// No description provided for @editorChangeKeyApply.
+  ///
+  /// In en, this message translates to:
+  /// **'Change Key'**
+  String get editorChangeKeyApply;
+
+  /// No description provided for @editorChangeKeyMissingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Song Key Required'**
+  String get editorChangeKeyMissingTitle;
+
+  /// No description provided for @editorChangeKeyMissingBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Specify a valid key directive (for example, key: Bb or key: Am) before changing the song key.'**
+  String get editorChangeKeyMissingBody;
+
+  /// No description provided for @editorChangeKeyInsertDirective.
+  ///
+  /// In en, this message translates to:
+  /// **'Insert key directive'**
+  String get editorChangeKeyInsertDirective;
+
+  /// No description provided for @editorChangeKeySuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Changed key from {fromKey} to {toKey}.'**
+  String editorChangeKeySuccess(String fromKey, String toKey);
+
+  /// No description provided for @scalesHelpTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Scales & Modes help'**
+  String get scalesHelpTooltip;
+
+  /// No description provided for @scalesHelpTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Scales & Modes Guide'**
+  String get scalesHelpTitle;
+
+  /// No description provided for @scalesHelpFilterHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Filter topics (e.g. diatonic, modes, relative, box)...'**
+  String get scalesHelpFilterHint;
+
+  /// No description provided for @scalesHelpNoMatches.
+  ///
+  /// In en, this message translates to:
+  /// **'No guide topics match your filter.'**
+  String get scalesHelpNoMatches;
+
+  /// No description provided for @scalesHelpCategoryAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get scalesHelpCategoryAll;
+
+  /// No description provided for @scalesHelpCategoryFamilies.
+  ///
+  /// In en, this message translates to:
+  /// **'Scale Families'**
+  String get scalesHelpCategoryFamilies;
+
+  /// No description provided for @scalesHelpCategoryRelationships.
+  ///
+  /// In en, this message translates to:
+  /// **'Relationships'**
+  String get scalesHelpCategoryRelationships;
+
+  /// No description provided for @scalesHelpCategoryDiagram.
+  ///
+  /// In en, this message translates to:
+  /// **'Fretboard & Chords'**
+  String get scalesHelpCategoryDiagram;
+
+  /// No description provided for @scalesHelpDiatonicTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Diatonic & Core'**
+  String get scalesHelpDiatonicTitle;
+
+  /// No description provided for @scalesHelpDiatonicDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Foundational Western scales including Major (Ionian), Natural, Harmonic, and Melodic Minor, Major & Minor Pentatonic, and the Blues scale.'**
+  String get scalesHelpDiatonicDesc;
+
+  /// No description provided for @scalesHelpModesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Modes'**
+  String get scalesHelpModesTitle;
+
+  /// No description provided for @scalesHelpModesDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'The seven church modes (Ionian, Dorian, Phrygian, Lydian, Mixolydian, Aeolian, Locrian) formed by starting a major scale on different scale degrees, each giving a distinct harmonic color.'**
+  String get scalesHelpModesDesc;
+
+  /// No description provided for @scalesHelpSyntheticTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Synthetic & World'**
+  String get scalesHelpSyntheticTitle;
+
+  /// No description provided for @scalesHelpSyntheticDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Symmetrical, altered, and traditional world scales (Whole Tone, Diminished, Altered, Hijaz / Phrygian Dominant, Double Harmonic, Hungarian Minor, Japanese Hirajoshi & In-Sen) for jazz tension and global styles.'**
+  String get scalesHelpSyntheticDesc;
+
+  /// No description provided for @scalesHelpParallelTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Parallel Comparison'**
+  String get scalesHelpParallelTitle;
+
+  /// No description provided for @scalesHelpParallelDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Compares scales that share the same root note (e.g., C Major vs. C Dorian). Keeping the tonic fixed highlights how changed intervals alter the mood.'**
+  String get scalesHelpParallelDesc;
+
+  /// No description provided for @scalesHelpRelativeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Relative Comparison & Parent Key'**
+  String get scalesHelpRelativeTitle;
+
+  /// No description provided for @scalesHelpRelativeDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Shows the parent Major key that shares the exact same notes and key signature as a mode (e.g., D Dorian uses the exact same notes as C Major).'**
+  String get scalesHelpRelativeDesc;
+
+  /// No description provided for @scalesHelpCharacteristicTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Characteristic Intervals'**
+  String get scalesHelpCharacteristicTitle;
+
+  /// No description provided for @scalesHelpCharacteristicDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Signature scale degrees (such as ♮6 in Dorian, #4 in Lydian, or b7 in Mixolydian) that distinguish a mode or synthetic scale from standard Major or Minor.'**
+  String get scalesHelpCharacteristicDesc;
+
+  /// No description provided for @scalesHelpNotesDegreesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Notes vs. Degrees'**
+  String get scalesHelpNotesDegreesTitle;
+
+  /// No description provided for @scalesHelpNotesDegreesDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch diagram markers between pitch names (C, D, E) and scale degrees (1, 2, b3, 5) to learn movable patterns across any key.'**
+  String get scalesHelpNotesDegreesDesc;
+
+  /// No description provided for @scalesHelpPositionBoxesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Position Boxes (1–5) & Full Neck'**
+  String get scalesHelpPositionBoxesTitle;
+
+  /// No description provided for @scalesHelpPositionBoxesDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Focus on one of five CAGED-style fret-range boxes for practicing fingerings, or view the Full Neck across every fret (synchronized with your active instrument and tuning).'**
+  String get scalesHelpPositionBoxesDesc;
+
+  /// No description provided for @scalesHelpPreferFlatsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Flats (♭) Spelling'**
+  String get scalesHelpPreferFlatsTitle;
+
+  /// No description provided for @scalesHelpPreferFlatsDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Switches enharmonic note labels between sharp spellings (F#, C#) and flat spellings (Gb, Db) to match your song or key signature.'**
+  String get scalesHelpPreferFlatsDesc;
+
+  /// No description provided for @scalesHelpDiatonicChordsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Diatonic Chords (Triads & 7ths)'**
+  String get scalesHelpDiatonicChordsTitle;
+
+  /// No description provided for @scalesHelpDiatonicChordsDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Lists the chords built naturally from each degree of the active scale. Toggle 7th chords and tap any chord chip to jump straight to its voicings in Chords mode.'**
+  String get scalesHelpDiatonicChordsDesc;
+
+  /// No description provided for @circleHelpTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Circle of Fifths help'**
+  String get circleHelpTooltip;
+
+  /// No description provided for @circleHelpTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Circle of Fifths Guide'**
+  String get circleHelpTitle;
+
+  /// No description provided for @circleHelpFilterHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Filter topics (e.g. dominant, relative minor, enharmonic)...'**
+  String get circleHelpFilterHint;
+
+  /// No description provided for @circleHelpNoMatches.
+  ///
+  /// In en, this message translates to:
+  /// **'No guide topics match your filter.'**
+  String get circleHelpNoMatches;
+
+  /// No description provided for @circleHelpCategoryAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get circleHelpCategoryAll;
+
+  /// No description provided for @circleHelpCategoryWheel.
+  ///
+  /// In en, this message translates to:
+  /// **'Wheel & Signatures'**
+  String get circleHelpCategoryWheel;
+
+  /// No description provided for @circleHelpCategoryRelationships.
+  ///
+  /// In en, this message translates to:
+  /// **'Key Relationships'**
+  String get circleHelpCategoryRelationships;
+
+  /// No description provided for @circleHelpCategoryWorkflow.
+  ///
+  /// In en, this message translates to:
+  /// **'Chords & Workflow'**
+  String get circleHelpCategoryWorkflow;
+
+  /// No description provided for @circleHelpWheelTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Circle of Fifths (Clockwise & Counter-Clockwise)'**
+  String get circleHelpWheelTitle;
+
+  /// No description provided for @circleHelpWheelDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Moving clockwise ascends by a perfect fifth, adding one sharp (or removing one flat): C → G → D → A. Moving counter-clockwise ascends by a perfect fourth, adding one flat: C → F → Bb → Eb.'**
+  String get circleHelpWheelDesc;
+
+  /// No description provided for @circleHelpKeySignatureTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Key Signatures & Treble Staff'**
+  String get circleHelpKeySignatureTitle;
+
+  /// No description provided for @circleHelpKeySignatureDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Displays the exact sharps (F#, C#, G#, D#, A#, E#, B#) or flats (Bb, Eb, Ab, Db, Gb, Cb, Fb) in the selected key on a treble staff.'**
+  String get circleHelpKeySignatureDesc;
+
+  /// No description provided for @circleHelpRingsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Major (Outer Ring) & Relative Minor (Inner Ring)'**
+  String get circleHelpRingsTitle;
+
+  /// No description provided for @circleHelpRingsDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'The outer ring shows Major keys and the inner ring shows their Relative Minor keys, which share the exact same key signature and set of notes (for example, C Major and A Minor).'**
+  String get circleHelpRingsDesc;
+
+  /// No description provided for @circleHelpDominantTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Dominant (V — +1 Clockwise)'**
+  String get circleHelpDominantTitle;
+
+  /// No description provided for @circleHelpDominantDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'The key one step clockwise (a perfect fifth above the tonic). Dominant harmony builds tension that pulls strongly back toward the home key (e.g., G is the dominant of C).'**
+  String get circleHelpDominantDesc;
+
+  /// No description provided for @circleHelpSubdominantTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Subdominant (IV — −1 Counter-Clockwise)'**
+  String get circleHelpSubdominantTitle;
+
+  /// No description provided for @circleHelpSubdominantDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'The key one step counter-clockwise (a perfect fourth above the tonic). Subdominant harmony opens the progression away from home before moving to the dominant or returning to the tonic (e.g., F in C Major).'**
+  String get circleHelpSubdominantDesc;
+
+  /// No description provided for @circleHelpRelativeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Relative Major & Relative Minor'**
+  String get circleHelpRelativeTitle;
+
+  /// No description provided for @circleHelpRelativeDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Pairs a Major key and Minor key that share the exact same notes and key signature (3 semitones apart, e.g., C Major ↔ A Minor), enabling smooth mood shifts.'**
+  String get circleHelpRelativeDesc;
+
+  /// No description provided for @circleHelpParallelTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Parallel Major & Parallel Minor'**
+  String get circleHelpParallelTitle;
+
+  /// No description provided for @circleHelpParallelDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Pairs a Major key and Minor key sharing the same tonic note (3 steps apart on the wheel, e.g., C Major ↔ C Minor), useful for modal interchange and borrowed chords.'**
+  String get circleHelpParallelDesc;
+
+  /// No description provided for @circleHelpEnharmonicTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Enharmonic Keys (B/Cb, F#/Gb, Db/C#)'**
+  String get circleHelpEnharmonicTitle;
+
+  /// No description provided for @circleHelpEnharmonicDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Three positions at the bottom of the wheel can be written using either sharps or flats for the same pitches (e.g., F# Major = Gb Major). Tap the enharmonic chip to switch spellings.'**
+  String get circleHelpEnharmonicDesc;
+
+  /// No description provided for @circleHelpDiatonicTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Diatonic Chords & Roman Numerals'**
+  String get circleHelpDiatonicTitle;
+
+  /// No description provided for @circleHelpDiatonicDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Shows the seven chords native to the active key. Uppercase numerals (I, IV, V) are major, lowercase (ii, iii, vi) are minor, and ° (vii° or ii°) marks diminished chords. Tap any chord to view its chart.'**
+  String get circleHelpDiatonicDesc;
+
+  /// No description provided for @circleHelpProgressionsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Common Progressions'**
+  String get circleHelpProgressionsTitle;
+
+  /// No description provided for @circleHelpProgressionsDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Lists genre-standard chord progressions realized in the active key (such as Pop Axis I–V–vi–IV or Jazz Turnaround ii–V–I) for songwriting, ear training, and transposition.'**
+  String get circleHelpProgressionsDesc;
+
+  /// No description provided for @circleHelpSyncSongTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync with Open Song'**
+  String get circleHelpSyncSongTitle;
+
+  /// No description provided for @circleHelpSyncSongDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'When the currently open ChordPro song specifies a key directive, tap Sync with Open Song to jump the wheel directly to the song\'s active (transposed) key.'**
+  String get circleHelpSyncSongDesc;
+
+  /// No description provided for @capoButtonTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Capo calculator'**
+  String get capoButtonTooltip;
+
+  /// No description provided for @capoBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Capo {fret}'**
+  String capoBadge(int fret);
+
+  /// No description provided for @capoDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Capo Calculator'**
+  String get capoDialogTitle;
+
+  /// No description provided for @capoSoundingSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Sounding {soundingKey} → Capo {capo}, play {playedKey} shapes'**
+  String capoSoundingSummary(String soundingKey, int capo, String playedKey);
+
+  /// No description provided for @capoOpenSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Sounding {soundingKey} — No capo (open position)'**
+  String capoOpenSummary(String soundingKey);
+
+  /// No description provided for @capoFretLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Capo fret'**
+  String get capoFretLabel;
+
+  /// No description provided for @capoNoCapoOption.
+  ///
+  /// In en, this message translates to:
+  /// **'No capo (0)'**
+  String get capoNoCapoOption;
+
+  /// No description provided for @capoFretOption.
+  ///
+  /// In en, this message translates to:
+  /// **'Fret {fret}'**
+  String capoFretOption(int fret);
+
+  /// No description provided for @capoSuggestedHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'Best open-chord capo positions'**
+  String get capoSuggestedHeading;
+
+  /// No description provided for @capoSuggestedOpenRatio.
+  ///
+  /// In en, this message translates to:
+  /// **'{openCount}/{totalCount} open'**
+  String capoSuggestedOpenRatio(int openCount, int totalCount);
+
+  /// No description provided for @capoMappingHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'Chord shapes (Sounding → Played)'**
+  String get capoMappingHeading;
+
+  /// No description provided for @capoApplyPlayedShapes.
+  ///
+  /// In en, this message translates to:
+  /// **'Display played shapes'**
+  String get capoApplyPlayedShapes;
+
+  /// No description provided for @capoResetSounding.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset to sounding pitch'**
+  String get capoResetSounding;
+
+  /// No description provided for @capoNoChordsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Open a ChordPro song with chords to calculate capo shapes.'**
+  String get capoNoChordsHint;
+
+  /// No description provided for @capoDirectiveHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Song specifies capo {fret}.'**
+  String capoDirectiveHint(int fret);
+
+  /// No description provided for @metronomeToggleTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Stage metronome'**
+  String get metronomeToggleTooltip;
+
+  /// No description provided for @metronomeStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Start metronome'**
+  String get metronomeStart;
+
+  /// No description provided for @metronomeStop.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop metronome'**
+  String get metronomeStop;
+
+  /// No description provided for @metronomeBpmLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'{bpm} BPM'**
+  String metronomeBpmLabel(int bpm);
+
+  /// No description provided for @metronomeTapTempo.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap'**
+  String get metronomeTapTempo;
+
+  /// No description provided for @metronomeClickOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Click on'**
+  String get metronomeClickOn;
+
+  /// No description provided for @metronomeClickSilent.
+  ///
+  /// In en, this message translates to:
+  /// **'Silent'**
+  String get metronomeClickSilent;
+
+  /// No description provided for @metronomeClickUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio click unavailable on this device'**
+  String get metronomeClickUnavailable;
+
+  /// No description provided for @metronomeDecreaseBpm.
+  ///
+  /// In en, this message translates to:
+  /// **'Decrease BPM'**
+  String get metronomeDecreaseBpm;
+
+  /// No description provided for @metronomeIncreaseBpm.
+  ///
+  /// In en, this message translates to:
+  /// **'Increase BPM'**
+  String get metronomeIncreaseBpm;
+
+  /// No description provided for @metronomeTimeSignature.
+  ///
+  /// In en, this message translates to:
+  /// **'Time signature'**
+  String get metronomeTimeSignature;
+
+  /// No description provided for @pedalPrefsHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'Bluetooth Stage Foot-Pedal'**
+  String get pedalPrefsHeading;
+
+  /// No description provided for @pedalPrefsEnableTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable foot-pedal shortcuts'**
+  String get pedalPrefsEnableTitle;
+
+  /// No description provided for @pedalPrefsEnableSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Use HID Bluetooth pedals (AirTurn, PageFlip, Donner) for hands-free scrolling and setlist navigation.'**
+  String get pedalPrefsEnableSubtitle;
+
+  /// No description provided for @pedalPrefsPresetsLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Quick presets'**
+  String get pedalPrefsPresetsLabel;
+
+  /// No description provided for @pedalPresetAirTurn.
+  ///
+  /// In en, this message translates to:
+  /// **'AirTurn / PageFlip'**
+  String get pedalPresetAirTurn;
+
+  /// No description provided for @pedalPresetSetlistArrows.
+  ///
+  /// In en, this message translates to:
+  /// **'Setlist Arrows'**
+  String get pedalPresetSetlistArrows;
+
+  /// No description provided for @pedalPresetReset.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset'**
+  String get pedalPresetReset;
+
+  /// No description provided for @pedalActionToggleScroll.
+  ///
+  /// In en, this message translates to:
+  /// **'Start / stop scrolling'**
+  String get pedalActionToggleScroll;
+
+  /// No description provided for @pedalActionNextSong.
+  ///
+  /// In en, this message translates to:
+  /// **'Next gig song'**
+  String get pedalActionNextSong;
+
+  /// No description provided for @pedalActionPreviousSong.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous gig song'**
+  String get pedalActionPreviousSong;
+
+  /// No description provided for @pedalActionPageDown.
+  ///
+  /// In en, this message translates to:
+  /// **'Scroll page down'**
+  String get pedalActionPageDown;
+
+  /// No description provided for @pedalActionPageUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Scroll page up'**
+  String get pedalActionPageUp;
+
+  /// No description provided for @pedalKeyNone.
+  ///
+  /// In en, this message translates to:
+  /// **'Unassigned'**
+  String get pedalKeyNone;
+
+  /// No description provided for @dataTransferSettingPedalBindings.
+  ///
+  /// In en, this message translates to:
+  /// **'Stage foot-pedal bindings'**
+  String get dataTransferSettingPedalBindings;
+
+  /// No description provided for @audioPlayChordTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Play chord preview'**
+  String get audioPlayChordTooltip;
+
+  /// No description provided for @audioPlayScaleTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Play scale preview'**
+  String get audioPlayScaleTooltip;
+
+  /// No description provided for @audioPlayLickTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Play lick preview'**
+  String get audioPlayLickTooltip;
+
+  /// No description provided for @audioUnavailableTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline audio playback is unavailable on this platform'**
+  String get audioUnavailableTooltip;
+
+  /// No description provided for @audioStopTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop audio preview'**
+  String get audioStopTooltip;
+
+  /// No description provided for @pdfExportSongAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Export song PDF'**
+  String get pdfExportSongAction;
+
+  /// No description provided for @pdfExportGigAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Export setlist PDF'**
+  String get pdfExportGigAction;
+
+  /// No description provided for @pdfExportSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Exported PDF to {path}.'**
+  String pdfExportSuccess(String path);
+
+  /// No description provided for @pdfExportWebSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloaded {filename}.'**
+  String pdfExportWebSuccess(String filename);
+
+  /// No description provided for @pdfExportFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'PDF export failed: {error}'**
+  String pdfExportFailed(String error);
+
+  /// No description provided for @pdfExportNoSongsInGig.
+  ///
+  /// In en, this message translates to:
+  /// **'Add at least one available song before exporting a setlist PDF.'**
+  String get pdfExportNoSongsInGig;
+
+  /// No description provided for @songDeleteTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete song'**
+  String get songDeleteTooltip;
+
+  /// No description provided for @songDeleteDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete song file?'**
+  String get songDeleteDialogTitle;
+
+  /// No description provided for @songDeleteDialogMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Permanently delete \"{name}\" from your song library? Any gigs referencing this song will keep it visible as a broken link for manual relinking.'**
+  String songDeleteDialogMessage(String name);
+
+  /// No description provided for @songDeleteConfirmAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete file'**
+  String get songDeleteConfirmAction;
+
+  /// No description provided for @songDeletedMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted \"{name}\".'**
+  String songDeletedMessage(String name);
+
+  /// No description provided for @songDeleteFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Unable to delete song: {error}'**
+  String songDeleteFailed(String error);
+
+  /// No description provided for @relinkSuggestedHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'Suggested matches'**
+  String get relinkSuggestedHeading;
+
+  /// No description provided for @relinkAllLibraryHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'All library songs'**
+  String get relinkAllLibraryHeading;
+
+  /// No description provided for @relinkMatchScore.
+  ///
+  /// In en, this message translates to:
+  /// **'{percent}% match'**
+  String relinkMatchScore(int percent);
+
+  /// No description provided for @relinkReasonMoved.
+  ///
+  /// In en, this message translates to:
+  /// **'Same filename in another folder'**
+  String get relinkReasonMoved;
+
+  /// No description provided for @relinkReasonConverted.
+  ///
+  /// In en, this message translates to:
+  /// **'Matching title with different extension'**
+  String get relinkReasonConverted;
+
+  /// No description provided for @relinkReasonSimilar.
+  ///
+  /// In en, this message translates to:
+  /// **'Similar filename'**
+  String get relinkReasonSimilar;
+
+  /// No description provided for @splashTagline.
+  ///
+  /// In en, this message translates to:
+  /// **'Song Library · Setlists · Theory Studio'**
+  String get splashTagline;
+
+  /// No description provided for @splashSkipHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap or press any key to continue'**
+  String get splashSkipHint;
+
+  /// No description provided for @editorScanSongChords.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan song chords ({count})'**
+  String editorScanSongChords(int count);
+
+  /// No description provided for @editorScanChordsDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Add Chord Charts from Song'**
+  String get editorScanChordsDialogTitle;
+
+  /// No description provided for @editorScanChordsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Scanned {count} unique chords for {instrument} ({tuning}). Select the chord charts to insert as ChordPro definitions.'**
+  String editorScanChordsSubtitle(int count, String instrument, String tuning);
+
+  /// No description provided for @editorScanChordsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No inline [Chord] tokens were found in this song yet.'**
+  String get editorScanChordsEmpty;
+
+  /// No description provided for @editorScanChordsSelectMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Select missing'**
+  String get editorScanChordsSelectMissing;
+
+  /// No description provided for @editorScanChordsSelectAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Select all'**
+  String get editorScanChordsSelectAll;
+
+  /// No description provided for @editorScanChordsClearSelection.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear'**
+  String get editorScanChordsClearSelection;
+
+  /// No description provided for @editorScanChordsAlreadyDefined.
+  ///
+  /// In en, this message translates to:
+  /// **'Already defined'**
+  String get editorScanChordsAlreadyDefined;
+
+  /// No description provided for @editorScanChordsNoChartFound.
+  ///
+  /// In en, this message translates to:
+  /// **'No chart available for this token'**
+  String get editorScanChordsNoChartFound;
+
+  /// No description provided for @editorScanChordsAddSelected.
+  ///
+  /// In en, this message translates to:
+  /// **'Add {count} chord charts'**
+  String editorScanChordsAddSelected(int count);
+
+  /// No description provided for @editorScanChordsAddedMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Added {count} chord charts to the song.'**
+  String editorScanChordsAddedMessage(int count);
+
+  /// No description provided for @editorScanChordsPrevVoicing.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous voicing'**
+  String get editorScanChordsPrevVoicing;
+
+  /// No description provided for @editorScanChordsNextVoicing.
+  ///
+  /// In en, this message translates to:
+  /// **'Next voicing'**
+  String get editorScanChordsNextVoicing;
+
+  /// No description provided for @songLinkOpenFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Unable to open link: {url}'**
+  String songLinkOpenFailed(String url);
+
+  /// No description provided for @aboutBandMoleHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'About'**
+  String get aboutBandMoleHeading;
+
+  /// No description provided for @aboutBandMoleVersion.
+  ///
+  /// In en, this message translates to:
+  /// **'Version {version}'**
+  String aboutBandMoleVersion(String version);
+
+  /// No description provided for @aboutBandMoleSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline-first song library, setlist manager, ChordPro editor, and Music Theory Studio for musicians.'**
+  String get aboutBandMoleSummary;
+
+  /// No description provided for @aboutBandMoleLicense.
+  ///
+  /// In en, this message translates to:
+  /// **'License: GNU AGPL-3.0-or-later — Copyright (C) 2026 Daniel De Leonardis'**
+  String get aboutBandMoleLicense;
+
+  /// No description provided for @aboutBandMoleLegalese.
+  ///
+  /// In en, this message translates to:
+  /// **'Copyright (C) 2026 Daniel De Leonardis\nLicensed under the GNU Affero General Public License v3.0 or later (AGPL-3.0-or-later).'**
+  String get aboutBandMoleLegalese;
+
+  /// No description provided for @aboutBandMoleAttribution.
+  ///
+  /// In en, this message translates to:
+  /// **'Metadata lookup powered by MusicBrainz. Supports ChordPro 6.101 directives.'**
+  String get aboutBandMoleAttribution;
+
+  /// No description provided for @aboutBandMoleLicenses.
+  ///
+  /// In en, this message translates to:
+  /// **'Open-source licenses'**
+  String get aboutBandMoleLicenses;
+
+  /// No description provided for @capoOpenChoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Open ({key})'**
+  String capoOpenChoice(String key);
+
+  /// No description provided for @capoLegendOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open-friendly'**
+  String get capoLegendOpen;
+
+  /// No description provided for @capoLegendBarre.
+  ///
+  /// In en, this message translates to:
+  /// **'Barre / moved'**
+  String get capoLegendBarre;
+
+  /// No description provided for @pedalActiveBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Pedal'**
+  String get pedalActiveBadge;
+
+  /// No description provided for @gigProgressLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Song {current} of {total}'**
+  String gigProgressLabel(int current, int total);
+
+  /// No description provided for @editorUnsavedBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Unsaved'**
+  String get editorUnsavedBadge;
+
+  /// No description provided for @editorStatusPosition.
+  ///
+  /// In en, this message translates to:
+  /// **'Ln {line}, Col {column}'**
+  String editorStatusPosition(int line, int column);
+
+  /// No description provided for @editorStatusChords.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} chords'**
+  String editorStatusChords(int count);
+
+  /// No description provided for @editorPreviewHeader.
+  ///
+  /// In en, this message translates to:
+  /// **'Live Preview'**
+  String get editorPreviewHeader;
+
+  /// No description provided for @gigsEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No gigs yet'**
+  String get gigsEmptyTitle;
+
+  /// No description provided for @gigsEmptySubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Create a gig to organize sets, reorder songs, and perform hands-free.'**
+  String get gigsEmptySubtitle;
+
+  /// No description provided for @licksShowingCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Showing {shown} of {total} licks'**
+  String licksShowingCount(int shown, int total);
+
+  /// No description provided for @licksResetFilters.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset filters'**
+  String get licksResetFilters;
+
+  /// No description provided for @chartsEmptyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Try another chord symbol, inversion filter, or browse the chord catalog.'**
+  String get chartsEmptyHint;
+
+  /// No description provided for @relinkSearchLibraryHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Filter library songs...'**
+  String get relinkSearchLibraryHint;
+
+  /// No description provided for @dataTransferImportHeroTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore from a BandMole backup'**
+  String get dataTransferImportHeroTitle;
+
+  /// No description provided for @dataTransferImportHeroSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a .zip archive exported from BandMole to preview and restore gigs, charts, tunings, licks, settings, and songs.'**
+  String get dataTransferImportHeroSubtitle;
+
+  /// No description provided for @dataTransferSelectedSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} items selected'**
+  String dataTransferSelectedSummary(int count);
+
+  /// No description provided for @metadataLoadingStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Querying MusicBrainz for recordings and credits...'**
+  String get metadataLoadingStatus;
 }
 
 class _AppLocalizationsDelegate

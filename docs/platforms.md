@@ -1,7 +1,7 @@
 # Multi-Platform Support & Responsive Design
 
-> Last updated: 2026-12-24  
-> Application / Bundle ID: `com.bandmole.app` · Flutter `3.47.1` · Dart `^3.13.1`
+> Last updated: 2026-12-28  
+> Application / Bundle ID: `com.bandmole.app` · License: `AGPL-3.0-or-later` · Flutter `3.47.1` · Dart `^3.13.1`
 
 BandMole targets **Windows 10+** and **Android 10+** for first release, **Linux** and **Web** next, and maintains **macOS** and **iOS** runner configurations, security-scoped bookmarks, and CI build jobs.
 
@@ -24,10 +24,10 @@ BandMole targets **Windows 10+** and **Android 10+** for first release, **Linux*
 
 ### Cross-Platform `dart:io` Isolation
 All `dart:io` imports in `lib/` live behind conditional `if (dart.library.io)` helpers and providers so Web JS and Wasm builds compile cleanly with zero FFI dependencies:
-- `lib/src/core/data/legacy_db_path_helper*.dart` & `lib/src/core/providers/bandmole_database_provider*.dart`
+- `lib/src/core/data/legacy_db_path_helper*.dart`, `lib/src/core/data/pdf_file_saver*.dart`, `lib/src/core/audio/offline_audio_player*.dart`, `lib/src/core/platform/external_url_launcher*.dart`, & `lib/src/core/providers/bandmole_database_provider*.dart`
 - `lib/src/features/song_groups/data/platform_file_exists*.dart`
 - `lib/src/features/lyrics_scroller/data/song_asset_loader*.dart`
-- `lib/src/features/song_loader/presentation/providers/song_library_directory_picker_provider*.dart`, `song_library_scanner_provider*.dart`, `song_repository_provider*.dart`
+- `lib/src/features/song_loader/data/song_file_deleter*.dart`, `lib/src/features/song_loader/presentation/providers/song_library_directory_picker_provider*.dart`, `song_library_scanner_provider*.dart`, `song_repository_provider*.dart`
 - `lib/src/features/chordpro_editor/presentation/providers/chordpro_song_store_provider*.dart`
 - `lib/src/features/song_charts/presentation/providers/chord_chart_favorites_provider*.dart`, `instrument_tuning_repository_provider*.dart`, `guitar_lick_repository_provider*.dart`
 - `lib/src/features/data_transfer/presentation/providers/data_transfer_file_gateway*.dart`
@@ -40,7 +40,7 @@ All `dart:io` imports in `lib/` live behind conditional `if (dart.library.io)` h
 
 ### Android (API 29+ / Android 10+)
 - Native SAF channel `bandmole/android_library` in [MainActivity.kt](../android/app/src/main/kotlin/com/bandmole/app/MainActivity.kt):
-  - Executes `scan`, `read`, `writeSong`, `writeBytes`, and `deleteDocument` on a background `ExecutorService` (preventing UI-thread ANRs).
+  - Executes `scan`, `read`, `writeSong`, `writeBytes`, and `deleteDocument` on a background `ExecutorService` (preventing UI-thread ANRs), and exposes `openUrl` (`Intent.ACTION_VIEW`) for validated `http`/`https` ChordPro links.
   - Truncates overwrites safely via `"wt"` with a `ParcelFileDescriptor` `truncate(0)` fallback so shorter edits never leave trailing stale bytes.
   - Supports binary `writeBytes` and `createSubfolders` for byte-exact ZIP backup restore and rollback, plus per-subfolder partial-scan warning reporting.
   - Guards concurrent `pickRoot` calls and maps missing parent folders to `FOLDER_UNAVAILABLE`.
@@ -69,7 +69,7 @@ All `dart:io` imports in `lib/` live behind conditional `if (dart.library.io)` h
 ## 3. Responsive Layout Rules
 
 Layouts adapt strictly to **available viewport width** rather than device labels:
-- **Wide layout (`>= 960 px`)**: Side-by-side Songs panel and active tab pane (`Song`, `Gigs`, `Charts`) synchronized from a single `_isWideLayout` calculation in `MainView`.
+- **Wide layout (`>= 960 px`)**: Side-by-side Songs panel and active tab pane (`Song`, `Gigs`, `Music Theory Studio`) synchronized from a single `_isWideLayout` calculation in `MainView`.
 - **Compact toolbar (`< 600 px`)**: Secondary toolbar actions collapse into a `More actions` overflow menu; `SongView` switches from a right-hand labelled control rail to a compact full-width bottom control bar so lyrics span the full screen width.
 - **Touch & inset ergonomics**: All `Scaffold` bodies respect `SafeArea` system insets; mobile drag-to-reorder uses `LongPressDraggable` / `ReorderableDelayedDragStartListener` on Android/iOS so scrolling is never hijacked by accidental drags; dialogs constrain height and scroll cleanly under software keyboards (`viewInsets.bottom: 280`) and `2.0x` accessibility text scaling.
 - **Automated viewport coverage**: [responsive_layout_matrix_test.dart](../test/responsive_layout_matrix_test.dart) verifies zero overflows or crashes across phone portrait (`320×568`, `360×640`, `390×844`), phone landscape (`640×360`, `844×390`), tablet/iPad (`600×960`, `768×1024`, `834×1194`, `970×720`, `1024×768`, `1024×1366`, `1366×1024`), desktop (`1280×720`), ultra-wide (`2560×1440`), keyboard-open, and `1.5x`/`2.0x` text scales.

@@ -37,7 +37,7 @@ enum MetadataNoMatchBehavior {
 class MetadataPreferences {
   static const int defaultCacheTtlDays = 30;
   static const int defaultConfidentScoreThreshold = 60;
-  static const int defaultSearchResultLimit = 8;
+  static const int defaultSearchResultLimit = 20;
   static const int defaultRateLimitMs = 1100;
   static const int minRateLimitMs = 1000;
   static const String defaultBaseUrl = 'https://musicbrainz.org/ws/2';

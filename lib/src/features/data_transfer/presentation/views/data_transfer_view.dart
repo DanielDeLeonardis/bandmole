@@ -8,6 +8,7 @@ import 'package:bandmole/src/features/data_transfer/presentation/widgets/conflic
 import 'package:bandmole/src/features/lyrics_scroller/presentation/providers/auto_scrollable_text_provider.dart';
 import 'package:bandmole/src/features/metadata/presentation/providers/metadata_preferences_provider.dart';
 import 'package:bandmole/src/features/preferences/presentation/providers/app_themes_provider.dart';
+import 'package:bandmole/src/features/preferences/presentation/providers/pedal_bindings_provider.dart';
 import 'package:bandmole/src/features/song_charts/domain/chord_instrument.dart';
 import 'package:bandmole/src/features/song_charts/presentation/providers/song_charts_controller.dart';
 import 'package:bandmole/src/features/song_charts/presentation/widgets/instrument_l10n.dart';
@@ -202,6 +203,7 @@ class _DataTransferViewState extends ConsumerState<DataTransferView>
         ref.invalidate(appThemeProvider);
         ref.invalidate(metadataPreferencesControllerProvider);
         ref.invalidate(autoScrollableTextProvider);
+        ref.invalidate(pedalBindingsProvider);
         await ref.read(songChartsControllerProvider.notifier).initialize();
         await ref
             .read(gigsControllerProvider.notifier)
@@ -405,6 +407,8 @@ class _DataTransferViewState extends ConsumerState<DataTransferView>
             margin: const EdgeInsets.only(bottom: 8),
             child: ExpansionTile(
               key: ValueKey<String>('${prefix}_category_tile_${category.id}'),
+              shape: const Border(),
+              collapsedShape: const Border(),
               leading: Checkbox(
                 key: ValueKey<String>(
                   '${prefix}_category_checkbox_${category.id}',
@@ -474,58 +478,83 @@ class _DataTransferViewState extends ConsumerState<DataTransferView>
       return const Center(child: CircularProgressIndicator());
     }
     final snapshot = _exportSnapshot;
-    return ListView(
-      padding: const EdgeInsets.all(12),
+    final selectedCount = _exportSelection.totalSelectedCount;
+    return Column(
       children: [
-        if (_rootDirectory == null || _rootDirectory!.trim().isEmpty)
-          Card(
-            color: theme.colorScheme.secondaryContainer,
-            child: Padding(
-              padding: const EdgeInsets.all(10),
-              child: Text(l10n.dataTransferNoLibraryWarning),
-            ),
-          ),
-        if (_exporting) ...[
-          const SizedBox(height: 8),
-          const LinearProgressIndicator(
-            key: ValueKey<String>('data_transfer_export_progress'),
-          ),
-        ],
-        if (_exportStatusMessage != null)
-          Card(
-            key: const ValueKey<String>('data_transfer_export_status'),
-            color: _exportStatusIsError
-                ? theme.colorScheme.errorContainer
-                : theme.colorScheme.primaryContainer,
-            child: Padding(
-              padding: const EdgeInsets.all(10),
-              child: Text(
-                _exportStatusMessage!,
-                style: TextStyle(
-                  color: _exportStatusIsError
-                      ? theme.colorScheme.onErrorContainer
-                      : theme.colorScheme.onPrimaryContainer,
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsets.all(12),
+            children: [
+              if (_rootDirectory == null || _rootDirectory!.trim().isEmpty)
+                Card(
+                  color: theme.colorScheme.secondaryContainer,
+                  child: Padding(
+                    padding: const EdgeInsets.all(10),
+                    child: Text(l10n.dataTransferNoLibraryWarning),
+                  ),
                 ),
-              ),
+              if (_exporting) ...[
+                const SizedBox(height: 8),
+                const LinearProgressIndicator(
+                  key: ValueKey<String>('data_transfer_export_progress'),
+                ),
+              ],
+              if (_exportStatusMessage != null)
+                Card(
+                  key: const ValueKey<String>('data_transfer_export_status'),
+                  color: _exportStatusIsError
+                      ? theme.colorScheme.errorContainer
+                      : theme.colorScheme.primaryContainer,
+                  child: Padding(
+                    padding: const EdgeInsets.all(10),
+                    child: Text(
+                      _exportStatusMessage!,
+                      style: TextStyle(
+                        color: _exportStatusIsError
+                            ? theme.colorScheme.onErrorContainer
+                            : theme.colorScheme.onPrimaryContainer,
+                      ),
+                    ),
+                  ),
+                ),
+              if (snapshot != null)
+                _buildSelectionTree(
+                  prefix: 'export',
+                  bundle: snapshot,
+                  selection: _exportSelection,
+                  onChanged: (next) => setState(() => _exportSelection = next),
+                ),
+            ],
+          ),
+        ),
+        const Divider(height: 1),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          child: SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                Text(
+                  l10n.dataTransferSelectedSummary(selectedCount),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                FilledButton.icon(
+                  key: const ValueKey<String>('data_transfer_export_button'),
+                  onPressed: _exporting || _exportSelection.isEmpty
+                      ? null
+                      : _runExport,
+                  icon: const Icon(Icons.archive_outlined),
+                  label: Text(l10n.dataTransferExportButton),
+                ),
+              ],
             ),
-          ),
-        if (snapshot != null)
-          _buildSelectionTree(
-            prefix: 'export',
-            bundle: snapshot,
-            selection: _exportSelection,
-            onChanged: (next) => setState(() => _exportSelection = next),
-          ),
-        const SizedBox(height: 12),
-        Align(
-          alignment: AlignmentDirectional.centerEnd,
-          child: FilledButton.icon(
-            key: const ValueKey<String>('data_transfer_export_button'),
-            onPressed: _exporting || _exportSelection.isEmpty
-                ? null
-                : _runExport,
-            icon: const Icon(Icons.archive_outlined),
-            label: Text(l10n.dataTransferExportButton),
           ),
         ),
       ],
@@ -537,131 +566,215 @@ class _DataTransferViewState extends ConsumerState<DataTransferView>
     final theme = Theme.of(context);
     final bundle = _importBundle;
     final summary = _importSummary;
+    final selectedCount = _importSelection.totalSelectedCount;
 
-    return ListView(
-      padding: const EdgeInsets.all(12),
+    return Column(
       children: [
-        if (_rootDirectory == null || _rootDirectory!.trim().isEmpty)
-          Card(
-            color: theme.colorScheme.secondaryContainer,
-            child: Padding(
-              padding: const EdgeInsets.all(10),
-              child: Text(l10n.dataTransferNoLibraryWarning),
-            ),
-          ),
-        Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: FilledButton.tonalIcon(
-            key: const ValueKey<String>('data_transfer_pick_archive_button'),
-            onPressed: _importing ? null : _pickImportArchive,
-            icon: const Icon(Icons.folder_zip_outlined),
-            label: Text(l10n.dataTransferPickArchiveButton),
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsets.all(12),
+            children: [
+              if (_rootDirectory == null || _rootDirectory!.trim().isEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Card(
+                    color: theme.colorScheme.secondaryContainer,
+                    child: Padding(
+                      padding: const EdgeInsets.all(10),
+                      child: Text(l10n.dataTransferNoLibraryWarning),
+                    ),
+                  ),
+                ),
+              if (bundle == null)
+                Card(
+                  key: const ValueKey<String>('data_transfer_import_hero'),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 20,
+                      vertical: 28,
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.folder_zip_outlined,
+                          size: 44,
+                          color: theme.colorScheme.primary,
+                        ),
+                        const SizedBox(height: 12),
+                        Text(
+                          l10n.dataTransferImportHeroTitle,
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          l10n.dataTransferImportHeroSubtitle,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 16),
+                        FilledButton.tonalIcon(
+                          key: const ValueKey<String>(
+                            'data_transfer_pick_archive_button',
+                          ),
+                          onPressed: _importing ? null : _pickImportArchive,
+                          icon: const Icon(Icons.folder_zip_outlined),
+                          label: Text(l10n.dataTransferPickArchiveButton),
+                        ),
+                      ],
+                    ),
+                  ),
+                )
+              else
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: FilledButton.tonalIcon(
+                    key: const ValueKey<String>(
+                      'data_transfer_pick_archive_button',
+                    ),
+                    onPressed: _importing ? null : _pickImportArchive,
+                    icon: const Icon(Icons.folder_zip_outlined),
+                    label: Text(l10n.dataTransferPickArchiveButton),
+                  ),
+                ),
+              if (_importing) ...[
+                const SizedBox(height: 10),
+                const LinearProgressIndicator(),
+              ],
+              if (_importErrorMessage != null) ...[
+                const SizedBox(height: 10),
+                Card(
+                  key: const ValueKey<String>('data_transfer_archive_error'),
+                  color: theme.colorScheme.errorContainer,
+                  child: Padding(
+                    padding: const EdgeInsets.all(10),
+                    child: Text(
+                      _importErrorMessage!,
+                      style: TextStyle(
+                        color: theme.colorScheme.onErrorContainer,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+              if (summary != null) ...[
+                const SizedBox(height: 10),
+                Card(
+                  key: const ValueKey<String>('data_transfer_import_summary'),
+                  color: theme.colorScheme.primaryContainer,
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          summary.cancelled
+                              ? l10n.dataTransferImportCancelled
+                              : l10n.dataTransferSummaryTitle,
+                          style: theme.textTheme.titleSmall,
+                        ),
+                        if (!summary.cancelled) ...[
+                          const SizedBox(height: 4),
+                          Text(
+                            l10n.dataTransferSummaryCounts(
+                              summary.importedCount,
+                              summary.overwrittenCount,
+                              summary.skippedCount,
+                            ),
+                          ),
+                          if (summary.identicalSongsSkipped > 0) ...[
+                            const SizedBox(height: 4),
+                            Text(
+                              l10n.dataTransferSummaryIdenticalSongs(
+                                summary.identicalSongsSkipped,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+              if (bundle != null) ...[
+                const SizedBox(height: 10),
+                Text(
+                  l10n.dataTransferArchiveLoaded(
+                    _loadedArchiveName ?? 'backup.zip',
+                    bundle.manifest.schemaVersion,
+                  ),
+                  style: theme.textTheme.titleSmall,
+                ),
+                if (bundle.warnings.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Card(
+                    key: const ValueKey<String>('data_transfer_warnings_card'),
+                    color: theme.colorScheme.secondaryContainer,
+                    child: Padding(
+                      padding: const EdgeInsets.all(10),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            l10n.dataTransferWarningsHeading(
+                              bundle.warnings.length,
+                            ),
+                            style: theme.textTheme.titleSmall,
+                          ),
+                          const SizedBox(height: 4),
+                          ...bundle.warnings.map(
+                            (warning) => Text('• $warning'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 8),
+                _buildSelectionTree(
+                  prefix: 'import',
+                  bundle: bundle,
+                  selection: _importSelection,
+                  onChanged: (next) => setState(() => _importSelection = next),
+                ),
+              ],
+            ],
           ),
         ),
-        if (_importing) ...[
-          const SizedBox(height: 10),
-          const LinearProgressIndicator(),
-        ],
-        if (_importErrorMessage != null) ...[
-          const SizedBox(height: 10),
-          Card(
-            key: const ValueKey<String>('data_transfer_archive_error'),
-            color: theme.colorScheme.errorContainer,
-            child: Padding(
-              padding: const EdgeInsets.all(10),
-              child: Text(
-                _importErrorMessage!,
-                style: TextStyle(color: theme.colorScheme.onErrorContainer),
-              ),
-            ),
-          ),
-        ],
-        if (summary != null) ...[
-          const SizedBox(height: 10),
-          Card(
-            key: const ValueKey<String>('data_transfer_import_summary'),
-            color: theme.colorScheme.primaryContainer,
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+        if (bundle != null) ...[
+          const Divider(height: 1),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            child: SizedBox(
+              width: double.infinity,
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                runSpacing: 8,
                 children: [
                   Text(
-                    summary.cancelled
-                        ? l10n.dataTransferImportCancelled
-                        : l10n.dataTransferSummaryTitle,
-                    style: theme.textTheme.titleSmall,
-                  ),
-                  if (!summary.cancelled) ...[
-                    const SizedBox(height: 4),
-                    Text(
-                      l10n.dataTransferSummaryCounts(
-                        summary.importedCount,
-                        summary.overwrittenCount,
-                        summary.skippedCount,
-                      ),
+                    l10n.dataTransferSelectedSummary(selectedCount),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                      fontWeight: FontWeight.w600,
                     ),
-                    if (summary.identicalSongsSkipped > 0) ...[
-                      const SizedBox(height: 4),
-                      Text(
-                        l10n.dataTransferSummaryIdenticalSongs(
-                          summary.identicalSongsSkipped,
-                        ),
-                      ),
-                    ],
-                  ],
+                  ),
+                  FilledButton.icon(
+                    key: const ValueKey<String>('data_transfer_import_button'),
+                    onPressed: _importing || _importSelection.isEmpty
+                        ? null
+                        : _runImport,
+                    icon: const Icon(Icons.unarchive_outlined),
+                    label: Text(l10n.dataTransferImportButton),
+                  ),
                 ],
               ),
-            ),
-          ),
-        ],
-        if (bundle != null) ...[
-          const SizedBox(height: 10),
-          Text(
-            l10n.dataTransferArchiveLoaded(
-              _loadedArchiveName ?? 'backup.zip',
-              bundle.manifest.schemaVersion,
-            ),
-            style: theme.textTheme.titleSmall,
-          ),
-          if (bundle.warnings.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            Card(
-              key: const ValueKey<String>('data_transfer_warnings_card'),
-              color: theme.colorScheme.secondaryContainer,
-              child: Padding(
-                padding: const EdgeInsets.all(10),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      l10n.dataTransferWarningsHeading(bundle.warnings.length),
-                      style: theme.textTheme.titleSmall,
-                    ),
-                    const SizedBox(height: 4),
-                    ...bundle.warnings.map((warning) => Text('• $warning')),
-                  ],
-                ),
-              ),
-            ),
-          ],
-          const SizedBox(height: 8),
-          _buildSelectionTree(
-            prefix: 'import',
-            bundle: bundle,
-            selection: _importSelection,
-            onChanged: (next) => setState(() => _importSelection = next),
-          ),
-          const SizedBox(height: 12),
-          Align(
-            alignment: AlignmentDirectional.centerEnd,
-            child: FilledButton.icon(
-              key: const ValueKey<String>('data_transfer_import_button'),
-              onPressed: _importing || _importSelection.isEmpty
-                  ? null
-                  : _runImport,
-              icon: const Icon(Icons.unarchive_outlined),
-              label: Text(l10n.dataTransferImportButton),
             ),
           ),
         ],

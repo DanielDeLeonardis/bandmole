@@ -200,6 +200,18 @@ class SqliteChordProPreferencesRepository
   }
 
   @override
+  Future<void> removeChordFromPalette(String chord) async {
+    final cleaned = chord.replaceAll('[', '').replaceAll(']', '').trim();
+    if (cleaned.isEmpty) return;
+    final database = await _database;
+    await database.delete(
+      'editor_chord_palette',
+      where: 'chord_name = ? AND is_built_in = 0',
+      whereArgs: <Object?>[cleaned],
+    );
+  }
+
+  @override
   Future<bool> isHintDismissed() async {
     final settings = _settingsRepository;
     if (settings != null) {
@@ -312,6 +324,19 @@ class SharedPreferencesChordProPreferencesRepository
     await preferences.setStringList(
       SqliteChordProPreferencesRepository.chordPalettePrefsKey,
       <String>[...current, cleaned],
+    );
+  }
+
+  @override
+  Future<void> removeChordFromPalette(String chord) async {
+    final cleaned = chord.replaceAll('[', '').replaceAll(']', '').trim();
+    if (cleaned.isEmpty) return;
+    final current = await loadChordPalette();
+    final updated = current.where((item) => item != cleaned).toList();
+    final preferences = await _asyncPreferences;
+    await preferences.setStringList(
+      SqliteChordProPreferencesRepository.chordPalettePrefsKey,
+      updated,
     );
   }
 

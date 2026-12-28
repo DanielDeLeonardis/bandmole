@@ -334,9 +334,9 @@ void main() {
         findsNothing,
       );
 
-      // Also verify inline help button and close icon button
+      // Also verify reopening via help icon button and closing via close icon button
       await tester.tap(
-        find.byKey(const ValueKey<String>('licks_tab_help_inline_button')),
+        find.byKey(const ValueKey<String>('licks_tab_help_button')),
       );
       await tester.pumpAndSettle();
       expect(

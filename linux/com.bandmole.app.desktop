@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=BandMole
+Comment=Offline song library, setlist planner, ChordPro editor, and Music Theory Studio
+Exec=bandmole %U
+Icon=com.bandmole.app
+Terminal=false
+Type=Application
+Categories=AudioVideo;Music;
+StartupWMClass=com.bandmole.app

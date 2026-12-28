@@ -354,7 +354,7 @@ class SongFormatter {
     TransposedChordDefinitionResolver? resolveTransposedChordDefinition,
   }) {
     final normalizedText = rawText
-        .replaceAll('\r\n', '\n')
+        .replaceAll(RegExp(r'\r+\n'), '\n')
         .replaceAll('\r', '\n');
     final allLines = normalizedText.split('\n');
     final songChunks = _splitIntoSongChunks(allLines);
@@ -2052,8 +2052,12 @@ class SongFormatter {
     );
   }
 
-  static String transposeChord(String chord, int semitones) {
-    if (semitones % 12 == 0) {
+  static String transposeChord(
+    String chord,
+    int semitones, {
+    bool? preferFlats,
+  }) {
+    if (semitones % 12 == 0 && preferFlats == null) {
       return chord;
     }
 
@@ -2063,7 +2067,7 @@ class SongFormatter {
     if (trimmed.contains('|')) {
       final parts = trimmed.split('|');
       if (parts.length == 2 && parts[0].isNotEmpty && parts[1].isNotEmpty) {
-        return '${transposeChord(parts[0], semitones)}|${transposeChord(parts[1], semitones)}';
+        return '${transposeChord(parts[0], semitones, preferFlats: preferFlats)}|${transposeChord(parts[1], semitones, preferFlats: preferFlats)}';
       }
       return chord;
     }
@@ -2096,14 +2100,22 @@ class SongFormatter {
       effectiveRootPart = '${rootPart[0]}(b${rootPart.substring(2)})';
     }
 
-    final transposedRoot = _transposeChordRoot(effectiveRootPart, semitones);
+    final transposedRoot = _transposeChordRoot(
+      effectiveRootPart,
+      semitones,
+      preferFlats: preferFlats,
+    );
     if (transposedRoot == null) {
       return chord;
     }
 
     final transposedBass = bassPart == null
         ? null
-        : _transposeChordRoot(bassPart, semitones);
+        : _transposeChordRoot(
+            bassPart,
+            semitones,
+            preferFlats: preferFlats,
+          );
     var suffix = effectiveRootPart.substring(_rootLength(effectiveRootPart));
     if (disambiguatedFlatFive &&
         (transposedRoot == 'C' || transposedRoot == 'F') &&
@@ -2118,7 +2130,135 @@ class SongFormatter {
     return '$transposedRoot$suffix/$transposedBass';
   }
 
-  static String? _transposeChordRoot(String note, int semitones) {
+  /// Transposes the payload of a `{define: ...}` or `{chord: ...}` directive,
+  /// updating the chord name, `display`/`copy`/`copyall` chord names, and
+  /// shifting any `base-fret`/`frets` or `keys` definitions consistently.
+  static String transposeChordDirectiveValue(
+    String value,
+    int semitones, {
+    bool? preferFlats,
+  }) {
+    final trimmed = value.trim();
+    if (trimmed.isEmpty) return value;
+    if (semitones % 12 == 0 && preferFlats == null) return value;
+
+    final rawTokens = _defineTokenRegExp
+        .allMatches(trimmed)
+        .map((m) => m.group(0)!)
+        .toList(growable: false);
+    if (rawTokens.isEmpty) return value;
+
+    String rewriteChordToken(String raw) {
+      final inner = _stripDefineToken(raw);
+      if (inner.isEmpty) return raw;
+      final transposed = transposeChord(
+        inner,
+        semitones,
+        preferFlats: preferFlats,
+      );
+      if (raw.length >= 2 &&
+          ((raw.startsWith('"') && raw.endsWith('"')) ||
+              (raw.startsWith("'") && raw.endsWith("'")))) {
+        return '${raw[0]}$transposed${raw[raw.length - 1]}';
+      }
+      return transposed;
+    }
+
+    final parsed = _parseChordDefinition(trimmed, const {});
+    final transposedDef = parsed != null && semitones % 12 != 0
+        ? transposeChordDefinition(parsed, semitones)
+        : parsed;
+
+    final out = <String>[rewriteChordToken(rawTokens.first)];
+    var index = 1;
+    var wroteBaseFret = false;
+
+    while (index < rawTokens.length) {
+      final rawKeyword = rawTokens[index++];
+      final keyword = rawKeyword.toLowerCase();
+      switch (keyword) {
+        case 'base-fret':
+        case 'base_fret':
+          if (index < rawTokens.length) {
+            final originalVal = rawTokens[index++];
+            out
+              ..add(rawKeyword)
+              ..add(transposedDef != null ? '${transposedDef.baseFret}' : originalVal);
+            wroteBaseFret = true;
+          } else {
+            out.add(rawKeyword);
+          }
+        case 'frets':
+          final consumed = <String>[];
+          while (index < rawTokens.length &&
+              !_defineKeywords.contains(rawTokens[index].toLowerCase())) {
+            consumed.add(rawTokens[index++]);
+          }
+          if (transposedDef != null && transposedDef.frets.isNotEmpty) {
+            if (!wroteBaseFret && transposedDef.baseFret > 1) {
+              out
+                ..add('base-fret')
+                ..add('${transposedDef.baseFret}');
+              wroteBaseFret = true;
+            }
+            out
+              ..add(rawKeyword)
+              ..addAll(transposedDef.frets);
+          } else {
+            out
+              ..add(rawKeyword)
+              ..addAll(consumed);
+          }
+        case 'fingers':
+          final consumed = <String>[];
+          while (index < rawTokens.length &&
+              !_defineKeywords.contains(rawTokens[index].toLowerCase())) {
+            consumed.add(rawTokens[index++]);
+          }
+          if (transposedDef != null &&
+              parsed != null &&
+              parsed.fingers.isNotEmpty &&
+              transposedDef.fingers.isEmpty) {
+            // Open strings shifted — omit stale finger numbers.
+            break;
+          }
+          out
+            ..add(rawKeyword)
+            ..addAll(consumed);
+        case 'keys':
+          final consumed = <String>[];
+          while (index < rawTokens.length &&
+              !_defineKeywords.contains(rawTokens[index].toLowerCase())) {
+            consumed.add(rawTokens[index++]);
+          }
+          if (transposedDef != null && transposedDef.keys.isNotEmpty) {
+            out
+              ..add(rawKeyword)
+              ..addAll(transposedDef.keys.map((k) => '$k'));
+          } else {
+            out
+              ..add(rawKeyword)
+              ..addAll(consumed);
+          }
+        case 'display':
+        case 'copy':
+        case 'copyall':
+          out.add(rawKeyword);
+          if (index < rawTokens.length) {
+            out.add(rewriteChordToken(rawTokens[index++]));
+          }
+        default:
+          out.add(rawKeyword);
+      }
+    }
+    return out.join(' ');
+  }
+
+  static String? _transposeChordRoot(
+    String note,
+    int semitones, {
+    bool? preferFlats,
+  }) {
     final parsed = _noteRegExp.firstMatch(note);
     if (parsed == null) {
       return null;
@@ -2130,12 +2270,12 @@ class SongFormatter {
       return null;
     }
 
-    final preferFlats = base.contains('b');
+    final useFlats = preferFlats ?? base.contains('b');
     final transposedIndex = (noteIndex + semitones) % 12;
     final normalizedIndex = transposedIndex < 0
         ? transposedIndex + 12
         : transposedIndex;
-    return preferFlats
+    return useFlats
         ? _flatNotes[normalizedIndex]
         : _sharpNotes[normalizedIndex];
   }

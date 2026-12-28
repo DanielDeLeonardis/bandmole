@@ -1,4 +1,5 @@
 import 'package:bandmole/l10n/generated/app_localizations.dart';
+import 'package:bandmole/src/core/theme/app_typography.dart';
 import 'package:bandmole/src/features/chordpro_editor/domain/text_compatibility_scanner.dart';
 import 'package:flutter/material.dart';
 
@@ -150,6 +151,8 @@ class _CharacterCompatibilityDialogState
         return l10n.charCheckDescUnicodeAccidental;
       case TextCompatibilityIssueType.legacyOrMixedLineEnding:
         return l10n.charCheckDescLineEnding;
+      case TextCompatibilityIssueType.trailingWhitespace:
+        return l10n.charCheckDescTrailingWhitespace;
     }
   }
 
@@ -204,8 +207,8 @@ class _CharacterCompatibilityDialogState
     ThemeData theme,
     ColorScheme colorScheme,
   ) {
-    final baseStyle = theme.textTheme.bodySmall?.copyWith(
-      fontFamily: 'monospace',
+    final baseStyle = AppTypography.monospaceStyle(
+      base: theme.textTheme.bodySmall,
       color: colorScheme.onSurfaceVariant,
     );
     final snippet = issue.originalSnippet;
@@ -232,7 +235,7 @@ class _CharacterCompatibilityDialogState
           if (start > 0) TextSpan(text: snippet.substring(0, start)),
           TextSpan(
             text: snippet.substring(start, end),
-            style: baseStyle?.copyWith(
+            style: baseStyle.copyWith(
               backgroundColor: highlightBg,
               color: highlightFg,
               fontWeight: FontWeight.w700,
@@ -268,9 +271,21 @@ class _CharacterCompatibilityDialogState
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(
-                l10n.charCheckDialogTitle,
-                style: theme.textTheme.titleLarge,
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      l10n.charCheckDialogTitle,
+                      style: theme.textTheme.titleLarge,
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: l10n.editorClose,
+                    visualDensity: VisualDensity.compact,
+                    icon: const Icon(Icons.close),
+                    onPressed: () => Navigator.of(context).pop(),
+                  ),
+                ],
               ),
               const SizedBox(height: 10),
               if (!report.hasIssues)

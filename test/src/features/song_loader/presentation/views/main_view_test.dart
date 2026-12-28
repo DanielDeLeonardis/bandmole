@@ -982,11 +982,15 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    expect(find.text('Music Theory Studio'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey<String>('charts_tab')));
     await tester.pumpAndSettle();
     expect(find.byType(ChartsPanelView), findsOneWidget);
 
     await tester.binding.setSurfaceSize(const Size(420, 800));
+    await tester.pumpAndSettle();
+    expect(find.text('Music Theory Studio'), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const ValueKey<String>('charts_tab')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey<String>('charts_tab')));
     await tester.pumpAndSettle();

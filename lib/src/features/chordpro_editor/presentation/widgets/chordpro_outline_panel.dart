@@ -28,10 +28,24 @@ class ChordProOutlinePanel extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          l10n.editorOutline,
-          style: const TextStyle(fontWeight: FontWeight.bold),
+        Row(
+          children: [
+            Icon(
+              Icons.account_tree_outlined,
+              size: 16,
+              color: theme.colorScheme.primary,
+            ),
+            const SizedBox(width: 6),
+            Text(
+              l10n.editorOutline,
+              style: theme.textTheme.labelMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
         ),
+        const SizedBox(height: 6),
         if (songSlices.length > 1) ...[
           const SizedBox(height: 6),
           Text(
@@ -116,7 +130,18 @@ class ChordProOutlinePanel extends StatelessWidget {
             },
           ),
         ),
-        const Divider(),
+        const Divider(height: 12),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 4),
+          child: Text(
+            l10n.editorDirectives,
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0.6,
+            ),
+          ),
+        ),
         Expanded(
           child: ListView.builder(
             itemCount: directives.length,
@@ -124,8 +149,12 @@ class ChordProOutlinePanel extends StatelessWidget {
               final entry = directives[index];
               return ListTile(
                 dense: true,
-                title: Text(entry.name),
-                subtitle: Text(entry.value ?? ''),
+                contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+                title: Text(entry.name, overflow: TextOverflow.ellipsis),
+                subtitle: Text(
+                  entry.value ?? '',
+                  overflow: TextOverflow.ellipsis,
+                ),
                 onTap: () => onJumpToLine(entry.line),
               );
             },
