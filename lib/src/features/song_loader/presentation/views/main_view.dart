@@ -70,6 +70,7 @@ class _MainViewState extends ConsumerState<MainView>
   final Set<String> _expandedFolders = <String>{};
   List<SongFile> _songs = const <SongFile>[];
   bool _isRootUnavailable = false;
+  bool _isRefreshingSongs = false;
   bool _isWideLayout = false;
 
   AppLocalizations get _l10n =>
@@ -221,10 +222,10 @@ class _MainViewState extends ConsumerState<MainView>
     await _refreshSongs();
   }
 
-  Future<void> _refreshSongs() async {
+  Future<bool> _refreshSongs() async {
     final root = _rootDir;
     if (root == null) {
-      return;
+      return false;
     }
     try {
       final result = await ref.read(songLibraryScannerProvider).scan(root);
@@ -239,8 +240,10 @@ class _MainViewState extends ConsumerState<MainView>
               content: Text(_l10n.libraryScanWarnings(result.warnings.length)),
             ),
           );
+          return true;
         }
       }
+      return false;
     } on PlatformException {
       if (mounted) {
         setState(() {
@@ -249,6 +252,63 @@ class _MainViewState extends ConsumerState<MainView>
         });
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text(_l10n.libraryUnavailable)));
+      }
+      return true;
+    }
+  }
+
+  Future<void> _syncGigsAndActiveSong({
+    required String? root,
+    required bool clearDeletedSelection,
+  }) async {
+    final availableRelativePaths = root == null || _isRootUnavailable
+        ? null
+        : _songs.map(_relativeSongPath).toSet();
+    await ref
+        .read(gigsControllerProvider.notifier)
+        .loadGigs(
+          rootDirectory: root,
+          availableRelativePaths: availableRelativePaths,
+        );
+    if (!mounted || _isRootUnavailable) return;
+    final currentPath = _selectedSongPath;
+    if (currentPath == null) return;
+    final matching = _songs
+        .where((song) => SongGroupUtils.arePathsEqual(song.path, currentPath))
+        .firstOrNull;
+    if (matching != null) {
+      ref.read(songLoaderControllerProvider.notifier).pickAndLoadSong(matching);
+    } else if (clearDeletedSelection) {
+      ref.read(songTransposeProvider.notifier).resetTranspose();
+      setState(() {
+        _selectedSongPath = null;
+        _selectedSong = null;
+        _selectedSongCompatibilityReport = null;
+      });
+      await _persistSelectedSong(null);
+    }
+  }
+
+  Future<void> _handleManualRefreshLibrary() async {
+    final root = _rootDir;
+    if (root == null || _isRefreshingSongs) return;
+    setState(() => _isRefreshingSongs = true);
+    try {
+      final hadWarningsOrError = await _refreshSongs();
+      if (!mounted) return;
+      await _syncGigsAndActiveSong(root: root, clearDeletedSelection: true);
+      if (mounted && !_isRootUnavailable && !hadWarningsOrError) {
+        ScaffoldMessenger.of(context)
+          ..clearSnackBars()
+          ..showSnackBar(
+            SnackBar(
+              content: Text(_l10n.songLibraryRefreshed(_songs.length)),
+            ),
+          );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isRefreshingSongs = false);
       }
     }
   }
@@ -1087,25 +1147,7 @@ class _MainViewState extends ConsumerState<MainView>
   Future<void> _refreshAfterDataImport() async {
     await _refreshSongs();
     if (!mounted) return;
-    final root = _rootDir;
-    await ref
-        .read(gigsControllerProvider.notifier)
-        .loadGigs(
-          rootDirectory: root,
-          availableRelativePaths: root == null
-              ? null
-              : _songs.map(_relativeSongPath).toSet(),
-        );
-    if (!mounted) return;
-    final currentPath = _selectedSongPath;
-    if (currentPath != null) {
-      final matching = _songs
-          .where((song) => song.path == currentPath)
-          .firstOrNull;
-      if (matching != null) {
-        ref.read(songLoaderControllerProvider.notifier).pickAndLoadSong(matching);
-      }
-    }
+    await _syncGigsAndActiveSong(root: _rootDir, clearDeletedSelection: false);
   }
 
   String _displayRootFolderName(String rootDir) {
@@ -1600,6 +1642,31 @@ class _MainViewState extends ConsumerState<MainView>
                             color: colorScheme.onSurfaceVariant,
                           ),
                         ),
+                      ),
+                      const SizedBox(width: 4),
+                      IconButton(
+                        key: const ValueKey<String>(
+                          'songs_panel_refresh_button',
+                        ),
+                        tooltip: l10n.refreshSongLibrary,
+                        visualDensity: VisualDensity.compact,
+                        constraints: const BoxConstraints(
+                          minWidth: 32,
+                          minHeight: 32,
+                        ),
+                        padding: const EdgeInsets.all(4),
+                        onPressed: setModeActive || _isRefreshingSongs
+                            ? null
+                            : _handleManualRefreshLibrary,
+                        icon: _isRefreshingSongs
+                            ? const SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Icon(Icons.refresh, size: 18),
                       ),
                       if (kIsWeb &&
                           !_isRootUnavailable &&

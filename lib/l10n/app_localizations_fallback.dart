@@ -10,6 +10,11 @@ class EnglishAppLocalizations extends AppLocalizations {
   @override
   String get chooseSongLibraryFolder => 'Choose song library folder';
   @override
+  String get refreshSongLibrary => 'Refresh song library';
+  @override
+  String songLibraryRefreshed(int count) =>
+      'Song library refreshed (${count == 1 ? '1 song' : '$count songs'}).';
+  @override
   String get selectSongLibraryFolder => 'Select song library folder';
   @override
   String get searchSongsAndFolders => 'Search songs and folders';

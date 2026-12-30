@@ -19,6 +19,20 @@ class AppLocalizationsEn extends AppLocalizations {
   String get chooseSongLibraryFolder => 'Choose song library folder';
 
   @override
+  String get refreshSongLibrary => 'Refresh song library';
+
+  @override
+  String songLibraryRefreshed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count songs',
+      one: '1 song',
+    );
+    return 'Song library refreshed ($_temp0).';
+  }
+
+  @override
   String get selectSongLibraryFolder => 'Select song library folder';
 
   @override

@@ -1,7 +1,10 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:bandmole/l10n/generated/app_localizations.dart';
 import 'package:bandmole/main.dart';
+import 'package:bandmole/src/navigation/app_routes.dart';
+import 'package:go_router/go_router.dart';
 import 'package:bandmole/src/core/domain/app_settings_repository.dart';
 import 'package:bandmole/src/core/providers/app_settings_provider.dart';
 import 'package:bandmole/src/features/chordpro_editor/data/sqlite_chordpro_preferences_repository.dart';
@@ -31,6 +34,7 @@ import 'package:bandmole/src/features/song_loader/presentation/providers/song_li
 import 'package:bandmole/src/features/song_loader/presentation/providers/song_library_scanner_provider.dart';
 import 'package:bandmole/src/features/song_loader/presentation/providers/song_loader_controller.dart';
 import 'package:bandmole/src/features/song_loader/presentation/providers/song_repository_provider.dart';
+import 'package:bandmole/src/features/song_discovery/presentation/views/song_discovery_view.dart';
 import 'package:bandmole/src/features/song_groups/domain/gig.dart';
 import 'package:bandmole/src/features/song_groups/domain/gig_repository.dart';
 import 'package:bandmole/src/features/song_groups/domain/gig_song.dart';
@@ -1067,6 +1071,276 @@ void main() {
   );
 
   testWidgets(
+    'MainView refresh button rescans added/removed files, reloads edited active song, and clears deleted active song',
+    (WidgetTester tester) async {
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.binding.setSurfaceSize(const Size(1280, 820));
+
+      final library = await _createSongLibrary(tester, {
+        'alpha.chopro': '{title: Alpha}\n[G]First version',
+      });
+      addTearDown(
+        () => tester.runAsync(() => library.delete(recursive: true)),
+      );
+
+      final gigRepo = _MemoryGigRepository([
+        Gig(
+          id: 'g-refresh',
+          title: 'Refresh Gig',
+          sets: const [
+            SongSet(
+              id: 's-1',
+              title: 'Set 1',
+              songs: [
+                GigSong(id: 'gs-1', relativePath: 'sub/added.chopro'),
+              ],
+            ),
+          ],
+        ),
+      ]);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            gigRepositoryProvider.overrideWithValue(gigRepo),
+            songRepositoryProvider.overrideWithValue(_SyncDiskSongRepository()),
+          ],
+          child: buildLocalizedMaterialApp(home: const MainView()),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final refreshButton = find.byKey(
+        const ValueKey<String>('songs_panel_refresh_button'),
+      );
+      expect(refreshButton, findsOneWidget);
+
+      // Select alpha.chopro so it becomes the active song.
+      await tester.tap(find.text('alpha.chopro'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('First version'), findsOneWidget);
+
+      // Add a new subfolder + song and edit alpha.chopro externally on disk.
+      await tester.runAsync(() async {
+        final subDir = Directory('${library.path}${Platform.pathSeparator}sub')
+          ..createSync(recursive: true);
+        File('${subDir.path}${Platform.pathSeparator}added.chopro')
+            .writeAsStringSync('{title: Added}\n[C]New folder song');
+        File('${library.path}${Platform.pathSeparator}alpha.chopro')
+            .writeAsStringSync('{title: Alpha}\n[G]Edited on disk');
+      });
+
+      await tester.tap(refreshButton);
+      await tester.pumpAndSettle();
+
+      expect(find.text('sub'), findsOneWidget);
+      expect(find.text('2 songs'), findsOneWidget);
+      expect(find.textContaining('Edited on disk'), findsOneWidget);
+      expect(
+        find.text('Song library refreshed (2 songs).'),
+        findsOneWidget,
+      );
+
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(MainView)),
+        listen: false,
+      );
+      expect(
+        container.read(gigsControllerProvider).gigs.single.sets.single.songs.single.isBroken,
+        isFalse,
+      );
+
+      // Delete the active song externally on disk and tap Refresh again.
+      await tester.runAsync(() async {
+        File('${library.path}${Platform.pathSeparator}alpha.chopro').deleteSync();
+      });
+
+      await tester.tap(refreshButton);
+      await tester.pumpAndSettle();
+
+      expect(find.text('alpha.chopro'), findsNothing);
+      expect(find.text('1 song'), findsOneWidget);
+      expect(
+        find.text('Song library refreshed (1 song).'),
+        findsOneWidget,
+      );
+      expect(find.text('Select a song to view it here.'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'MainView refresh button shows progress spinner while scanning and handles warnings and unavailable root',
+    (WidgetTester tester) async {
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.binding.setSurfaceSize(const Size(1280, 820));
+
+      SharedPreferences.setMockInitialValues({
+        'song_root_directory': '/mock_root',
+      });
+
+      var scanCompleter = Completer<SongLibraryScanResult>();
+      var scanCall = 0;
+      final scanner = _CallbackSongLibraryScanner((root) {
+        scanCall++;
+        if (scanCall == 1) {
+          return Future<SongLibraryScanResult>.value(
+            const SongLibraryScanResult(
+              songs: [SongFile(path: '/mock_root/a.chopro')],
+            ),
+          );
+        }
+        return scanCompleter.future;
+      });
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            songLibraryScannerProvider.overrideWithValue(scanner),
+          ],
+          child: buildLocalizedMaterialApp(home: const MainView()),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final refreshButton = find.byKey(
+        const ValueKey<String>('songs_panel_refresh_button'),
+      );
+      expect(refreshButton, findsOneWidget);
+
+      // 1. Trigger refresh while scan is pending -> spinner appears & button disables.
+      await tester.tap(refreshButton);
+      await tester.pump();
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(
+        tester.widget<IconButton>(refreshButton).onPressed,
+        isNull,
+      );
+
+      // Complete with scan warnings -> preserves warning SnackBar rather than refreshed SnackBar.
+      scanCompleter.complete(
+        const SongLibraryScanResult(
+          songs: [SongFile(path: '/mock_root/a.chopro')],
+          warnings: ['unreadable/file.chopro'],
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Some library paths could not be read (1).'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Song library refreshed'), findsNothing);
+
+      // 2. Refresh when root becomes unavailable -> surfaces unavailable state cleanly.
+      scanCompleter = Completer<SongLibraryScanResult>();
+      await tester.tap(refreshButton);
+      await tester.pump();
+      scanCompleter.complete(
+        const SongLibraryScanResult(
+          songs: [],
+          rootUnavailable: true,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.text('The song library is unavailable. Choose it again.'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Song library refreshed'), findsNothing);
+
+      // 3. Unmounting while a manual refresh is still pending resolves cleanly.
+      scanCompleter = Completer<SongLibraryScanResult>();
+      await tester.tap(refreshButton);
+      await tester.pump();
+      await tester.pumpWidget(const SizedBox.shrink());
+      scanCompleter.complete(const SongLibraryScanResult(songs: []));
+      await tester.pump();
+    },
+  );
+
+  testWidgets(
+    'MainView handles SongDiscoveryOutcome in nested subfolder and opens editor when requested',
+    (WidgetTester tester) async {
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.binding.setSurfaceSize(const Size(1280, 820));
+
+      final library = await _createSongLibrary(tester, {
+        'existing.chopro': '{title: Existing}\n[G]Old',
+      });
+      addTearDown(
+        () => tester.runAsync(() => library.delete(recursive: true)),
+      );
+
+      final importedPath =
+          '${library.path}${Platform.pathSeparator}folk${Platform.pathSeparator}new_ballad.chopro';
+      var editorOpened = false;
+
+      final router = GoRouter(
+        routes: [
+          GoRoute(
+            path: '/',
+            builder: (_, _) => const MainView(),
+          ),
+          GoRoute(
+            path: '/discover',
+            name: AppRoutes.discover,
+            builder: (context, _) => Scaffold(
+              body: ElevatedButton(
+                key: const ValueKey<String>('fake_discover_return'),
+                onPressed: () {
+                  final f = File(importedPath)..parent.createSync(recursive: true);
+                  f.writeAsStringSync('{title: New Ballad}\n[Am]Folk tune');
+                  context.pop(
+                    SongDiscoveryOutcome(
+                      importedFile: SongFile(path: importedPath),
+                      action: SongDiscoveryFollowUp.openEditor,
+                    ),
+                  );
+                },
+                child: const Text('Return Imported'),
+              ),
+            ),
+          ),
+          GoRoute(
+            path: '/editor',
+            name: AppRoutes.editor,
+            builder: (context, _) {
+              editorOpened = true;
+              return const Scaffold(body: Text('Fake Editor'));
+            },
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            songRepositoryProvider.overrideWithValue(_SyncDiskSongRepository()),
+          ],
+          child: MaterialApp.router(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            routerConfig: router,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(
+        find.byKey(const ValueKey<String>('toolbar_discover_songs_button')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const ValueKey<String>('fake_discover_return')),
+      );
+      await tester.pumpAndSettle();
+
+      expect(editorOpened, isTrue);
+      expect(find.text('Fake Editor'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
     'Top toolbar toggles Light/Dark mode and provides narrow overflow menu',
     (WidgetTester tester) async {
       addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -1629,6 +1903,15 @@ class _ControllableScanner implements SongLibraryScanner {
     if (errorToThrow != null) throw errorToThrow!;
     return result;
   }
+}
+
+class _CallbackSongLibraryScanner implements SongLibraryScanner {
+  _CallbackSongLibraryScanner(this.onScan);
+
+  final Future<SongLibraryScanResult> Function(String rootPath) onScan;
+
+  @override
+  Future<SongLibraryScanResult> scan(String rootPath) => onScan(rootPath);
 }
 
 class _MapSongRepository implements SongRepository {

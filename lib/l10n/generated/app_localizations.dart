@@ -112,6 +112,18 @@ abstract class AppLocalizations {
   /// **'Choose song library folder'**
   String get chooseSongLibraryFolder;
 
+  /// No description provided for @refreshSongLibrary.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh song library'**
+  String get refreshSongLibrary;
+
+  /// No description provided for @songLibraryRefreshed.
+  ///
+  /// In en, this message translates to:
+  /// **'Song library refreshed ({count, plural, =1{1 song} other{{count} songs}}).'**
+  String songLibraryRefreshed(int count);
+
   /// No description provided for @selectSongLibraryFolder.
   ///
   /// In en, this message translates to:
