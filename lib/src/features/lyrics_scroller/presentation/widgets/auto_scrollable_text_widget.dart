@@ -439,8 +439,9 @@ class _AutoScrollableTextWidgetState
 
         if (scrollNotification is ScrollEndNotification) {
           _schedulePostFrame(() {
-            if (_scrollController.offset >=
-                _scrollController.position.maxScrollExtent) {
+            if (_scrollController.hasClients &&
+                _scrollController.offset >=
+                    (_scrollController.position.maxScrollExtent - 1.0)) {
               _textNotifier.setIsScrolling(false);
             }
           });
