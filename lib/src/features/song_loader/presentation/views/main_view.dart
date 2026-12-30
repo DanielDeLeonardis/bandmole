@@ -257,6 +257,38 @@ class _MainViewState extends ConsumerState<MainView>
     }
   }
 
+  Future<void> _syncGigsAndActiveSong({
+    required String? root,
+    required bool clearDeletedSelection,
+  }) async {
+    final availableRelativePaths = root == null || _isRootUnavailable
+        ? null
+        : _songs.map(_relativeSongPath).toSet();
+    await ref
+        .read(gigsControllerProvider.notifier)
+        .loadGigs(
+          rootDirectory: root,
+          availableRelativePaths: availableRelativePaths,
+        );
+    if (!mounted || _isRootUnavailable) return;
+    final currentPath = _selectedSongPath;
+    if (currentPath == null) return;
+    final matching = _songs
+        .where((song) => SongGroupUtils.arePathsEqual(song.path, currentPath))
+        .firstOrNull;
+    if (matching != null) {
+      ref.read(songLoaderControllerProvider.notifier).pickAndLoadSong(matching);
+    } else if (clearDeletedSelection) {
+      ref.read(songTransposeProvider.notifier).resetTranspose();
+      setState(() {
+        _selectedSongPath = null;
+        _selectedSong = null;
+        _selectedSongCompatibilityReport = null;
+      });
+      await _persistSelectedSong(null);
+    }
+  }
+
   Future<void> _handleManualRefreshLibrary() async {
     final root = _rootDir;
     if (root == null || _isRefreshingSongs) return;
@@ -264,39 +296,8 @@ class _MainViewState extends ConsumerState<MainView>
     try {
       final hadWarningsOrError = await _refreshSongs();
       if (!mounted) return;
-      final availableRelativePaths = _isRootUnavailable
-          ? null
-          : _songs.map(_relativeSongPath).toSet();
-      await ref
-          .read(gigsControllerProvider.notifier)
-          .loadGigs(
-            rootDirectory: root,
-            availableRelativePaths: availableRelativePaths,
-          );
-      if (!mounted) return;
-      final currentPath = _selectedSongPath;
-      if (!_isRootUnavailable && currentPath != null) {
-        final matching = _songs
-            .where(
-              (song) => SongGroupUtils.arePathsEqual(song.path, currentPath),
-            )
-            .firstOrNull;
-        if (matching != null) {
-          ref
-              .read(songLoaderControllerProvider.notifier)
-              .pickAndLoadSong(matching);
-        } else {
-          ref.read(songTransposeProvider.notifier).resetTranspose();
-          setState(() {
-            _selectedSongPath = null;
-            _selectedSong = null;
-            _selectedSongCompatibilityReport = null;
-          });
-          await _persistSelectedSong(null);
-        }
-      }
-      if (!mounted) return;
-      if (!_isRootUnavailable && !hadWarningsOrError) {
+      await _syncGigsAndActiveSong(root: root, clearDeletedSelection: true);
+      if (mounted && !_isRootUnavailable && !hadWarningsOrError) {
         ScaffoldMessenger.of(context)
           ..clearSnackBars()
           ..showSnackBar(
@@ -1146,25 +1147,7 @@ class _MainViewState extends ConsumerState<MainView>
   Future<void> _refreshAfterDataImport() async {
     await _refreshSongs();
     if (!mounted) return;
-    final root = _rootDir;
-    await ref
-        .read(gigsControllerProvider.notifier)
-        .loadGigs(
-          rootDirectory: root,
-          availableRelativePaths: root == null
-              ? null
-              : _songs.map(_relativeSongPath).toSet(),
-        );
-    if (!mounted) return;
-    final currentPath = _selectedSongPath;
-    if (currentPath != null) {
-      final matching = _songs
-          .where((song) => song.path == currentPath)
-          .firstOrNull;
-      if (matching != null) {
-        ref.read(songLoaderControllerProvider.notifier).pickAndLoadSong(matching);
-      }
-    }
+    await _syncGigsAndActiveSong(root: _rootDir, clearDeletedSelection: false);
   }
 
   String _displayRootFolderName(String rootDir) {
