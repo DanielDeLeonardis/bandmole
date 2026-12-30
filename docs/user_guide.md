@@ -74,7 +74,7 @@ Extension matching is case-insensitive. Other files (such as PDFs or images) are
 
 1. Click **Choose song library folder** (top toolbar folder icon or the button in the empty Songs panel).
 2. Select the root directory containing your songs.
-3. The panel header displays your folder's name (hover to view the full path) and a song-count badge (e.g., `5 songs`).
+3. The panel header displays your folder's name (hover to view the full path), a song-count badge (e.g., `5 songs`), and a **Refresh song library** icon button to rescan the folder anytime you add, remove, or edit files or subfolders externally (also updating gig broken links and reloading the active song).
 4. Click any subfolder row to expand or collapse it (each folder shows its recursive song count)—BandMole remembers expanded folders and your last selected song across restarts. ChordPro files show a musical-note icon while plain-text `.txt` files show a document icon; each row also exposes a confirmed **Delete song** trash icon (safely restricted to files inside your library root while preserving gig broken links) and, while viewing Gigs, a one-tap **Add to set** button.
 5. Type in **Search songs and folders** to filter by file or folder name. Toggle the **`aA`** button beside the search bar for case-sensitive matching, or tap the clear (`×`) icon to reset.
 

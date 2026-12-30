@@ -1067,6 +1067,104 @@ void main() {
   );
 
   testWidgets(
+    'MainView refresh button rescans added/removed files, reloads edited active song, and clears deleted active song',
+    (WidgetTester tester) async {
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.binding.setSurfaceSize(const Size(1280, 820));
+
+      final library = await _createSongLibrary(tester, {
+        'alpha.chopro': '{title: Alpha}\n[G]First version',
+      });
+      addTearDown(
+        () => tester.runAsync(() => library.delete(recursive: true)),
+      );
+
+      final gigRepo = _MemoryGigRepository([
+        Gig(
+          id: 'g-refresh',
+          title: 'Refresh Gig',
+          sets: const [
+            SongSet(
+              id: 's-1',
+              title: 'Set 1',
+              songs: [
+                GigSong(id: 'gs-1', relativePath: 'sub/added.chopro'),
+              ],
+            ),
+          ],
+        ),
+      ]);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            gigRepositoryProvider.overrideWithValue(gigRepo),
+            songRepositoryProvider.overrideWithValue(_SyncDiskSongRepository()),
+          ],
+          child: buildLocalizedMaterialApp(home: const MainView()),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final refreshButton = find.byKey(
+        const ValueKey<String>('songs_panel_refresh_button'),
+      );
+      expect(refreshButton, findsOneWidget);
+
+      // Select alpha.chopro so it becomes the active song.
+      await tester.tap(find.text('alpha.chopro'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('First version'), findsOneWidget);
+
+      // Add a new subfolder + song and edit alpha.chopro externally on disk.
+      await tester.runAsync(() async {
+        final subDir = Directory('${library.path}${Platform.pathSeparator}sub')
+          ..createSync(recursive: true);
+        File('${subDir.path}${Platform.pathSeparator}added.chopro')
+            .writeAsStringSync('{title: Added}\n[C]New folder song');
+        File('${library.path}${Platform.pathSeparator}alpha.chopro')
+            .writeAsStringSync('{title: Alpha}\n[G]Edited on disk');
+      });
+
+      await tester.tap(refreshButton);
+      await tester.pumpAndSettle();
+
+      expect(find.text('sub'), findsOneWidget);
+      expect(find.text('2 songs'), findsOneWidget);
+      expect(find.textContaining('Edited on disk'), findsOneWidget);
+      expect(
+        find.text('Song library refreshed (2 songs).'),
+        findsOneWidget,
+      );
+
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(MainView)),
+        listen: false,
+      );
+      expect(
+        container.read(gigsControllerProvider).gigs.single.sets.single.songs.single.isBroken,
+        isFalse,
+      );
+
+      // Delete the active song externally on disk and tap Refresh again.
+      await tester.runAsync(() async {
+        File('${library.path}${Platform.pathSeparator}alpha.chopro').deleteSync();
+      });
+
+      await tester.tap(refreshButton);
+      await tester.pumpAndSettle();
+
+      expect(find.text('alpha.chopro'), findsNothing);
+      expect(find.text('1 song'), findsOneWidget);
+      expect(
+        find.text('Song library refreshed (1 song).'),
+        findsOneWidget,
+      );
+      expect(find.text('Select a song to view it here.'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
     'Top toolbar toggles Light/Dark mode and provides narrow overflow menu',
     (WidgetTester tester) async {
       addTearDown(() => tester.binding.setSurfaceSize(null));
