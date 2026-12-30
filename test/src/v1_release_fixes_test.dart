@@ -22,6 +22,7 @@ import 'package:bandmole/src/features/data_transfer/domain/data_transfer_models.
 import 'package:bandmole/src/features/data_transfer/presentation/providers/data_transfer_providers.dart';
 import 'package:bandmole/src/features/lyrics_scroller/domain/capo_advisor.dart';
 import 'package:bandmole/src/features/lyrics_scroller/domain/song_inline_markup.dart';
+import 'package:bandmole/src/features/lyrics_scroller/presentation/providers/auto_scrollable_text_provider.dart';
 import 'package:bandmole/src/features/lyrics_scroller/presentation/providers/song_transpose_provider.dart';
 import 'package:bandmole/src/features/lyrics_scroller/presentation/views/song_view.dart';
 import 'package:bandmole/src/features/lyrics_scroller/presentation/widgets/auto_scrollable_text_widget.dart';
@@ -745,6 +746,72 @@ void main() {
       await tester.tap(find.byKey(const ValueKey<String>('capo_close_button')));
       await tester.pumpAndSettle();
     });
+
+    testWidgets(
+      'AutoScrollableTextWidget keeps maxScrollExtent stable when scrolling stops at bottom',
+      (tester) async {
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+        await tester.binding.setSurfaceSize(const Size(900, 500));
+
+        final longSong = StringBuffer('{title: Long Scroll Song}\n{key: G}\n');
+        for (var i = 1; i <= 40; i++) {
+          longSong.writeln('[G]Verse line $i with [D7]chords and [C]lyrics');
+        }
+        longSong.writeln('[G]FINAL ENDING LINE');
+
+        await tester.pumpWidget(
+          ProviderScope(
+            child: buildLocalizedMaterialApp(
+              home: Scaffold(
+                body: SongView(
+                  text: longSong.toString(),
+                  embedded: true,
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final scrollView = tester.widget<SingleChildScrollView>(
+          find.byType(SingleChildScrollView).first,
+        );
+        final controller = scrollView.controller!;
+        final maxExtentBeforeScroll = controller.position.maxScrollExtent;
+        expect(maxExtentBeforeScroll, greaterThan(200.0));
+
+        // Crank scroll speed up or trigger Play and let animation finish at bottom.
+        final container = ProviderScope.containerOf(
+          tester.element(find.byType(SongView)),
+        );
+        container
+            .read(autoScrollableTextProvider.notifier)
+            .setScrollSpeed(99);
+        container
+            .read(autoScrollableTextProvider.notifier)
+            .toggleIsScrolling();
+        await tester.pump();
+        expect(
+          controller.position.maxScrollExtent,
+          closeTo(maxExtentBeforeScroll, 0.01),
+        );
+
+        // Let the scroll animation reach the bottom and stop naturally.
+        await tester.pumpAndSettle();
+
+        final endState = container.read(autoScrollableTextProvider);
+        expect(endState.isScrolling, isFalse);
+        expect(endState.isAtEnd, isTrue);
+        expect(
+          controller.position.maxScrollExtent,
+          closeTo(maxExtentBeforeScroll, 0.01),
+        );
+        expect(
+          controller.offset,
+          closeTo(controller.position.maxScrollExtent, 1.0),
+        );
+      },
+    );
 
     testWidgets('MainView displays active song pill, nested folder counts, and resets transpose on song switch (TD-51, UI-08)', (
       tester,

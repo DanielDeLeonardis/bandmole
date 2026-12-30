@@ -1418,16 +1418,16 @@ class _ChordLyricSegment extends StatelessWidget {
   final ValueChanged<String>? onLinkTap;
 
   Widget _buildChordLabel(String chord) {
-    final text = Text(chord, style: chordStyle);
+    final padded = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 1),
+      child: Text(chord, style: chordStyle),
+    );
     final callback = onChordTap;
-    if (callback == null) return text;
+    if (callback == null) return padded;
     return InkWell(
       borderRadius: BorderRadius.circular(4),
       onTap: () => callback(chord),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 1),
-        child: text,
-      ),
+      child: padded,
     );
   }
 
